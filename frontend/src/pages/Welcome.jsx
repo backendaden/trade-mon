@@ -1,0 +1,37 @@
+import { useLocation, useNavigate } from 'react-router-dom';
+
+function Welcome() {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const user = location.state?.user;
+
+  if (!user) {
+    return (
+      <div style={{ textAlign: 'center', marginTop: '100px' }}>
+        <p>No user data found. Please log in first.</p>
+        <button onClick={() => navigate('/')}>Back to Home</button>
+      </div>
+    );
+  }
+
+  return (
+    <div style={{ textAlign: 'center', marginTop: '100px' }}>
+      <h1>Welcome, {user.username}!</h1>
+      <p>You are logged in as a <strong>{user.role}</strong>.</p>
+
+      {user.role === 'customer' && (
+        <button onClick={() => navigate('/find-matches')} style={{ marginTop: '20px' }}>
+          Find a Contractor
+        </button>
+      )}
+
+      <br />
+
+      <button onClick={() => navigate('/')} style={{ marginTop: '20px' }}>
+        Log Out
+      </button>
+    </div>
+  );
+}
+
+export default Welcome;

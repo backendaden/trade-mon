@@ -1,0 +1,5 @@
+   spring.datasource.url=jdbc:postgresql://localhost:5432/homeimprove
+   spring.datasource.username=postgres
+   spring.datasource.password=YOUR_POSTGRES_PASSWORD_HERE
+   spring.jpa.hibernate.ddl-auto=none
+   spring.jpa.show-sql=true

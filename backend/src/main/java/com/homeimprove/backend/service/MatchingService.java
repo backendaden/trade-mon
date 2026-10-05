@@ -1,0 +1,83 @@
+package com.homeimprove.backend.service;
+
+import com.homeimprove.backend.model.MatchResult;
+import com.homeimprove.backend.model.Rating;
+import com.homeimprove.backend.model.User;
+import com.homeimprove.backend.repository.RatingRepository;
+import com.homeimprove.backend.repository.UserRepository;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+
+import java.util.Comparator;
+import java.util.List;
+import java.util.stream.Collectors;
+
+@Service
+public class MatchingService {
+
+    @Autowired
+    private UserRepository userRepository;
+
+    @Autowired
+    private RatingRepository ratingRepository;
+
+    public List<MatchResult> findMatches(String trade, String customerZip) {
+        List<User> contractors = userRepository.findByRoleAndTrade("contractor", trade);
+
+        List<MatchResult> results = contractors.stream()
+            .map(contractor -> buildMatchResult(contractor, customerZip))
+            .sorted(Comparator.comparing(MatchResult::getMatchScore).reversed())
+            .collect(Collectors.toList());
+
+        return results;
+    }
+
+    private MatchResult buildMatchResult(User contractor, String customerZip) {
+        double distanceScore = calculateDistanceScore(customerZip, contractor.getServiceArea());
+        double experienceScore = calculateExperienceScore(contractor.getExperienceYears());
+        double averageRating = calculateAverageRating(contractor.getId());
+        double ratingScore = (averageRating / 5.0) * 100;
+
+        double finalScore = (distanceScore * 0.40) + (experienceScore * 0.35) + (ratingScore * 0.25);
+
+        MatchResult result = new MatchResult();
+        result.setContractorId(contractor.getId());
+        result.setUsername(contractor.getUsername());
+        result.setTrade(contractor.getTrade());
+        result.setServiceArea(contractor.getServiceArea());
+        result.setExperienceYears(contractor.getExperienceYears());
+        result.setAverageRating(averageRating);
+        result.setMatchScore(Math.round(finalScore * 10.0) / 10.0);
+
+        return result;
+    }
+
+    private double calculateDistanceScore(String customerZip, String contractorZip) {
+        try {
+            int custZip = Integer.parseInt(customerZip.trim());
+            int contZip = Integer.parseInt(contractorZip.trim());
+            int diff = Math.abs(custZip - contZip);
+            double score = 100 - diff;
+            return Math.max(score, 0);
+        } catch (Exception e) {
+            return 0;
+        }
+    }
+
+    private double calculateExperienceScore(Integer years) {
+        if (years == null) return 0;
+        double capped = Math.min(years, 20);
+        return (capped / 20.0) * 100;
+    }
+
+    private double calculateAverageRating(Long contractorId) {
+        List<Rating> ratings = ratingRepository.findByContractorId(contractorId);
+        if (ratings.isEmpty()) return 2.5; // neutral default if no ratings yet
+
+        double sum = 0;
+        for (Rating r : ratings) {
+            sum += r.getStars();
+        }
+        return sum / ratings.size();
+    }
+}
