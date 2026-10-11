@@ -4,6 +4,7 @@ import Signup from './pages/Signup';
 import Login from './pages/Login';
 import Welcome from './pages/Welcome';
 import FindMatches from './pages/FindMatches';
+import MaterialEstimate from './pages/MaterialEstimate';
 
 function App() {
   return (
@@ -13,6 +14,7 @@ function App() {
       <Route path="/login/:role" element={<Login />} />
       <Route path="/welcome" element={<Welcome />} />
       <Route path="/find-matches" element={<FindMatches />} />
+      <Route path="/material-estimate" element={<MaterialEstimate />} />
     </Routes>
   );
 }

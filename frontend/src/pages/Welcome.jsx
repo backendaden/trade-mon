@@ -27,6 +27,14 @@ function Welcome() {
 
       <br />
 
+      {user.role === 'contractor' && (
+        <div style={{ marginTop: '20px' }}>
+          <button type="button" onClick={() => navigate('/material-estimate', { state: { user } })}>
+            Submit Material Estimate
+          </button>
+        </div>
+      )}
+
       <button onClick={() => navigate('/')} style={{ marginTop: '20px' }}>
         Log Out
       </button>

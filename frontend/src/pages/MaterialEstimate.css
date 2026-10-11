@@ -1,0 +1,46 @@
+.material-estimate {
+  margin: 60px auto 30px;
+  padding: 0 20px;
+  max-width: 600px;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.material-estimate h1 { line-height: 1.15; }
+.material-estimate form { text-align: left; margin: 24px 0; }
+.material-estimate fieldset {
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 15px;
+  margin: 0 0 20px;
+}
+.material-estimate legend { color: var(--text-h); padding: 0 6px; }
+.material-estimate .estimate-field { margin-bottom: 12px; }
+.material-estimate label { display: block; margin-bottom: 4px; }
+.material-estimate input,
+.material-estimate textarea {
+  width: 100%;
+  box-sizing: border-box;
+  font: inherit;
+  color: var(--text-h);
+  background: var(--bg);
+  border: 1px solid var(--text);
+  border-radius: 4px;
+  padding: 8px;
+}
+.material-estimate textarea { resize: vertical; }
+.material-estimate button { font: inherit; padding: 8px 14px; cursor: pointer; }
+.material-estimate :is(input, textarea, button, a):focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+.material-estimate .estimate-note { font-size: 0.9rem; margin: 10px 0; }
+.material-estimate .estimate-total { margin-top: 20px; color: var(--text-h); }
+.material-estimate .estimate-error { color: #b42318; margin: 6px 0; }
+.material-estimate [aria-invalid="true"] { border: 2px solid #b42318; }
+.material-estimate .estimate-confirmation { margin-top: 16px; color: var(--text-h); }
+@media (prefers-color-scheme: dark) {
+  .material-estimate .estimate-error { color: #ffaaa3; }
+  .material-estimate [aria-invalid="true"] { border-color: #ffaaa3; }
+}
