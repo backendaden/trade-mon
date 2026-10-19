@@ -6,6 +6,10 @@ import Welcome from './pages/Welcome';
 import FindMatches from './pages/FindMatches';
 import MaterialEstimate from './pages/MaterialEstimate';
 import MaterialEstimateView from './pages/MaterialEstimateView';
+import SubmitQuote from './pages/SubmitQuote';
+import Quotes from './pages/Quotes';
+import QuoteDetails from './pages/QuoteDetails';
+import Favorites from './pages/Favorites';
 
 function App() {
   return (
@@ -17,6 +21,10 @@ function App() {
       <Route path="/find-matches" element={<FindMatches />} />
       <Route path="/material-estimate" element={<MaterialEstimate />} />
       <Route path="/material-estimates" element={<MaterialEstimateView />} />
+      <Route path="/submit-quote" element={<SubmitQuote />} />
+      <Route path="/quotes" element={<Quotes />} />
+      <Route path="/quotes/:id" element={<QuoteDetails />} />
+      <Route path="/favorites" element={<Favorites />} />
     </Routes>
   );
 }
