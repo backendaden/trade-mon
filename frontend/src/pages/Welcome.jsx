@@ -20,7 +20,7 @@ function Welcome() {
       <p>You are logged in as a <strong>{user.role}</strong>.</p>
 
       {user.role === 'customer' && (
-        <button onClick={() => navigate('/find-matches')} style={{ marginTop: '20px' }}>
+        <button onClick={() => navigate('/find-matches', { state: { user } })} style={{ marginTop: '20px' }}>
           Find a Contractor
         </button>
       )}
@@ -41,6 +41,30 @@ function Welcome() {
             View Material Estimates
           </button>
         </div>
+      )}
+
+      {user.role === 'contractor' && (
+        <div style={{ marginTop: '20px' }}>
+          <button type="button" onClick={() => navigate('/submit-quote', { state: { user } })}>
+            Send a Quote
+          </button>
+        </div>
+      )}
+
+      {user.role === 'customer' && (
+        <>
+          <div style={{ marginTop: '20px' }}>
+            <button type="button" onClick={() => navigate('/quotes', { state: { user } })}>
+              My Quotes
+            </button>
+          </div>
+
+          <div style={{ marginTop: '20px' }}>
+            <button type="button" onClick={() => navigate('/favorites', { state: { user } })}>
+              Saved Contractors
+            </button>
+          </div>
+        </>
       )}
 
       <button onClick={() => navigate('/')} style={{ marginTop: '20px' }}>

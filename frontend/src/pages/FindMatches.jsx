@@ -1,16 +1,71 @@
-import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 
 const TRADES = ['General Carpentry', 'Electrical', 'Plumbing', 'HVAC', 'Tiling/Flooring'];
 
 function FindMatches() {
   const navigate = useNavigate();
+  const { state } = useLocation();
+  const user = state?.user;
+  const isCustomer = user?.role === 'customer';
+
   const [trade, setTrade] = useState(TRADES[0]);
   const [zip, setZip] = useState('');
   const [results, setResults] = useState([]);
   const [error, setError] = useState('');
   const [searched, setSearched] = useState(false);
   const [submittedIds, setSubmittedIds] = useState([]);
+  const [savedIds, setSavedIds] = useState([]);
+  const [savingId, setSavingId] = useState(null);
+  const [saveError, setSaveError] = useState('');
+
+  const customerId = isCustomer ? user.id : null;
+
+  useEffect(() => {
+    if (!customerId) return undefined;
+
+    let active = true;
+
+    const loadSaved = async () => {
+      try {
+        const response = await fetch(`http://localhost:8080/api/favorites?customerId=${customerId}`);
+        if (!response.ok) return;
+        const data = await response.json();
+        if (active) setSavedIds(data.map((item) => item.contractorId));
+      } catch {
+        // A failed load only leaves the save buttons unmarked; searching still works.
+      }
+    };
+
+    loadSaved();
+    return () => { active = false; };
+  }, [customerId]);
+
+  const toggleSave = async (contractorId, username) => {
+    const alreadySaved = savedIds.includes(contractorId);
+    setSavingId(contractorId);
+    setSaveError('');
+
+    try {
+      const response = await fetch('http://localhost:8080/api/favorites', {
+        method: alreadySaved ? 'DELETE' : 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ customerId: user.id, contractorId }),
+      });
+      const body = await response.json();
+
+      if (response.ok) {
+        setSavedIds((previous) =>
+          alreadySaved ? previous.filter((id) => id !== contractorId) : [...previous, contractorId]);
+      } else {
+        setSaveError(body.message || `${username} could not be saved. Try again.`);
+      }
+    } catch {
+      setSaveError('Could not reach the server. Make sure the backend is running on port 8080.');
+    } finally {
+      setSavingId(null);
+    }
+  };
 
   const handleSearch = async (e) => {
     e.preventDefault();
@@ -35,10 +90,10 @@ function FindMatches() {
   };
 
   const handleRate = async (contractorId, stars) => {
-    // NOTE: customerId is hardcoded for now since we haven't built a persistent
-    // logged-in session yet — every rating submitted here is attributed to
-    // whichever account id is set below. This is a known simplification.
-    const customerId = 5;
+    // Use the logged-in customer when the page was reached from Welcome. Opened
+    // directly there is no user in router state, so this falls back to the
+    // placeholder id the page shipped with. Both go away once auth exists.
+    const customerId = user?.id ?? 5;
 
     try {
       const response = await fetch('http://localhost:8080/api/ratings', {
@@ -81,6 +136,7 @@ function FindMatches() {
 
       <div style={{ marginTop: '40px' }}>
         {searched && results.length === 0 && <p>No contractors found for that trade.</p>}
+        {saveError && <p style={{ color: 'red' }}>{saveError}</p>}
 
         {results.map((r) => (
           <div
@@ -100,6 +156,22 @@ function FindMatches() {
             <p>Experience: {r.experienceYears} years</p>
             <p>Average Rating: {r.averageRating.toFixed(1)} / 5</p>
             <p><strong>Match Score: {r.matchScore}</strong></p>
+
+            {isCustomer && (
+              <p style={{ marginBottom: '4px' }}>
+                <button
+                  type="button"
+                  disabled={savingId === r.contractorId}
+                  onClick={() => toggleSave(r.contractorId, r.username)}
+                >
+                  {savingId === r.contractorId
+                    ? 'Saving...'
+                    : savedIds.includes(r.contractorId)
+                      ? 'Saved - remove'
+                      : 'Save contractor'}
+                </button>
+              </p>
+            )}
 
             {submittedIds.includes(r.contractorId) ? (
               <p style={{ color: 'green' }}>Thanks for rating!</p>
@@ -121,8 +193,19 @@ function FindMatches() {
         ))}
       </div>
 
-      <button onClick={() => navigate('/')} style={{ marginTop: '30px' }}>
-        Back to Home
+      {isCustomer && (
+        <div style={{ marginTop: '30px' }}>
+          <button type="button" onClick={() => navigate('/favorites', { state: { user } })}>
+            Saved Contractors
+          </button>
+        </div>
+      )}
+
+      <button
+        onClick={() => (user ? navigate('/welcome', { state: { user } }) : navigate('/'))}
+        style={{ marginTop: '30px' }}
+      >
+        {user ? 'Back to Welcome' : 'Back to Home'}
       </button>
     </div>
   );
