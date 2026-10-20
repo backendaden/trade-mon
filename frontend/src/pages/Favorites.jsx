@@ -1,5 +1,12 @@
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate, Link } from 'react-router-dom';
+import AppShell from '../components/AppShell';
+
+const CUSTOMER_TABS = [
+  { to: '/find-matches', label: 'Matches' },
+  { to: '/favorites', label: 'Saved', count: 'favorites' },
+  { to: '/quotes', label: 'Quotes', count: 'quotes' },
+];
 
 function Favorites() {
   const { state } = useLocation();
@@ -12,7 +19,7 @@ function Favorites() {
   const [loading, setLoading] = useState(true);
   const [removingId, setRemovingId] = useState(null);
 
-  const customerId = user?.id;
+  const customerId = user?.role === 'customer' ? user.id : null;
 
   useEffect(() => {
     // Without a customer there is nothing to load, and the page renders the
@@ -44,10 +51,13 @@ function Favorites() {
 
   if (!user || user.role !== 'customer') {
     return (
-      <div style={{ textAlign: 'center', marginTop: '100px' }}>
-        <p>Log in as a customer to see your saved contractors.</p>
-        <Link to="/login/customer">Customer Login</Link>
-      </div>
+      <main className="page">
+        <div className="card">
+          <h1>Customers only</h1>
+          <p className="lede">Log in as a customer to see your saved contractors.</p>
+          <Link to="/login/customer">Customer login</Link>
+        </div>
+      </main>
     );
   }
 
@@ -76,58 +86,76 @@ function Favorites() {
   };
 
   return (
-    <div style={{ textAlign: 'center', marginTop: '60px' }}>
-      <h1>Saved Contractors</h1>
-
-      {loading && <p>Loading your saved contractors...</p>}
-      {error && <p style={{ color: 'red' }}>{error}</p>}
-      {message && <p style={{ color: 'green' }}>{message}</p>}
+    <AppShell
+      user={user}
+      title="Saved contractors"
+      lede={saved.length > 0
+        ? `${saved.length} contractor${saved.length === 1 ? '' : 's'} saved from your searches.`
+        : 'Contractors you save from a search land here.'}
+      tabs={CUSTOMER_TABS}
+    >
+      {loading && <p className="empty">Loading your saved contractors...</p>}
+      {error && <p className="form-error" role="alert">{error}</p>}
+      {message && <p className="form-success" role="status">{message}</p>}
 
       {!loading && !error && saved.length === 0 && (
-        <p>No saved contractors yet. Save one from the search results on Find a Contractor.</p>
+        <div className="card">
+          <p className="empty">
+            No saved contractors yet. Save one from the search results on Find a contractor.
+          </p>
+        </div>
       )}
 
-      {saved.map((contractor) => (
-        <div
-          key={contractor.contractorId}
-          style={{
-            border: '1px solid #ccc',
-            borderRadius: '8px',
-            padding: '15px',
-            margin: '15px auto',
-            maxWidth: '400px',
-            textAlign: 'left',
-          }}
-        >
-          <h3>{contractor.username}</h3>
-          <p>Trade: {contractor.trade}</p>
-          <p>Service Area: {contractor.serviceArea}</p>
-          <p>Experience: {contractor.experienceYears} years</p>
-          <p>
-            Average Rating:{' '}
-            {contractor.averageRating == null ? 'No ratings yet' : `${contractor.averageRating.toFixed(1)} / 5`}
-          </p>
-          <button
-            type="button"
-            disabled={removingId === contractor.contractorId}
-            onClick={() => remove(contractor.contractorId, contractor.username)}
-          >
-            {removingId === contractor.contractorId ? 'Removing...' : 'Remove'}
-          </button>
-        </div>
-      ))}
+      {saved.length > 0 && (
+        <div className="card-list">
+          {saved.map((contractor) => (
+            <article className="card" key={contractor.contractorId}>
+              <h2>{contractor.username}</h2>
 
-      <div style={{ marginTop: '30px' }}>
-        <button type="button" onClick={() => navigate('/find-matches', { state: { user } })}>
-          Find a Contractor
+              <dl className="detail-row">
+                <dt>Trade</dt>
+                <dd>{contractor.trade}</dd>
+              </dl>
+              <dl className="detail-row">
+                <dt>Service area</dt>
+                <dd>{contractor.serviceArea}</dd>
+              </dl>
+              <dl className="detail-row">
+                <dt>Experience</dt>
+                <dd>{contractor.experienceYears} years</dd>
+              </dl>
+              <dl className="detail-row">
+                <dt>Average rating</dt>
+                <dd>
+                  {contractor.averageRating == null
+                    ? 'No ratings yet'
+                    : `${contractor.averageRating.toFixed(1)} out of 5`}
+                </dd>
+              </dl>
+
+              <button
+                type="button"
+                className="btn btn-secondary"
+                disabled={removingId === contractor.contractorId}
+                onClick={() => remove(contractor.contractorId, contractor.username)}
+              >
+                {removingId === contractor.contractorId ? 'Removing...' : 'Remove'}
+              </button>
+            </article>
+          ))}
+        </div>
+      )}
+
+      <div className="actions actions-inline">
+        <button
+          type="button"
+          className="btn btn-primary"
+          onClick={() => navigate('/find-matches', { state: { user } })}
+        >
+          Find a contractor
         </button>
       </div>
-      <div style={{ marginTop: '20px' }}>
-        <button type="button" onClick={() => navigate('/welcome', { state: { user } })}>
-          Back to Welcome
-        </button>
-      </div>
-    </div>
+    </AppShell>
   );
 }
 

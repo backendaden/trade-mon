@@ -47,6 +47,26 @@ public class QuoteController {
         }
     }
 
+    /** A contractor editing a quote they already sent. */
+    @PutMapping("/{id}")
+    public ResponseEntity<?> update(@PathVariable Long id, @RequestBody QuoteRequest request) {
+        try {
+            return ResponseEntity.ok(quoteService.update(id, request));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+        }
+    }
+
+    /** The customer accepts this quote; the rest on that project are declined. */
+    @PostMapping("/{id}/accept")
+    public ResponseEntity<?> accept(@PathVariable Long id, @RequestBody Map<String, Long> body) {
+        try {
+            return ResponseEntity.ok(quoteService.accept(id, body.get("customerId")));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+        }
+    }
+
     @GetMapping("/{id}")
     public ResponseEntity<?> findOne(@PathVariable Long id) {
         Optional<QuoteResponse> quote = quoteService.findById(id);

@@ -10,6 +10,10 @@ import SubmitQuote from './pages/SubmitQuote';
 import Quotes from './pages/Quotes';
 import QuoteDetails from './pages/QuoteDetails';
 import Favorites from './pages/Favorites';
+import QuotesSent from './pages/QuotesSent';
+import NewProject from './pages/NewProject';
+import Projects from './pages/Projects';
+import OpenProjects from './pages/OpenProjects';
 
 function App() {
   return (
@@ -25,6 +29,11 @@ function App() {
       <Route path="/quotes" element={<Quotes />} />
       <Route path="/quotes/:id" element={<QuoteDetails />} />
       <Route path="/favorites" element={<Favorites />} />
+      <Route path="/quotes-sent" element={<QuotesSent />} />
+      <Route path="/new-project" element={<NewProject />} />
+      <Route path="/projects" element={<Projects />} />
+      <Route path="/projects/:projectId/matches" element={<FindMatches />} />
+      <Route path="/open-projects" element={<OpenProjects />} />
     </Routes>
   );
 }

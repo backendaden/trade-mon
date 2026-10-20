@@ -1,6 +1,7 @@
 package com.homeimprove.backend.model;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 
 /**
  * What a client may send when submitting a quote. Deliberately separate from the
@@ -10,11 +11,14 @@ import java.math.BigDecimal;
 public class QuoteRequest {
 
     private Long contractorId;
+    private Long projectRequestId;
     private String customerUsername;
     private String jobTitle;
     private String description;
     private BigDecimal price;
     private Integer estimatedDays;
+    private Integer hours;
+    private LocalDate startDate;
 
     public Long getContractorId() { return contractorId; }
     public void setContractorId(Long contractorId) { this.contractorId = contractorId; }
@@ -33,4 +37,13 @@ public class QuoteRequest {
 
     public Integer getEstimatedDays() { return estimatedDays; }
     public void setEstimatedDays(Integer estimatedDays) { this.estimatedDays = estimatedDays; }
+
+    public Long getProjectRequestId() { return projectRequestId; }
+    public void setProjectRequestId(Long projectRequestId) { this.projectRequestId = projectRequestId; }
+
+    public Integer getHours() { return hours; }
+    public void setHours(Integer hours) { this.hours = hours; }
+
+    public LocalDate getStartDate() { return startDate; }
+    public void setStartDate(LocalDate startDate) { this.startDate = startDate; }
 }

@@ -17,6 +17,7 @@ public class Rating {
     private Long contractorId;
     private Long customerId;
     private Integer stars;
+    private String comment;
 
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }

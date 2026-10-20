@@ -4,26 +4,23 @@ function RolePicker() {
   const navigate = useNavigate();
 
   return (
-    <div style={{ textAlign: 'center', marginTop: '100px' }}>
-      <h1>Trade-Mon</h1>
-      <p>Are you a customer or a contractor?</p>
+    <main className="page">
+      <div className="card">
+        <div className="page-head">
+          <h1>Welcome to <span className="wordmark">TRADE-MON</span></h1>
+          <p className="lede">Are you a customer or a contractor?</p>
+        </div>
 
-      <div style={{ marginTop: '30px' }}>
-        <button
-          onClick={() => navigate('/login/customer')}
-          style={{ margin: '10px', padding: '15px 30px', fontSize: '16px' }}
-        >
-          I'm a Customer
-        </button>
-
-        <button
-          onClick={() => navigate('/login/contractor')}
-          style={{ margin: '10px', padding: '15px 30px', fontSize: '16px' }}
-        >
-          I'm a Contractor
-        </button>
+        <div className="actions">
+          <button type="button" className="btn btn-primary" onClick={() => navigate('/login/customer')}>
+            I'm a customer
+          </button>
+          <button type="button" className="btn btn-secondary" onClick={() => navigate('/login/contractor')}>
+            I'm a contractor
+          </button>
+        </div>
       </div>
-    </div>
+    </main>
   );
 }
 

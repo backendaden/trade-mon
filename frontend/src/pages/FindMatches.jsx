@@ -1,11 +1,20 @@
 import { useEffect, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
+import AppShell from '../components/AppShell';
+import MatchScore from '../components/MatchScore';
 
 const TRADES = ['General Carpentry', 'Electrical', 'Plumbing', 'HVAC', 'Tiling/Flooring'];
 
+const CUSTOMER_TABS = [
+  { to: '/find-matches', label: 'Matches' },
+  { to: '/favorites', label: 'Saved', count: 'favorites' },
+  { to: '/quotes', label: 'Quotes', count: 'quotes' },
+];
+
 function FindMatches() {
-  const navigate = useNavigate();
   const { state } = useLocation();
+  const navigate = useNavigate();
+  const { projectId } = useParams();
   const user = state?.user;
   const isCustomer = user?.role === 'customer';
 
@@ -14,10 +23,13 @@ function FindMatches() {
   const [results, setResults] = useState([]);
   const [error, setError] = useState('');
   const [searched, setSearched] = useState(false);
+  const [searching, setSearching] = useState(false);
   const [submittedIds, setSubmittedIds] = useState([]);
   const [savedIds, setSavedIds] = useState([]);
   const [savingId, setSavingId] = useState(null);
   const [saveError, setSaveError] = useState('');
+  const [project, setProject] = useState(null);
+  const [reviews, setReviews] = useState({});
 
   const customerId = isCustomer ? user.id : null;
 
@@ -40,6 +52,86 @@ function FindMatches() {
     loadSaved();
     return () => { active = false; };
   }, [customerId]);
+
+  // Project-driven matching: the saved request supplies the trade and location,
+  // and the ranking comes from the server rather than from the search box.
+  useEffect(() => {
+    if (!projectId) return undefined;
+
+    let active = true;
+
+    const loadProject = async () => {
+      setSearching(true);
+      try {
+        const [projectResponse, matchResponse] = await Promise.all([
+          fetch(`http://localhost:8080/api/project-requests/${projectId}`),
+          fetch(`http://localhost:8080/api/project-requests/${projectId}/matches`),
+        ]);
+        const projectBody = await projectResponse.json();
+        const matchBody = await matchResponse.json();
+        if (!active) return;
+
+        if (projectResponse.ok) {
+          setProject(projectBody);
+          setTrade(projectBody.trade);
+          setZip(projectBody.location);
+        } else {
+          setError(projectBody.message || 'That project could not be loaded.');
+        }
+
+        if (matchResponse.ok) {
+          setResults(matchBody);
+          setSearched(true);
+        } else {
+          setError(matchBody.message || 'Matching could not run for that project.');
+        }
+      } catch {
+        if (active) setError('Could not reach the server. Make sure the backend is running on port 8080.');
+      } finally {
+        if (active) setSearching(false);
+      }
+    };
+
+    loadProject();
+    return () => { active = false; };
+  }, [projectId]);
+
+  if (!user) {
+    return (
+      <main className="page">
+        <div className="card">
+          <h1>You are signed out</h1>
+          <p className="lede">Log in to search for contractors.</p>
+          <Link to="/login/customer">Customer login</Link>
+        </div>
+      </main>
+    );
+  }
+
+  const handleSearch = async (e) => {
+    e.preventDefault();
+    setError('');
+    setSearching(true);
+
+    try {
+      const response = await fetch(
+        `http://localhost:8080/api/match?trade=${encodeURIComponent(trade)}&zip=${encodeURIComponent(zip)}`
+      );
+
+      if (response.ok) {
+        const data = await response.json();
+        setResults(data);
+        setSearched(true);
+        setSubmittedIds([]);
+      } else {
+        setError('That search could not be run. Check the ZIP code and try again.');
+      }
+    } catch {
+      setError('Could not reach the server. Make sure the backend is running on port 8080.');
+    } finally {
+      setSearching(false);
+    }
+  };
 
   const toggleSave = async (contractorId, username) => {
     const alreadySaved = savedIds.includes(contractorId);
@@ -67,39 +159,22 @@ function FindMatches() {
     }
   };
 
-  const handleSearch = async (e) => {
-    e.preventDefault();
-    setError('');
-
-    try {
-      const response = await fetch(
-        `http://localhost:8080/api/match?trade=${encodeURIComponent(trade)}&zip=${encodeURIComponent(zip)}`
-      );
-
-      if (response.ok) {
-        const data = await response.json();
-        setResults(data);
-        setSearched(true);
-        setSubmittedIds([]);
-      } else {
-        setError('Could not fetch matches.');
-      }
-    } catch (err) {
-      setError('Could not reach the server.');
-    }
-  };
-
   const handleRate = async (contractorId, stars) => {
-    // Use the logged-in customer when the page was reached from Welcome. Opened
-    // directly there is no user in router state, so this falls back to the
-    // placeholder id the page shipped with. Both go away once auth exists.
-    const customerId = user?.id ?? 5;
+    // Use the logged-in customer when the page was reached from the sidebar.
+    // Opened directly there is no user in router state, so this falls back to
+    // the placeholder id the page shipped with. Both go away once auth exists.
+    const ratingCustomerId = user?.id ?? 5;
 
     try {
       const response = await fetch('http://localhost:8080/api/ratings', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ contractorId, customerId, stars }),
+        body: JSON.stringify({
+          contractorId,
+          customerId: ratingCustomerId,
+          stars,
+          comment: reviews[contractorId]?.trim() || null,
+        }),
       });
 
       if (response.ok) {
@@ -111,103 +186,161 @@ function FindMatches() {
   };
 
   return (
-    <div style={{ textAlign: 'center', marginTop: '60px' }}>
-      <h1>Find a Contractor</h1>
-
-      <form onSubmit={handleSearch} style={{ display: 'inline-block', textAlign: 'left' }}>
-        <div style={{ marginBottom: '10px' }}>
-          <label>Trade needed:</label><br />
-          <select value={trade} onChange={(e) => setTrade(e.target.value)}>
-            {TRADES.map((t) => (
-              <option key={t} value={t}>{t}</option>
-            ))}
-          </select>
-        </div>
-
-        <div style={{ marginBottom: '10px' }}>
-          <label>Your Zip Code:</label><br />
-          <input value={zip} onChange={(e) => setZip(e.target.value)} />
-        </div>
-
-        {error && <p style={{ color: 'red' }}>{error}</p>}
-
-        <button type="submit" style={{ marginTop: '10px' }}>Find Matches</button>
-      </form>
-
-      <div style={{ marginTop: '40px' }}>
-        {searched && results.length === 0 && <p>No contractors found for that trade.</p>}
-        {saveError && <p style={{ color: 'red' }}>{saveError}</p>}
-
-        {results.map((r) => (
-          <div
-            key={r.contractorId}
-            style={{
-              border: '1px solid #ccc',
-              borderRadius: '8px',
-              padding: '15px',
-              margin: '15px auto',
-              maxWidth: '400px',
-              textAlign: 'left',
-            }}
-          >
-            <h3>{r.username}</h3>
-            <p>Trade: {r.trade}</p>
-            <p>Service Area: {r.serviceArea}</p>
-            <p>Experience: {r.experienceYears} years</p>
-            <p>Average Rating: {r.averageRating.toFixed(1)} / 5</p>
-            <p><strong>Match Score: {r.matchScore}</strong></p>
-
-            {isCustomer && (
-              <p style={{ marginBottom: '4px' }}>
-                <button
-                  type="button"
-                  disabled={savingId === r.contractorId}
-                  onClick={() => toggleSave(r.contractorId, r.username)}
-                >
-                  {savingId === r.contractorId
-                    ? 'Saving...'
-                    : savedIds.includes(r.contractorId)
-                      ? 'Saved - remove'
-                      : 'Save contractor'}
-                </button>
-              </p>
-            )}
-
-            {submittedIds.includes(r.contractorId) ? (
-              <p style={{ color: 'green' }}>Thanks for rating!</p>
-            ) : (
-              <div>
-                <p style={{ marginBottom: '4px' }}>Rate this contractor:</p>
-                {[1, 2, 3, 4, 5].map((star) => (
-                  <button
-                    key={star}
-                    onClick={() => handleRate(r.contractorId, star)}
-                    style={{ marginRight: '4px', cursor: 'pointer' }}
-                  >
-                    {star}★
-                  </button>
-                ))}
-              </div>
-            )}
+    <AppShell
+      user={user}
+      title={project ? 'Matches for your project' : 'Matches'}
+      lede={project
+        ? `Ranked for ${project.trade} in ${project.location}.`
+        : 'Pick the trade you need and enter your ZIP code.'}
+      tabs={isCustomer ? CUSTOMER_TABS : null}
+    >
+      {project && (
+        <section className="band">
+          <p className="section-label">Your project request</p>
+          <h2>{project.trade} in {project.location}</h2>
+          <p>{project.description}</p>
+          <div className="actions actions-inline">
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => navigate('/quotes', { state: { user } })}
+            >
+              See quotes ({project.quoteCount})
+            </button>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => navigate('/projects', { state: { user } })}
+            >
+              All my projects
+            </button>
           </div>
-        ))}
+        </section>
+      )}
+
+      <div className="card">
+        <form className="form" onSubmit={handleSearch}>
+          <div className="filter-row">
+            <div className="field">
+              <label htmlFor="trade">Trade needed</label>
+              <select id="trade" value={trade} onChange={(e) => setTrade(e.target.value)}>
+                {TRADES.map((t) => (
+                  <option key={t} value={t}>{t}</option>
+                ))}
+              </select>
+            </div>
+
+            <div className="field">
+              <label htmlFor="zip">Your ZIP code</label>
+              <input
+                id="zip"
+                inputMode="numeric"
+                autoComplete="postal-code"
+                value={zip}
+                onChange={(e) => setZip(e.target.value)}
+              />
+            </div>
+          </div>
+
+          {error && <p className="form-error" role="alert">{error}</p>}
+
+          <button type="submit" className="btn btn-primary" disabled={searching}>
+            {searching ? 'Searching...' : 'Find matches'}
+          </button>
+        </form>
       </div>
 
-      {isCustomer && (
-        <div style={{ marginTop: '30px' }}>
-          <button type="button" onClick={() => navigate('/favorites', { state: { user } })}>
-            Saved Contractors
-          </button>
+      {saveError && <p className="form-error" role="alert">{saveError}</p>}
+
+      {searched && results.length === 0 && (
+        <div className="card">
+          <p className="empty">No contractors found for that trade.</p>
         </div>
       )}
 
-      <button
-        onClick={() => (user ? navigate('/welcome', { state: { user } }) : navigate('/'))}
-        style={{ marginTop: '30px' }}
-      >
-        {user ? 'Back to Welcome' : 'Back to Home'}
-      </button>
-    </div>
+      {results.length > 0 && (
+        <>
+          <p className="section-label">
+            {results.length} contractor{results.length === 1 ? '' : 's'} ranked for {trade}
+          </p>
+
+          <div className="card-list">
+            {results.map((r) => (
+              <article className="card" key={r.contractorId}>
+                <div className="match-row">
+                  <div className="match-main">
+                    <div className="match-head">
+                      <span className="avatar" aria-hidden="true">{r.username.charAt(0).toUpperCase()}</span>
+                      <h2>{r.username}</h2>
+                    </div>
+
+                    <dl className="match-meta">
+                      <div><dt>Trade</dt><dd>{r.trade}</dd></div>
+                      <div><dt>Service area</dt><dd>{r.serviceArea}</dd></div>
+                      <div><dt>Experience</dt><dd>{r.experienceYears} years</dd></div>
+                      <div><dt>Rating</dt><dd>{r.averageRating.toFixed(1)} out of 5</dd></div>
+                    </dl>
+
+                    {isCustomer && (
+                      <div className="actions actions-inline">
+                        <button
+                          type="button"
+                          className="btn btn-secondary"
+                          disabled={savingId === r.contractorId}
+                          onClick={() => toggleSave(r.contractorId, r.username)}
+                        >
+                          {savingId === r.contractorId
+                            ? 'Saving...'
+                            : savedIds.includes(r.contractorId)
+                              ? 'Saved - remove'
+                              : 'Save contractor'}
+                        </button>
+                      </div>
+                    )}
+
+                    {submittedIds.includes(r.contractorId) ? (
+                      <p className="status-good" role="status">Thanks for rating.</p>
+                    ) : (
+                      <div className="band">
+                        <p className="section-label" id={`rate-${r.contractorId}`}>Rate this contractor</p>
+
+                        <div className="field review-field">
+                          <label htmlFor={`review-${r.contractorId}`}>Review (optional)</label>
+                          <textarea
+                            id={`review-${r.contractorId}`}
+                            rows="2"
+                            placeholder="What was the work like?"
+                            value={reviews[r.contractorId] || ''}
+                            onChange={(e) =>
+                              setReviews((prev) => ({ ...prev, [r.contractorId]: e.target.value }))}
+                          />
+                        </div>
+
+                        <div className="rating-row" role="group" aria-labelledby={`rate-${r.contractorId}`}>
+                          {[1, 2, 3, 4, 5].map((star) => (
+                            <button
+                              key={star}
+                              type="button"
+                              className="btn btn-small btn-secondary"
+                              aria-label={`Rate ${star} star${star === 1 ? '' : 's'}`}
+                              onClick={() => handleRate(r.contractorId, star)}
+                            >
+                              {star}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  <MatchScore score={r.matchScore} />
+                </div>
+              </article>
+            ))}
+          </div>
+        </>
+      )}
+    </AppShell>
   );
 }
 

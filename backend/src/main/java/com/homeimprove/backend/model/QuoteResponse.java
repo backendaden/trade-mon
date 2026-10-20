@@ -2,6 +2,7 @@ package com.homeimprove.backend.model;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
 
 /**
  * What the API returns for a quote. Carries the usernames the UI needs so it
@@ -13,12 +14,18 @@ public class QuoteResponse {
     private Long contractorId;
     private String contractorUsername;
     private String contractorTrade;
+    private Double contractorRating;
     private Long customerId;
     private String customerUsername;
     private String jobTitle;
     private String description;
     private BigDecimal price;
     private Integer estimatedDays;
+    private Integer hours;
+    private LocalDate startDate;
+    private String status;
+    private Long projectRequestId;
+    private String projectTitle;
     private Instant createdAt;
 
     public Long getId() { return id; }
@@ -50,6 +57,24 @@ public class QuoteResponse {
 
     public Integer getEstimatedDays() { return estimatedDays; }
     public void setEstimatedDays(Integer estimatedDays) { this.estimatedDays = estimatedDays; }
+
+    public Double getContractorRating() { return contractorRating; }
+    public void setContractorRating(Double contractorRating) { this.contractorRating = contractorRating; }
+
+    public Integer getHours() { return hours; }
+    public void setHours(Integer hours) { this.hours = hours; }
+
+    public LocalDate getStartDate() { return startDate; }
+    public void setStartDate(LocalDate startDate) { this.startDate = startDate; }
+
+    public String getStatus() { return status; }
+    public void setStatus(String status) { this.status = status; }
+
+    public Long getProjectRequestId() { return projectRequestId; }
+    public void setProjectRequestId(Long projectRequestId) { this.projectRequestId = projectRequestId; }
+
+    public String getProjectTitle() { return projectTitle; }
+    public void setProjectTitle(String projectTitle) { this.projectTitle = projectTitle; }
 
     public Instant getCreatedAt() { return createdAt; }
     public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }

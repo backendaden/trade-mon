@@ -1,9 +1,21 @@
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate, Link } from 'react-router-dom';
+import AppShell from '../components/AppShell';
+
+const CUSTOMER_TABS = [
+  { to: '/find-matches', label: 'Matches' },
+  { to: '/favorites', label: 'Saved', count: 'favorites' },
+  { to: '/quotes', label: 'Quotes', count: 'quotes' },
+];
 
 const SORTS = {
   price: { label: 'Lowest price', compare: (a, b) => Number(a.price) - Number(b.price) },
   days: { label: 'Fastest', compare: (a, b) => a.estimatedDays - b.estimatedDays },
+  rating: {
+    label: 'Best rated',
+    // An unrated contractor sorts last rather than ahead of a rated one.
+    compare: (a, b) => (b.contractorRating ?? -1) - (a.contractorRating ?? -1),
+  },
   newest: { label: 'Newest', compare: (a, b) => b.id - a.id },
 };
 
@@ -17,9 +29,18 @@ function Quotes() {
   const [quotes, setQuotes] = useState([]);
   const [sort, setSort] = useState('price');
   const [error, setError] = useState('');
+  const [message, setMessage] = useState('');
   const [loading, setLoading] = useState(true);
+  const [acceptingId, setAcceptingId] = useState(null);
 
-  const customerId = user?.id;
+  const customerId = user?.role === 'customer' ? user.id : null;
+
+  const loadQuotes = async (id) => {
+    const response = await fetch(`http://localhost:8080/api/quotes?customerId=${id}`);
+    const body = await response.json();
+    if (!response.ok) throw new Error(body.message || 'Your quotes could not be loaded.');
+    return body;
+  };
 
   useEffect(() => {
     // Without a customer there is nothing to load, and the page renders the
@@ -30,16 +51,12 @@ function Quotes() {
 
     const load = async () => {
       try {
-        const response = await fetch(`http://localhost:8080/api/quotes?customerId=${customerId}`);
-        const body = await response.json();
-        if (!active) return;
-        if (response.ok) {
-          setQuotes(body);
-        } else {
-          setError(body.message || 'Your quotes could not be loaded.');
-        }
-      } catch {
-        if (active) setError('Could not reach the server. Make sure the backend is running on port 8080.');
+        const body = await loadQuotes(customerId);
+        if (active) setQuotes(body);
+      } catch (e) {
+        if (active) setError(e.message === 'Failed to fetch'
+          ? 'Could not reach the server. Make sure the backend is running on port 8080.'
+          : e.message);
       } finally {
         if (active) setLoading(false);
       }
@@ -51,101 +68,207 @@ function Quotes() {
 
   if (!user || user.role !== 'customer') {
     return (
-      <div style={{ textAlign: 'center', marginTop: '100px' }}>
-        <p>Log in as a customer to see quotes sent to you.</p>
-        <Link to="/login/customer">Customer Login</Link>
-      </div>
+      <main className="page">
+        <div className="card">
+          <h1>Customers only</h1>
+          <p className="lede">Log in as a customer to see quotes sent to you.</p>
+          <Link to="/login/customer">Customer login</Link>
+        </div>
+      </main>
     );
   }
 
+  const accept = async (quote) => {
+    setAcceptingId(quote.id);
+    setError('');
+    setMessage('');
+
+    try {
+      const response = await fetch(`http://localhost:8080/api/quotes/${quote.id}/accept`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ customerId: user.id }),
+      });
+      const body = await response.json();
+
+      if (response.ok) {
+        // Accepting one declines the rest on that project, so reload the set
+        // rather than guessing which rows changed.
+        setQuotes(await loadQuotes(user.id));
+        setMessage(`You accepted ${quote.contractorUsername}'s quote for ${money(quote.price)}.`);
+      } else {
+        setError(body.message || 'That quote could not be accepted.');
+      }
+    } catch {
+      setError('Could not reach the server. Make sure the backend is running on port 8080.');
+    } finally {
+      setAcceptingId(null);
+    }
+  };
+
   const sorted = [...quotes].sort(SORTS[sort].compare);
-  const cheapest = quotes.length ? Math.min(...quotes.map((q) => Number(q.price))) : null;
-  const fastest = quotes.length ? Math.min(...quotes.map((q) => q.estimatedDays)) : null;
+  const open = quotes.filter((q) => q.status === 'sent');
+  const cheapest = open.length ? Math.min(...open.map((q) => Number(q.price))) : null;
+  const fastest = open.length ? Math.min(...open.map((q) => q.estimatedDays)) : null;
+  const hasAccepted = quotes.some((q) => q.status === 'accepted');
 
   return (
-    <div style={{ textAlign: 'center', marginTop: '60px' }}>
-      <h1>My Quotes</h1>
-
-      {loading && <p>Loading your quotes...</p>}
-      {error && <p style={{ color: 'red' }}>{error}</p>}
+    <AppShell
+      user={user}
+      title="My quotes"
+      lede={quotes.length > 0
+        ? `${quotes.length} quote${quotes.length === 1 ? '' : 's'} from contractors. Compare them, then accept one.`
+        : 'Quotes contractors send you land here.'}
+      tabs={CUSTOMER_TABS}
+    >
+      {loading && <p className="empty">Loading your quotes...</p>}
+      {error && <p className="form-error" role="alert">{error}</p>}
+      {message && <p className="form-success" role="status">{message}</p>}
 
       {!loading && !error && quotes.length === 0 && (
-        <p>No quotes yet. Contractors you contact can send you one.</p>
+        <div className="card">
+          <p className="empty">No quotes yet. Open a project request and contractors can quote on it.</p>
+          <div className="actions actions-inline">
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => navigate('/new-project', { state: { user } })}
+            >
+              New project request
+            </button>
+          </div>
+        </div>
       )}
 
       {!loading && quotes.length > 0 && (
         <>
-          <div style={{ marginBottom: '20px' }}>
-            <label htmlFor="sort">Sort by: </label>
-            <select id="sort" value={sort} onChange={(e) => setSort(e.target.value)}>
-              {Object.entries(SORTS).map(([key, { label }]) => (
-                <option key={key} value={key}>{label}</option>
-              ))}
-            </select>
-          </div>
-
-          <div style={{ overflowX: 'auto', margin: '0 16px 30px' }}>
-            <table style={{ margin: '0 auto', borderCollapse: 'collapse', textAlign: 'left' }}>
-              <caption style={{ captionSide: 'top', paddingBottom: '8px' }}>
-                Side by side: {quotes.length} quote{quotes.length === 1 ? '' : 's'}
-              </caption>
-              <thead>
-                <tr>
-                  <th style={{ borderBottom: '1px solid #ccc', padding: '8px' }}>Contractor</th>
-                  <th style={{ borderBottom: '1px solid #ccc', padding: '8px' }}>Job</th>
-                  <th style={{ borderBottom: '1px solid #ccc', padding: '8px' }}>Price</th>
-                  <th style={{ borderBottom: '1px solid #ccc', padding: '8px' }}>Days</th>
-                </tr>
-              </thead>
-              <tbody>
-                {sorted.map((quote) => (
-                  <tr key={quote.id}>
-                    <td style={{ borderBottom: '1px solid #eee', padding: '8px' }}>{quote.contractorUsername}</td>
-                    <td style={{ borderBottom: '1px solid #eee', padding: '8px' }}>{quote.jobTitle}</td>
-                    <td style={{ borderBottom: '1px solid #eee', padding: '8px' }}>
-                      {money(quote.price)}
-                      {Number(quote.price) === cheapest && <span style={{ color: 'green' }}> lowest</span>}
-                    </td>
-                    <td style={{ borderBottom: '1px solid #eee', padding: '8px' }}>
-                      {quote.estimatedDays}
-                      {quote.estimatedDays === fastest && <span style={{ color: 'green' }}> fastest</span>}
-                    </td>
-                  </tr>
+          <div className="card">
+            <div className="field">
+              <label htmlFor="sort">Sort by</label>
+              <select id="sort" value={sort} onChange={(e) => setSort(e.target.value)}>
+                {Object.entries(SORTS).map(([key, { label }]) => (
+                  <option key={key} value={key}>{label}</option>
                 ))}
-              </tbody>
-            </table>
+              </select>
+            </div>
+
+            <div className="table-scroll">
+              <table className="table">
+                <caption>Side by side</caption>
+                <thead>
+                  <tr>
+                    <th>From</th>
+                    <th className="col-job">Job</th>
+                    <th>Price</th>
+                    <th>Days</th>
+                    <th>Rating</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {sorted.map((quote) => (
+                    <tr key={quote.id}>
+                      <td>
+                        {quote.contractorUsername}
+                        {/* Narrow screens cannot fit every column, so the job
+                            rides along here and the Job column is hidden. */}
+                        <span className="table-sub">{quote.jobTitle}</span>
+                      </td>
+                      <td className="col-job">{quote.jobTitle}</td>
+                      <td>
+                        {money(quote.price)}
+                        {quote.status === 'sent' && Number(quote.price) === cheapest && (
+                          <span className="best"> lowest</span>
+                        )}
+                      </td>
+                      <td>
+                        {quote.estimatedDays}
+                        {quote.status === 'sent' && quote.estimatedDays === fastest && (
+                          <span className="best"> fastest</span>
+                        )}
+                      </td>
+                      <td>{quote.contractorRating == null ? 'None' : quote.contractorRating.toFixed(1)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
 
-          {sorted.map((quote) => (
-            <div
-              key={quote.id}
-              style={{
-                border: '1px solid #ccc',
-                borderRadius: '8px',
-                padding: '15px',
-                margin: '15px auto',
-                maxWidth: '400px',
-                textAlign: 'left',
-              }}
-            >
-              <h3>{quote.jobTitle}</h3>
-              <p>From: {quote.contractorUsername}{quote.contractorTrade ? ` (${quote.contractorTrade})` : ''}</p>
-              <p>Price: <strong>{money(quote.price)}</strong></p>
-              <p>Time to complete: {quote.estimatedDays} day{quote.estimatedDays === 1 ? '' : 's'}</p>
-              <button type="button" onClick={() => navigate(`/quotes/${quote.id}`, { state: { user } })}>
-                View details
-              </button>
-            </div>
-          ))}
+          <div className="card-list">
+            {sorted.map((quote) => (
+              <article className="card" key={quote.id}>
+                <div className="card-head">
+                  <h2>{quote.jobTitle}</h2>
+                  <span className={`tag tag-${quote.status}`}>{quote.status}</span>
+                </div>
+
+                <dl className="detail-row">
+                  <dt>From</dt>
+                  <dd>
+                    {quote.contractorUsername}{quote.contractorTrade ? ` (${quote.contractorTrade})` : ''}
+                    {quote.contractorRating != null && ` · ${quote.contractorRating.toFixed(1)} out of 5`}
+                  </dd>
+                </dl>
+                <dl className="detail-row">
+                  <dt>Price</dt>
+                  <dd>{money(quote.price)}</dd>
+                </dl>
+                <dl className="detail-row">
+                  <dt>Time to complete</dt>
+                  <dd>
+                    {quote.estimatedDays} day{quote.estimatedDays === 1 ? '' : 's'}
+                    {quote.hours ? ` · ${quote.hours} labour hours` : ''}
+                  </dd>
+                </dl>
+                {quote.startDate && (
+                  <dl className="detail-row">
+                    <dt>Can start</dt>
+                    <dd>{new Date(`${quote.startDate}T00:00:00`).toLocaleDateString()}</dd>
+                  </dl>
+                )}
+                {quote.projectTitle && (
+                  <dl className="detail-row">
+                    <dt>Project</dt>
+                    <dd>{quote.projectTitle}</dd>
+                  </dl>
+                )}
+
+                <div className="actions actions-inline">
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    onClick={() => navigate(`/quotes/${quote.id}`, { state: { user } })}
+                  >
+                    View details
+                  </button>
+
+                  {quote.status === 'sent' && (
+                    <button
+                      type="button"
+                      className="btn btn-primary"
+                      disabled={acceptingId === quote.id}
+                      onClick={() => accept(quote)}
+                    >
+                      {acceptingId === quote.id ? 'Accepting...' : 'Accept quote'}
+                    </button>
+                  )}
+                </div>
+
+                {quote.status === 'declined' && (
+                  <p className="muted">Declined when you accepted another quote on this project.</p>
+                )}
+              </article>
+            ))}
+          </div>
+
+          {hasAccepted && (
+            <p className="muted">
+              Accepting a quote declines the others on the same project and closes it to new quotes.
+            </p>
+          )}
         </>
       )}
-
-      <div style={{ marginTop: '30px' }}>
-        <button type="button" onClick={() => navigate('/welcome', { state: { user } })}>
-          Back to Welcome
-        </button>
-      </div>
-    </div>
+    </AppShell>
   );
 }
 

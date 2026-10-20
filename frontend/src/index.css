@@ -1,111 +1,648 @@
+/* TRADE-MON "Fresh Coat" — see docs/design-style.md.
+   Tokens first, then base elements, then the handful of shared classes
+   every page builds from. No page should need its own colors or spacing. */
+
 :root {
-  --text: #6b6375;
-  --text-h: #08060d;
-  --bg: #fff;
-  --border: #e5e4e7;
-  --code-bg: #f4f3ec;
-  --accent: #aa3bff;
-  --accent-bg: rgba(170, 59, 255, 0.1);
-  --accent-border: rgba(170, 59, 255, 0.5);
-  --social-bg: rgba(244, 243, 236, 0.5);
-  --shadow:
-    rgba(0, 0, 0, 0.1) 0 10px 15px -3px, rgba(0, 0, 0, 0.05) 0 4px 6px -2px;
+  /* Color */
+  --color-bg: #FBF8F3;
+  --color-surface: #FFFFFF;
+  --color-band: #E4EADF;
+  --color-band-strong: #CFD9C8;
+  --color-text: #2B2A28;
+  --color-muted: #625E57;
+  --color-primary: #B5482E;
+  --color-primary-hover: #963A24;
+  --color-accent: #6E8B63;
+  --color-error: #9E2A2B;
+  --color-error-bg: #F7E4E1;
+  --color-success: #2F5A2A;
+  --color-input-border: #9A958C;
+  --color-disabled-bg: #E3DFD8;
+  --color-disabled-text: #7A756D;
 
-  --sans: system-ui, 'Segoe UI', Roboto, sans-serif;
-  --heading: system-ui, 'Segoe UI', Roboto, sans-serif;
-  --mono: ui-monospace, Consolas, monospace;
+  /* Type */
+  --font-heading: 'Zilla Slab', Rockwell, Georgia, serif;
+  --font-body: 'Work Sans', system-ui, sans-serif;
 
-  font: 18px/145% var(--sans);
-  letter-spacing: 0.18px;
-  color-scheme: light dark;
-  color: var(--text);
-  background: var(--bg);
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
+  /* Spacing: the only values used anywhere */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
 
-  @media (max-width: 1024px) {
-    font-size: 16px;
-  }
+  --radius-control: 10px;
+  --radius-card: 12px;
+  --shadow-card: 0 2px 8px rgba(43, 42, 40, 0.08);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --text: #9ca3af;
-    --text-h: #f3f4f6;
-    --bg: #16171d;
-    --border: #2e303a;
-    --code-bg: #1f2028;
-    --accent: #c084fc;
-    --accent-bg: rgba(192, 132, 252, 0.15);
-    --accent-border: rgba(192, 132, 252, 0.5);
-    --social-bg: rgba(47, 48, 58, 0.5);
-    --shadow:
-      rgba(0, 0, 0, 0.4) 0 10px 15px -3px, rgba(0, 0, 0, 0.25) 0 4px 6px -2px;
-  }
-
-  #social .button-icon {
-    filter: invert(1) brightness(2);
-  }
-}
+*, *::before, *::after { box-sizing: border-box; }
 
 body {
   margin: 0;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-body);
+  font-size: 16px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
 }
 
-#root {
-  width: 1126px;
-  max-width: 100%;
-  margin: 0 auto;
-  text-align: center;
-  border-inline: 1px solid var(--border);
-  min-height: 100svh;
-  display: flex;
-  flex-direction: column;
-  box-sizing: border-box;
-}
-
-h1,
-h2 {
-  font-family: var(--heading);
-  font-weight: 500;
-  color: var(--text-h);
-}
-
-h1 {
-  font-size: 56px;
-  letter-spacing: -1.68px;
-  margin: 32px 0;
-  @media (max-width: 1024px) {
-    font-size: 36px;
-    margin: 20px 0;
-  }
-}
-h2 {
-  font-size: 24px;
-  line-height: 118%;
-  letter-spacing: -0.24px;
-  margin: 0 0 8px;
-  @media (max-width: 1024px) {
-    font-size: 20px;
-  }
-}
-p {
+h1, h2, h3 {
+  font-family: var(--font-heading);
+  font-weight: 600;
   margin: 0;
 }
 
-code,
-.counter {
-  font-family: var(--mono);
-  display: inline-flex;
-  border-radius: 4px;
-  color: var(--text-h);
+h1 { font-size: 32px; line-height: 1.2; }
+h2 { font-size: 24px; line-height: 1.25; }
+h3 { font-size: 18px; line-height: 1.3; }
+
+@media (max-width: 479px) {
+  h1 { font-size: 28px; }
 }
 
-code {
-  font-size: 15px;
-  line-height: 135%;
-  padding: 4px 8px;
-  background: var(--code-bg);
+p { margin: 0; }
+
+a {
+  color: var(--color-primary);
+  font-weight: 600;
+  text-decoration: underline;
 }
+
+a:hover { color: var(--color-primary-hover); }
+
+:focus-visible {
+  outline: 3px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+/* The product name never breaks at the hyphen. */
+.wordmark { white-space: nowrap; }
+
+/* --- Page shell ------------------------------------------------------- */
+
+.page {
+  max-width: 560px;
+  margin: 0 auto;
+  padding: var(--space-7) var(--space-4) var(--space-7);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.page-wide { max-width: 860px; }
+
+@media (min-width: 480px) {
+  .page { padding-left: var(--space-5); padding-right: var(--space-5); }
+}
+
+.page-head { display: flex; flex-direction: column; gap: var(--space-2); }
+.lede { color: var(--color-muted); }
+.muted { color: var(--color-muted); }
+.section-label {
+  font-size: 12px;
+  line-height: 1.4;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-muted);
+}
+
+/* --- Buttons ---------------------------------------------------------- */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: var(--space-3) var(--space-5);
+  border: none;
+  border-radius: var(--radius-control);
+  font-family: var(--font-body);
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.btn-primary { background: var(--color-primary); color: #fff; }
+.btn-primary:hover:not(:disabled) { background: var(--color-primary-hover); }
+
+.btn-secondary { background: var(--color-band); color: var(--color-text); }
+.btn-secondary:hover:not(:disabled) { background: var(--color-band-strong); }
+
+.btn:disabled {
+  background: var(--color-disabled-bg);
+  color: var(--color-disabled-text);
+  cursor: not-allowed;
+}
+
+/* A small button for repeated controls inside a card, such as star ratings.
+   Still 44px tall so it stays an easy tap target. */
+.btn-small {
+  min-height: 44px;
+  padding: var(--space-2) var(--space-3);
+  font-size: 14px;
+}
+
+.actions { display: flex; flex-direction: column; gap: var(--space-3); }
+
+@media (min-width: 480px) {
+  .actions-inline { flex-direction: row; flex-wrap: wrap; }
+  .actions-inline .btn { flex: 0 0 auto; }
+}
+
+.btn-full { width: 100%; }
+
+@media (max-width: 479px) {
+  .actions .btn { width: 100%; }
+}
+
+/* Star buttons stay side by side at every width: they are small, related
+   choices, not five separate page actions. */
+.rating-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  max-width: 320px;
+}
+
+.rating-row .btn {
+  width: auto;
+  flex: 1 1 0;
+  min-width: 44px;
+  padding-left: var(--space-2);
+  padding-right: var(--space-2);
+}
+
+/* --- Cards and bands -------------------------------------------------- */
+
+.card {
+  background: var(--color-surface);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+  padding: var(--space-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.band {
+  background: var(--color-band);
+  border-radius: var(--radius-card);
+  padding: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.card-list { display: flex; flex-direction: column; gap: var(--space-4); }
+
+.detail-row { display: flex; gap: var(--space-2); flex-wrap: wrap; }
+.detail-row dt { color: var(--color-muted); margin: 0; }
+.detail-row dd { margin: 0; font-weight: 500; }
+
+/* --- Forms ------------------------------------------------------------ */
+
+.form { display: flex; flex-direction: column; gap: var(--space-4); }
+
+.field { display: flex; flex-direction: column; gap: var(--space-1); }
+
+.field label {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.field input,
+.field select,
+.field textarea {
+  width: 100%;
+  min-height: 48px;
+  padding: var(--space-3);
+  background: var(--color-surface);
+  border: 1px solid var(--color-input-border);
+  border-radius: var(--radius-control);
+  font-family: var(--font-body);
+  font-size: 16px;
+  color: var(--color-text);
+}
+
+.field textarea { min-height: 96px; resize: vertical; }
+
+.field input:focus-visible,
+.field select:focus-visible,
+.field textarea:focus-visible {
+  outline: 3px solid var(--color-accent);
+  outline-offset: 1px;
+}
+
+.field input[aria-invalid="true"] {
+  border: 2px solid var(--color-error);
+  padding: 11px;
+}
+
+.field-error {
+  font-size: 14px;
+  color: var(--color-error);
+}
+
+/* Form-level messages sit above the submit button. */
+.form-error,
+.form-success {
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-control);
+  font-size: 14px;
+}
+
+.form-error { background: var(--color-error-bg); color: var(--color-error); }
+.form-success { background: var(--color-band); color: var(--color-success); }
+
+/* --- Comparison table ------------------------------------------------- */
+
+.table-scroll { overflow-x: auto; }
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.table caption {
+  caption-side: top;
+  text-align: left;
+  padding-bottom: var(--space-2);
+  color: var(--color-muted);
+}
+
+.table th,
+.table td {
+  text-align: left;
+  padding: var(--space-3) var(--space-3) var(--space-3) 0;
+  border-bottom: 1px solid var(--color-band);
+  vertical-align: top;
+}
+
+/* Price and days are the reason this table exists, so they must stay on screen
+   at 375px. The job column absorbs the wrapping; names and numbers stay whole. */
+.table th:nth-child(1),
+.table td:nth-child(1) {
+  white-space: nowrap;
+  padding-right: var(--space-2);
+}
+
+.table th:nth-child(2),
+.table td:nth-child(2) {
+  overflow-wrap: break-word;
+  padding-right: var(--space-2);
+}
+
+.table th:nth-child(3),
+.table td:nth-child(3),
+.table th:nth-child(4),
+.table td:nth-child(4) {
+  white-space: nowrap;
+  padding-right: var(--space-2);
+}
+
+.table td:last-child,
+.table th:last-child { padding-right: 0; }
+
+/* The job title moves under the contractor name below 480px, where four
+   columns would push price and days off the screen. */
+.table-sub { display: none; }
+
+@media (max-width: 479px) {
+  .table .col-job { display: none; }
+  .table-sub {
+    display: block;
+    white-space: normal;
+    overflow-wrap: break-word;
+    font-size: 12px;
+    line-height: 1.4;
+    color: var(--color-muted);
+  }
+}
+
+.table th {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-muted);
+}
+
+.table tr:last-child td { border-bottom: none; }
+
+/* Marks the best value in a column. Carries its own text, not color alone. */
+.best {
+  color: var(--color-success);
+  font-weight: 600;
+}
+
+.status-good { color: var(--color-success); font-weight: 600; }
+
+.empty {
+  color: var(--color-muted);
+}
+
+.prewrap { white-space: pre-wrap; }
+
+/* Compatibility aliases.
+   MaterialEstimate.css and MaterialEstimateView.css were written against the
+   old Vite starter token names. Mapping them here means those pages pick up
+   the Fresh Coat palette without edits to a teammate's files, which would
+   otherwise be merge conflicts. Remove these once those pages are restyled. */
+:root {
+  --bg: var(--color-surface);
+  --border: var(--color-band-strong);
+  --text: var(--color-input-border);
+  --text-h: var(--color-text);
+  --accent: var(--color-primary);
+}
+
+/* ======================================================================
+   App shell: sidebar + top bar + content.
+   Customers and contractors share the frame but not the arrangement, so
+   [data-role] carries the few differences rather than a second stylesheet.
+   ====================================================================== */
+
+.shell {
+  display: flex;
+  min-height: 100vh;
+  align-items: stretch;
+}
+
+.shell-side {
+  flex: 0 0 232px;
+  background: var(--color-surface);
+  border-right: 1px solid var(--color-band);
+  padding: var(--space-5) var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.shell-brand {
+  font-family: var(--font-heading);
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.shell-brand:hover { color: var(--color-primary); }
+
+.shell-nav { display: flex; flex-direction: column; gap: var(--space-1); }
+
+.shell-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: 44px;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-control);
+  color: var(--color-text);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.shell-link:hover { background: var(--color-band); color: var(--color-text); }
+
+.shell-link.is-current { background: var(--color-band); }
+
+/* The current page gets a solid marker on the contractor side so the two
+   roles do not look like the same screen with different words. */
+.shell[data-role="contractor"] .shell-link.is-current {
+  background: var(--color-accent);
+  color: #fff;
+}
+
+.shell-count {
+  min-width: 24px;
+  padding: 0 var(--space-2);
+  border-radius: 999px;
+  background: var(--color-band-strong);
+  color: var(--color-text);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 20px;
+  text-align: center;
+}
+
+.shell[data-role="contractor"] .shell-link.is-current .shell-count {
+  background: rgba(255, 255, 255, 0.85);
+}
+
+.shell-foot { margin-top: auto; display: flex; flex-direction: column; gap: var(--space-3); }
+.shell-who { display: flex; flex-direction: column; gap: var(--space-1); }
+.shell-who-name { font-weight: 600; }
+
+.shell-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
+
+.shell-top {
+  padding: var(--space-6) var(--space-5) var(--space-4);
+  border-bottom: 1px solid var(--color-band);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+/* The contractor dashboard reads as a work surface, not a feed. */
+.shell[data-role="contractor"] .shell-top { background: var(--color-band); }
+
+.shell-tabs { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+
+.shell-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 40px;
+  padding: var(--space-2) var(--space-4);
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.shell-tab:hover { background: var(--color-band-strong); color: var(--color-text); }
+
+.shell-tab.is-current { background: var(--color-primary); color: #fff; }
+.shell-tab.is-current .shell-count { background: rgba(255, 255, 255, 0.85); }
+
+.shell-body {
+  flex: 1 1 auto;
+  padding: var(--space-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  max-width: 940px;
+  width: 100%;
+}
+
+@media (max-width: 879px) {
+  .shell { flex-direction: column; }
+
+  .shell-side {
+    flex: 0 0 auto;
+    flex-direction: row;
+    align-items: center;
+    gap: var(--space-3);
+    border-right: none;
+    border-bottom: 1px solid var(--color-band);
+    padding: var(--space-3) var(--space-4);
+    overflow-x: auto;
+  }
+
+  .shell-nav { flex-direction: row; gap: var(--space-2); }
+  .shell-link { white-space: nowrap; }
+  .shell-foot { margin-top: 0; flex-direction: row; align-items: center; gap: var(--space-3); }
+  .shell-who { display: none; }
+  .shell-top { padding: var(--space-5) var(--space-4) var(--space-4); }
+  .shell-body { padding: var(--space-4); }
+}
+
+/* ======================================================================
+   Match rows (customer browse)
+   ====================================================================== */
+
+.match-row {
+  display: flex;
+  gap: var(--space-4);
+  align-items: flex-start;
+}
+
+.match-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: var(--space-3); }
+
+.match-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-5);
+}
+
+.match-meta div { display: flex; gap: var(--space-2); }
+.match-meta dt { color: var(--color-muted); font-size: 14px; }
+.match-meta dd { margin: 0; font-size: 14px; font-weight: 500; }
+
+.avatar {
+  flex: 0 0 auto;
+  width: 48px;
+  height: 48px;
+  border-radius: var(--radius-control);
+  background: var(--color-band);
+  color: var(--color-text);
+  font-family: var(--font-heading);
+  font-size: 20px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.match-head { display: flex; gap: var(--space-3); align-items: center; }
+
+.score {
+  flex: 0 0 auto;
+  width: 108px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  text-align: center;
+}
+
+.score-ring { width: 80px; height: 80px; transform: rotate(-90deg); }
+.score-track { fill: none; stroke: var(--color-band); stroke-width: 8; }
+
+.score-value {
+  fill: none;
+  stroke-width: 8;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 400ms ease;
+}
+
+.score-strong .score-value { stroke: var(--color-primary); }
+.score-good .score-value { stroke: var(--color-accent); }
+.score-fair .score-value { stroke: var(--color-band-strong); }
+
+.score-number {
+  transform: rotate(90deg);
+  transform-origin: 40px 40px;
+  font-family: var(--font-body);
+  font-size: 22px;
+  font-weight: 600;
+  fill: var(--color-text);
+}
+
+.score-label { font-size: 12px; font-weight: 600; color: var(--color-muted); }
+
+@media (max-width: 599px) {
+  .match-row { flex-direction: column; }
+  .score { width: 100%; flex-direction: row; justify-content: flex-start; align-items: center; gap: var(--space-3); }
+  .score-ring { width: 64px; height: 64px; }
+}
+
+/* ======================================================================
+   Contractor dashboard
+   ====================================================================== */
+
+.take-action {
+  background: var(--color-band);
+  border-radius: var(--radius-card);
+  padding: var(--space-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.action-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+}
+
+.action-grid > * { flex: 1 1 240px; }
+
+.stat-row { display: flex; flex-wrap: wrap; gap: var(--space-5); }
+.stat { display: flex; flex-direction: column; gap: var(--space-1); }
+.stat-value { font-family: var(--font-heading); font-size: 24px; font-weight: 600; }
+
+/* Filter controls sit side by side once there is room, like a filter bar. */
+.filter-row { display: flex; flex-wrap: wrap; gap: var(--space-4); }
+.filter-row .field { flex: 1 1 200px; }
+
+/* Status tags on project requests and quotes. The word carries the meaning;
+   colour only reinforces it. */
+.card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.tag {
+  padding: var(--space-1) var(--space-3);
+  border-radius: 999px;
+  background: var(--color-band);
+  color: var(--color-text);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.tag-accepted { background: var(--color-accent); color: #fff; }
+.tag-declined { background: var(--color-disabled-bg); color: var(--color-disabled-text); }
+.tag-awarded { background: var(--color-accent); color: #fff; }
+
+/* The context band above a quote form, and the review box under the stars. */
+.review-field { margin-top: var(--space-3); }
