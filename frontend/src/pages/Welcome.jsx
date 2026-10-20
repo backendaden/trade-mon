@@ -43,6 +43,12 @@ function Welcome() {
         </div>
       )}
 
+      <div style={{ marginTop: '20px' }}>
+        <button type="button" onClick={() => navigate('/contract-review', { state: { user } })}>
+          Review Contract
+        </button>
+      </div>
+
       <button onClick={() => navigate('/')} style={{ marginTop: '20px' }}>
         Log Out
       </button>
