@@ -1,23 +1,30 @@
 import { useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { canViewContract, isCustomer } from '../contracts/contractState';
 import './ContractReview.css';
 
-function ContractReview({ contract: providedContract = null }) {
+function ContractReview({ contracts = [], onSign }) {
   const { state } = useLocation();
   const navigate = useNavigate();
   const user = state?.user;
-  const contract = providedContract ?? state?.contract;
+  const [params] = useSearchParams();
+  const selected = contracts.find(item => item.id === params.get('id'));
+  const contract = selected && canViewContract(selected, user) ? selected : null;
+  return <ContractReviewDetails key={`${contract?.id || 'empty'}:${user?.id}`} contract={contract} user={user} onSign={onSign} navigate={navigate} />;
+}
+
+function ContractReviewDetails({ contract, user, onSign, navigate }) {
   const [fullName, setFullName] = useState('');
   const [agreed, setAgreed] = useState(false);
-  const [signature, setSignature] = useState(null);
-  const canSign = Boolean(contract && fullName.trim() && agreed && !signature);
+  const signature = contract?.signature;
+  const customerCanSign = Boolean(contract && isCustomer(contract, user) && onSign);
+  const canSign = Boolean(customerCanSign && fullName.trim() && agreed && !signature);
 
   function handleSign(event) {
     event.preventDefault();
     if (!canSign) return;
 
-    // V2 demonstration only: signing is kept in memory for this page session.
-    setSignature({ name: fullName.trim(), date: new Date() });
+    onSign(contract.id, user, fullName, agreed);
   }
 
   return (
@@ -32,6 +39,8 @@ function ContractReview({ contract: providedContract = null }) {
             <dl>
               <div><dt>Project name</dt><dd>{contract.projectName}</dd></div>
               <div><dt>Contractor name</dt><dd>{contract.contractorName}</dd></div>
+              <div><dt>Customer name</dt><dd>{contract.customerName}</dd></div>
+              <div><dt>Status</dt><dd>{signature ? 'Signed' : 'Unsigned'}</dd></div>
               <div className="contract-review-description"><dt>Description of work</dt><dd>{contract.description}</dd></div>
               <div className="contract-review-description"><dt>Total cost (USD)</dt><dd>{contract.cost}</dd></div>
               <div><dt>Estimated start date</dt><dd><time dateTime={contract.startDate}>{contract.startDateLabel}</time></dd></div>
@@ -48,19 +57,19 @@ function ContractReview({ contract: providedContract = null }) {
           
           <section className="contract-review-card" aria-labelledby="contract-signing-heading">
             <h2 id="contract-signing-heading">
-              {signature ? 'Contract signed' : 'Sign contract'}
+              {signature ? 'Contract signed' : customerCanSign ? 'Sign contract' : 'Signing status'}
             </h2>
             <p className="contract-review-note" id="contract-signing-note">
-              V2 demonstration only. This signature is not legally binding and resets when you leave or reload this page.
+              V2 demonstration only. This signature is not legally binding. Contracts and signatures stay in this tab until the page is reloaded.
             </p>
             {signature ? (
               <p className="contract-review-confirmation" role="status">
                 Contract signed by <strong>{signature.name}</strong> on{' '}
-                <time dateTime={signature.date.toISOString()}>
-                  {signature.date.toLocaleDateString()}
+                <time dateTime={signature.date}>
+                  {new Date(signature.date).toLocaleDateString()}
                 </time>.
               </p>
-            ) : (
+            ) : customerCanSign ? (
               <form className="contract-review-signing" onSubmit={handleSign} aria-describedby="contract-signing-note">
                 <label htmlFor="contract-signature">Full name (electronic signature)</label>
                 <input
@@ -85,14 +94,15 @@ function ContractReview({ contract: providedContract = null }) {
                   Sign Contract
                 </button>
               </form>
-            )}
+            ) : <p>Awaiting the customer's signature. Only the intended customer can sign this contract.</p>}
           </section>
         </>
       ) : (
-        <p className="contract-review-note" role="status">No contract available.</p>
+        <p className="contract-review-note" role="status">No contracts available.</p>
       )}
 
       <div className="contract-review-navigation">
+        {user && <Link to="/contracts" state={{ user }}>Back to Contracts</Link>}
         <button type="button" className="btn btn-secondary" onClick={() => navigate(-1)}>
           Back to previous page
         </button>

@@ -12,6 +12,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 const NAV = {
   customer: [
     { to: '/welcome', label: 'Dashboard' },
+    { to: '/contracts', label: 'Contracts' },
     { to: '/projects', label: 'My projects' },
     { to: '/find-matches', label: 'Matches' },
     { to: '/favorites', label: 'Saved', count: 'favorites' },
@@ -20,6 +21,7 @@ const NAV = {
   ],
   contractor: [
     { to: '/welcome', label: 'Dashboard' },
+    { to: '/contracts', label: 'Contracts' },
     { to: '/open-projects', label: 'Open projects' },
     { to: '/submit-quote', label: 'Send a quote' },
     { to: '/quotes-sent', label: 'Quotes sent', count: 'quotesSent' },
