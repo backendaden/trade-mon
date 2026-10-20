@@ -1,0 +1,314 @@
+package com.homeimprove.backend.service;
+
+import com.homeimprove.backend.model.ProjectRequest;
+import com.homeimprove.backend.model.Quote;
+import com.homeimprove.backend.model.QuoteRequest;
+import com.homeimprove.backend.model.QuoteResponse;
+import com.homeimprove.backend.model.Rating;
+import com.homeimprove.backend.model.User;
+import com.homeimprove.backend.repository.ProjectRequestRepository;
+import com.homeimprove.backend.repository.QuoteRepository;
+import com.homeimprove.backend.repository.RatingRepository;
+import com.homeimprove.backend.repository.UserRepository;
+import org.springframework.stereotype.Service;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+
+/**
+ * Validates and assembles quotes.
+ *
+ * Every rule here is enforced server-side: the React form checks the same things
+ * first so the user gets a fast answer, but the form is not the gate. Messages
+ * are written to be shown to the person who submitted the form.
+ */
+@Service
+public class QuoteService {
+
+    private static final int MAX_JOB_TITLE = 100;
+    private static final int MAX_DESCRIPTION = 1000;
+    private static final BigDecimal MAX_PRICE = new BigDecimal("1000000");
+    private static final int MAX_ESTIMATED_DAYS = 365;
+    private static final int MAX_HOURS = 2000;
+
+    private final QuoteRepository quoteRepository;
+    private final UserRepository userRepository;
+    private final RatingRepository ratingRepository;
+    private final ProjectRequestRepository projectRequestRepository;
+    private final ProjectRequestService projectRequestService;
+
+    public QuoteService(QuoteRepository quoteRepository,
+                        UserRepository userRepository,
+                        RatingRepository ratingRepository,
+                        ProjectRequestRepository projectRequestRepository,
+                        ProjectRequestService projectRequestService) {
+        this.quoteRepository = quoteRepository;
+        this.userRepository = userRepository;
+        this.ratingRepository = ratingRepository;
+        this.projectRequestRepository = projectRequestRepository;
+        this.projectRequestService = projectRequestService;
+    }
+
+    public QuoteResponse submit(QuoteRequest request) {
+        User contractor = requireContractor(request.getContractorId());
+        User customer;
+        ProjectRequest project = null;
+
+        if (request.getProjectRequestId() != null) {
+            // Quoting an open project request: the customer comes from the
+            // project, not from anything the contractor typed.
+            project = projectRequestService.requireOpenProject(request.getProjectRequestId());
+            customer = userRepository.findById(project.getCustomerId())
+                    .orElseThrow(() -> new IllegalArgumentException("The customer who opened that project no longer exists."));
+
+            if (!quoteRepository.findByProjectRequestIdAndContractorId(project.getId(), contractor.getId()).isEmpty()) {
+                throw new IllegalArgumentException("You already quoted this project. Edit your existing quote instead.");
+            }
+        } else {
+            customer = requireCustomerByUsername(request.getCustomerUsername());
+        }
+
+        Quote quote = new Quote();
+        quote.setContractorId(contractor.getId());
+        quote.setCustomerId(customer.getId());
+        quote.setProjectRequestId(project == null ? null : project.getId());
+        applyFields(quote, request);
+        quote.setStatus(Quote.SENT);
+
+        return toResponse(quoteRepository.save(quote), contractor, customer);
+    }
+
+    /** A contractor editing a quote they already sent, while it is still open. */
+    public QuoteResponse update(Long quoteId, QuoteRequest request) {
+        Quote quote = quoteRepository.findById(quoteId)
+                .orElseThrow(() -> new IllegalArgumentException("That quote no longer exists."));
+
+        User contractor = requireContractor(request.getContractorId());
+        if (!quote.getContractorId().equals(contractor.getId())) {
+            throw new IllegalArgumentException("You can only edit a quote you sent.");
+        }
+        if (Quote.ACCEPTED.equals(quote.getStatus())) {
+            throw new IllegalArgumentException("That quote was accepted, so it can no longer be changed.");
+        }
+        if (Quote.DECLINED.equals(quote.getStatus())) {
+            throw new IllegalArgumentException("That quote was declined, so it can no longer be changed.");
+        }
+
+        applyFields(quote, request);
+        return toResponse(quoteRepository.save(quote));
+    }
+
+    /**
+     * The customer accepts one quote. Everything else on the same project is
+     * declined in the same pass, and the project stops taking quotes.
+     */
+    public QuoteResponse accept(Long quoteId, Long customerId) {
+        if (customerId == null) {
+            throw new IllegalArgumentException("Log in as a customer before accepting a quote.");
+        }
+
+        Quote quote = quoteRepository.findById(quoteId)
+                .orElseThrow(() -> new IllegalArgumentException("That quote no longer exists."));
+
+        if (!quote.getCustomerId().equals(customerId)) {
+            throw new IllegalArgumentException("You can only accept a quote that was sent to you.");
+        }
+        if (Quote.ACCEPTED.equals(quote.getStatus())) {
+            throw new IllegalArgumentException("You already accepted that quote.");
+        }
+
+        quote.setStatus(Quote.ACCEPTED);
+        quoteRepository.save(quote);
+
+        if (quote.getProjectRequestId() != null) {
+            for (Quote other : quoteRepository.findByProjectRequestIdOrderByIdDesc(quote.getProjectRequestId())) {
+                if (!other.getId().equals(quote.getId()) && !Quote.DECLINED.equals(other.getStatus())) {
+                    other.setStatus(Quote.DECLINED);
+                    quoteRepository.save(other);
+                }
+            }
+            projectRequestService.markAwarded(quote.getProjectRequestId());
+        }
+
+        return toResponse(quote);
+    }
+
+    public List<QuoteResponse> findForCustomer(Long customerId) {
+        if (customerId == null) {
+            throw new IllegalArgumentException("A customer id is required to list quotes.");
+        }
+        return toResponses(quoteRepository.findByCustomerIdOrderByIdDesc(customerId));
+    }
+
+    public List<QuoteResponse> findForContractor(Long contractorId) {
+        if (contractorId == null) {
+            throw new IllegalArgumentException("A contractor id is required to list quotes.");
+        }
+        return toResponses(quoteRepository.findByContractorIdOrderByIdDesc(contractorId));
+    }
+
+    public List<QuoteResponse> findForProject(Long projectRequestId) {
+        if (projectRequestId == null) {
+            throw new IllegalArgumentException("A project id is required to list its quotes.");
+        }
+        return toResponses(quoteRepository.findByProjectRequestIdOrderByIdDesc(projectRequestId));
+    }
+
+    public Optional<QuoteResponse> findById(Long id) {
+        return quoteRepository.findById(id).map(this::toResponse);
+    }
+
+    private List<QuoteResponse> toResponses(List<Quote> quotes) {
+        List<QuoteResponse> responses = new ArrayList<>();
+        for (Quote quote : quotes) {
+            responses.add(toResponse(quote));
+        }
+        return responses;
+    }
+
+    private void applyFields(Quote quote, QuoteRequest request) {
+        quote.setJobTitle(requireText(request.getJobTitle(), "job title", MAX_JOB_TITLE));
+        quote.setDescription(requireText(request.getDescription(), "description", MAX_DESCRIPTION));
+        quote.setPrice(requirePrice(request.getPrice()));
+        quote.setEstimatedDays(requireEstimatedDays(request.getEstimatedDays()));
+        quote.setHours(optionalHours(request.getHours()));
+        quote.setStartDate(requireStartDate(request.getStartDate()));
+    }
+
+    private QuoteResponse toResponse(Quote quote) {
+        User contractor = userRepository.findById(quote.getContractorId()).orElse(null);
+        User customer = userRepository.findById(quote.getCustomerId()).orElse(null);
+        return toResponse(quote, contractor, customer);
+    }
+
+    private QuoteResponse toResponse(Quote quote, User contractor, User customer) {
+        QuoteResponse response = new QuoteResponse();
+        response.setId(quote.getId());
+        response.setContractorId(quote.getContractorId());
+        response.setContractorUsername(contractor == null ? "Unknown contractor" : contractor.getUsername());
+        response.setContractorTrade(contractor == null ? null : contractor.getTrade());
+        response.setContractorRating(averageStars(quote.getContractorId()));
+        response.setCustomerId(quote.getCustomerId());
+        response.setCustomerUsername(customer == null ? "Unknown customer" : customer.getUsername());
+        response.setJobTitle(quote.getJobTitle());
+        response.setDescription(quote.getDescription());
+        response.setPrice(quote.getPrice());
+        response.setEstimatedDays(quote.getEstimatedDays());
+        response.setHours(quote.getHours());
+        response.setStartDate(quote.getStartDate());
+        response.setStatus(quote.getStatus() == null ? Quote.SENT : quote.getStatus());
+        response.setProjectRequestId(quote.getProjectRequestId());
+        response.setCreatedAt(quote.getCreatedAt());
+
+        if (quote.getProjectRequestId() != null) {
+            projectRequestRepository.findById(quote.getProjectRequestId())
+                    .ifPresent(project -> response.setProjectTitle(project.getTrade() + " in " + project.getLocation()));
+        }
+
+        return response;
+    }
+
+    /** Same calculation MatchingService uses, so a rating reads the same everywhere. */
+    private Double averageStars(Long contractorId) {
+        List<Rating> ratings = ratingRepository.findByContractorId(contractorId);
+        if (ratings.isEmpty()) return null;
+        double sum = 0;
+        int counted = 0;
+        for (Rating rating : ratings) {
+            if (rating.getStars() != null) {
+                sum += rating.getStars();
+                counted++;
+            }
+        }
+        return counted == 0 ? null : sum / counted;
+    }
+
+    private User requireContractor(Long contractorId) {
+        if (contractorId == null) {
+            throw new IllegalArgumentException("Log in as a contractor before sending a quote.");
+        }
+        User contractor = userRepository.findById(contractorId)
+                .orElseThrow(() -> new IllegalArgumentException("That contractor account no longer exists. Log in again."));
+        if (!"contractor".equalsIgnoreCase(contractor.getRole())) {
+            throw new IllegalArgumentException("Only contractor accounts can send quotes.");
+        }
+        return contractor;
+    }
+
+    private User requireCustomerByUsername(String username) {
+        if (username == null || username.isBlank()) {
+            throw new IllegalArgumentException("Enter the username of the customer this quote is for.");
+        }
+        User customer = userRepository.findByUsername(username.trim())
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "No customer with that username. Check the spelling, including capital letters."));
+        if (!"customer".equalsIgnoreCase(customer.getRole())) {
+            throw new IllegalArgumentException("That username belongs to a contractor. Quotes can only be sent to customers.");
+        }
+        return customer;
+    }
+
+    private String requireText(String value, String label, int maxLength) {
+        if (value == null || value.isBlank()) {
+            throw new IllegalArgumentException("Enter a " + label + ".");
+        }
+        String trimmed = value.trim();
+        if (trimmed.length() > maxLength) {
+            throw new IllegalArgumentException("Keep the " + label + " to " + maxLength + " characters or fewer.");
+        }
+        return trimmed;
+    }
+
+    private BigDecimal requirePrice(BigDecimal price) {
+        if (price == null) {
+            throw new IllegalArgumentException("Enter a price.");
+        }
+        if (price.signum() <= 0) {
+            throw new IllegalArgumentException("Enter a price greater than zero.");
+        }
+        if (price.compareTo(MAX_PRICE) > 0) {
+            throw new IllegalArgumentException("Enter a price of $1,000,000 or less.");
+        }
+        if (price.scale() > 2) {
+            throw new IllegalArgumentException("Enter a price with at most two decimal places.");
+        }
+        return price.setScale(2);
+    }
+
+    private Integer requireEstimatedDays(Integer estimatedDays) {
+        if (estimatedDays == null) {
+            throw new IllegalArgumentException("Enter how many days the job will take.");
+        }
+        if (estimatedDays < 1) {
+            throw new IllegalArgumentException("Enter at least one day.");
+        }
+        if (estimatedDays > MAX_ESTIMATED_DAYS) {
+            throw new IllegalArgumentException("Enter " + MAX_ESTIMATED_DAYS + " days or fewer.");
+        }
+        return estimatedDays;
+    }
+
+    private Integer optionalHours(Integer hours) {
+        if (hours == null) return null;
+        if (hours < 1) {
+            throw new IllegalArgumentException("Enter at least one labour hour, or leave hours blank.");
+        }
+        if (hours > MAX_HOURS) {
+            throw new IllegalArgumentException("Enter " + MAX_HOURS + " labour hours or fewer.");
+        }
+        return hours;
+    }
+
+    private LocalDate requireStartDate(LocalDate startDate) {
+        if (startDate == null) {
+            throw new IllegalArgumentException("Enter the date you can start.");
+        }
+        if (startDate.isBefore(LocalDate.now())) {
+            throw new IllegalArgumentException("Enter a start date that is today or later.");
+        }
+        return startDate;
+    }
+}

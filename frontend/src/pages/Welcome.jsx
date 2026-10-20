@@ -1,58 +1,263 @@
+import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import AppShell from '../components/AppShell';
+
+const money = (value) => `$${Number(value).toFixed(2)}`;
+
+const CUSTOMER_TABS = [
+  { to: '/find-matches', label: 'Matches' },
+  { to: '/favorites', label: 'Saved', count: 'favorites' },
+  { to: '/quotes', label: 'Quotes', count: 'quotes' },
+];
 
 function Welcome() {
   const location = useLocation();
   const navigate = useNavigate();
   const user = location.state?.user;
 
+  const [quotes, setQuotes] = useState([]);
+  const [saved, setSaved] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  const userId = user?.id;
+  const role = user?.role;
+
+  useEffect(() => {
+    if (!userId) return undefined;
+
+    let active = true;
+
+    const load = async () => {
+      const quoteUrl = role === 'contractor'
+        ? `http://localhost:8080/api/quotes?contractorId=${userId}`
+        : `http://localhost:8080/api/quotes?customerId=${userId}`;
+
+      try {
+        const [quoteResponse, savedResponse] = await Promise.all([
+          fetch(quoteUrl),
+          role === 'customer'
+            ? fetch(`http://localhost:8080/api/favorites?customerId=${userId}`)
+            : Promise.resolve(null),
+        ]);
+
+        if (!active) return;
+
+        if (quoteResponse.ok) setQuotes(await quoteResponse.json());
+        if (savedResponse && savedResponse.ok) setSaved(await savedResponse.json());
+      } catch {
+        // The dashboard degrades to its empty state; the pages themselves
+        // report their own errors when you open them.
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+
+    load();
+    return () => { active = false; };
+  }, [userId, role]);
+
   if (!user) {
     return (
-      <div style={{ textAlign: 'center', marginTop: '100px' }}>
-        <p>No user data found. Please log in first.</p>
-        <button onClick={() => navigate('/')}>Back to Home</button>
-      </div>
+      <main className="page">
+        <div className="card">
+          <h1>You are signed out</h1>
+          <p className="lede">Log in to see your dashboard.</p>
+          <button type="button" className="btn btn-primary btn-full" onClick={() => navigate('/')}>
+            Back to start
+          </button>
+        </div>
+      </main>
     );
   }
 
+  /* ---------------------------------------------------------------- */
+  /* Contractor: a work surface. What have I sent, what should I do next. */
+  /* ---------------------------------------------------------------- */
+  if (role === 'contractor') {
+    const totalValue = quotes.reduce((sum, q) => sum + Number(q.price), 0);
+    const customers = new Set(quotes.map((q) => q.customerUsername)).size;
+
+    return (
+      <AppShell user={user} title={`Welcome, ${user.username}`} lede="Your work at a glance.">
+        <section className="take-action">
+          <h2>Take action</h2>
+          <div className="action-grid">
+            <article className="card">
+              <h3>Send a quote</h3>
+              <p className="muted">Quote a customer by username for a job.</p>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => navigate('/submit-quote', { state: { user } })}
+              >
+                Send a quote
+              </button>
+            </article>
+
+            <article className="card">
+              <h3>Quotes sent</h3>
+              <p className="muted">
+                {quotes.length === 0
+                  ? 'You have not sent a quote yet.'
+                  : `${quotes.length} sent to ${customers} customer${customers === 1 ? '' : 's'}.`}
+              </p>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => navigate('/quotes-sent', { state: { user } })}
+              >
+                Review them
+              </button>
+            </article>
+
+            <article className="card">
+              <h3>Material estimate</h3>
+              <p className="muted">Work out materials and costs for a job.</p>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => navigate('/material-estimate', { state: { user } })}
+              >
+                Start an estimate
+              </button>
+            </article>
+          </div>
+        </section>
+
+        <section className="card">
+          <h2>Your numbers</h2>
+          <div className="stat-row">
+            <div className="stat">
+              <span className="stat-value">{quotes.length}</span>
+              <span className="section-label">Quotes sent</span>
+            </div>
+            <div className="stat">
+              <span className="stat-value">{customers}</span>
+              <span className="section-label">Customers quoted</span>
+            </div>
+            <div className="stat">
+              <span className="stat-value">{money(totalValue)}</span>
+              <span className="section-label">Total quoted</span>
+            </div>
+            <div className="stat">
+              <span className="stat-value">{user.trade || 'Not set'}</span>
+              <span className="section-label">Your trade</span>
+            </div>
+          </div>
+        </section>
+
+        <section>
+          <h2>Latest quotes you sent</h2>
+          {loading && <p className="empty">Loading your quotes...</p>}
+          {!loading && quotes.length === 0 && (
+            <div className="card">
+              <p className="empty">Nothing sent yet. Send your first quote to see it here.</p>
+            </div>
+          )}
+          {quotes.length > 0 && (
+            <div className="card-list">
+              {quotes.slice(0, 3).map((quote) => (
+                <article className="card" key={quote.id}>
+                  <h3>{quote.jobTitle}</h3>
+                  <div className="stat-row">
+                    <div className="stat">
+                      <span className="stat-value">{money(quote.price)}</span>
+                      <span className="section-label">Price</span>
+                    </div>
+                    <div className="stat">
+                      <span className="stat-value">{quote.estimatedDays}</span>
+                      <span className="section-label">Days</span>
+                    </div>
+                    <div className="stat">
+                      <span className="stat-value">{quote.customerUsername}</span>
+                      <span className="section-label">Customer</span>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    onClick={() => navigate(`/quotes/${quote.id}`, { state: { user } })}
+                  >
+                    View details
+                  </button>
+                </article>
+              ))}
+            </div>
+          )}
+        </section>
+      </AppShell>
+    );
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* Customer: a browse surface. Who can do the work, what did they ask. */
+  /* ---------------------------------------------------------------- */
+  const cheapest = quotes.length
+    ? quotes.reduce((low, q) => (Number(q.price) < Number(low.price) ? q : low))
+    : null;
+
   return (
-    <div style={{ textAlign: 'center', marginTop: '100px' }}>
-      <h1>Welcome, {user.username}!</h1>
-      <p>You are logged in as a <strong>{user.role}</strong>.</p>
-
-      {user.role === 'customer' && (
-        <button onClick={() => navigate('/find-matches')} style={{ marginTop: '20px' }}>
-          Find a Contractor
-        </button>
-      )}
-
-      <br />
-
-      {user.role === 'contractor' && (
-        <div style={{ marginTop: '20px' }}>
-          <button type="button" onClick={() => navigate('/material-estimate', { state: { user } })}>
-            Submit Material Estimate
+    <AppShell
+      user={user}
+      title={`Welcome, ${user.username}`}
+      lede="Find someone for the job, then compare what they quote."
+      tabs={CUSTOMER_TABS}
+    >
+      <div className="action-grid">
+        <article className="card">
+          <h2>Find a contractor</h2>
+          <p className="muted">Search by trade and ZIP code, ranked by match score.</p>
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={() => navigate('/find-matches', { state: { user } })}
+          >
+            Start a search
           </button>
-        </div>
-      )}
+        </article>
 
-      {(user.role === 'customer' || user.role === 'contractor') && (
-        <div style={{ marginTop: '20px' }}>
-          <button type="button" onClick={() => navigate('/material-estimates', { state: { user } })}>
-            View Material Estimates
+        <article className="card">
+          <h2>Your quotes</h2>
+          <p className="muted">
+            {quotes.length === 0
+              ? 'No quotes yet.'
+              : `${quotes.length} received${cheapest ? `, lowest ${money(cheapest.price)}` : ''}.`}
+          </p>
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={() => navigate('/quotes', { state: { user } })}
+          >
+            Compare quotes
           </button>
-        </div>
-      )}
+        </article>
 
-      <div style={{ marginTop: '20px' }}>
-        <button type="button" onClick={() => navigate('/contract-review', { state: { user } })}>
-          Review Contract
-        </button>
+        <article className="card">
+          <h2>Review Contract</h2>
+          <p className="muted">Review the details and terms of your project contract.</p>
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={() => navigate('/contract-review', { state: { user } })}
+          >
+            Review Contract
+          </button>
+        </article>
+        <article className="card">
+          <h2>Saved contractors</h2>
+          <p className="muted">
+            {saved.length === 0 ? 'Nothing saved yet.' : `${saved.length} saved from your searches.`}
+          </p>
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={() => navigate('/favorites', { state: { user } })}
+          >
+            See saved
+          </button>
+        </article>
       </div>
-
-      <button onClick={() => navigate('/')} style={{ marginTop: '20px' }}>
-        Log Out
-      </button>
-    </div>
+    </AppShell>
   );
 }
 

@@ -1,0 +1,44 @@
+package com.homeimprove.backend.model;
+
+import java.time.Instant;
+
+/** A project request as the API returns it, with the counts a list view needs. */
+public class ProjectRequestResponse {
+
+    private Long id;
+    private Long customerId;
+    private String customerUsername;
+    private String trade;
+    private String description;
+    private String location;
+    private String status;
+    private Instant createdAt;
+    private int quoteCount;
+
+    public Long getId() { return id; }
+    public void setId(Long id) { this.id = id; }
+
+    public Long getCustomerId() { return customerId; }
+    public void setCustomerId(Long customerId) { this.customerId = customerId; }
+
+    public String getCustomerUsername() { return customerUsername; }
+    public void setCustomerUsername(String customerUsername) { this.customerUsername = customerUsername; }
+
+    public String getTrade() { return trade; }
+    public void setTrade(String trade) { this.trade = trade; }
+
+    public String getDescription() { return description; }
+    public void setDescription(String description) { this.description = description; }
+
+    public String getLocation() { return location; }
+    public void setLocation(String location) { this.location = location; }
+
+    public String getStatus() { return status; }
+    public void setStatus(String status) { this.status = status; }
+
+    public Instant getCreatedAt() { return createdAt; }
+    public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }
+
+    public int getQuoteCount() { return quoteCount; }
+    public void setQuoteCount(int quoteCount) { this.quoteCount = quoteCount; }
+}

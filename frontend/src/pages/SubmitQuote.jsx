@@ -1,0 +1,299 @@
+import { useEffect, useState } from 'react';
+import { useLocation, useNavigate, useSearchParams, Link } from 'react-router-dom';
+import AppShell from '../components/AppShell';
+
+const today = () => new Date().toISOString().slice(0, 10);
+
+/**
+ * One form, three jobs:
+ *   /submit-quote                 quote a customer by username
+ *   /submit-quote?project=<id>    quote an open project request
+ *   /submit-quote?edit=<id>       change a quote already sent
+ */
+function SubmitQuote() {
+  const { state } = useLocation();
+  const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const user = state?.user;
+
+  const projectId = params.get('project');
+  const editId = params.get('edit');
+
+  const [project, setProject] = useState(null);
+  const [customerUsername, setCustomerUsername] = useState('');
+  const [jobTitle, setJobTitle] = useState('');
+  const [description, setDescription] = useState('');
+  const [price, setPrice] = useState('');
+  const [estimatedDays, setEstimatedDays] = useState('');
+  const [hours, setHours] = useState('');
+  const [startDate, setStartDate] = useState('');
+  const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
+  const [sending, setSending] = useState(false);
+  const [loading, setLoading] = useState(Boolean(projectId || editId));
+
+  useEffect(() => {
+    if (!projectId && !editId) return undefined;
+
+    let active = true;
+
+    const load = async () => {
+      try {
+        if (projectId) {
+          const response = await fetch(`http://localhost:8080/api/project-requests/${projectId}`);
+          const body = await response.json();
+          if (!active) return;
+          if (response.ok) {
+            setProject(body);
+            setJobTitle(`${body.trade} work in ${body.location}`);
+          } else {
+            setError(body.message || 'That project could not be loaded.');
+          }
+        } else {
+          const response = await fetch(`http://localhost:8080/api/quotes/${editId}`);
+          const body = await response.json();
+          if (!active) return;
+          if (response.ok) {
+            setJobTitle(body.jobTitle);
+            setDescription(body.description);
+            setPrice(Number(body.price).toFixed(2));
+            setEstimatedDays(String(body.estimatedDays));
+            setHours(body.hours == null ? '' : String(body.hours));
+            setStartDate(body.startDate || '');
+            setCustomerUsername(body.customerUsername);
+          } else {
+            setError(body.message || 'That quote could not be loaded.');
+          }
+        }
+      } catch {
+        if (active) setError('Could not reach the server. Make sure the backend is running on port 8080.');
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+
+    load();
+    return () => { active = false; };
+  }, [projectId, editId]);
+
+  if (!user || user.role !== 'contractor') {
+    return (
+      <main className="page">
+        <div className="card">
+          <h1>Contractors only</h1>
+          <p className="lede">Log in as a contractor to send a quote.</p>
+          <Link to="/login/contractor">Contractor login</Link>
+        </div>
+      </main>
+    );
+  }
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setError('');
+    setSuccess('');
+
+    if (!projectId && !editId && !customerUsername.trim()) {
+      setError('Enter the username of the customer this quote is for.');
+      return;
+    }
+    if (!jobTitle.trim()) {
+      setError('Enter a job title, for example "Replace kitchen faucet".');
+      return;
+    }
+    if (!description.trim()) {
+      setError('Describe what the job includes so the customer knows what they are paying for.');
+      return;
+    }
+    if (!/^\d+(\.\d{1,2})?$/.test(price) || Number(price) <= 0) {
+      setError('Enter a price greater than zero, with at most two decimal places.');
+      return;
+    }
+    if (!/^\d+$/.test(estimatedDays) || Number(estimatedDays) < 1) {
+      setError('Enter how many days the job will take, as a whole number of one or more.');
+      return;
+    }
+    if (hours && (!/^\d+$/.test(hours) || Number(hours) < 1)) {
+      setError('Enter labour hours as a whole number of one or more, or leave it blank.');
+      return;
+    }
+    if (!startDate) {
+      setError('Enter the date you can start.');
+      return;
+    }
+    if (startDate < today()) {
+      setError('Enter a start date that is today or later.');
+      return;
+    }
+
+    const payload = {
+      contractorId: user.id,
+      jobTitle: jobTitle.trim(),
+      description: description.trim(),
+      price: Number(price),
+      estimatedDays: Number(estimatedDays),
+      hours: hours ? Number(hours) : null,
+      startDate,
+    };
+
+    if (projectId) payload.projectRequestId = Number(projectId);
+    if (!projectId && !editId) payload.customerUsername = customerUsername.trim();
+
+    setSending(true);
+    try {
+      const response = await fetch(
+        editId ? `http://localhost:8080/api/quotes/${editId}` : 'http://localhost:8080/api/quotes',
+        {
+          method: editId ? 'PUT' : 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        }
+      );
+
+      const body = await response.json();
+
+      if (response.ok) {
+        setSuccess(editId
+          ? `Quote updated. ${body.customerUsername} now sees $${Number(body.price).toFixed(2)}.`
+          : `Quote sent to ${body.customerUsername} for $${Number(body.price).toFixed(2)}.`);
+
+        if (!editId) {
+          setCustomerUsername('');
+          setJobTitle('');
+          setDescription('');
+          setPrice('');
+          setEstimatedDays('');
+          setHours('');
+          setStartDate('');
+        }
+      } else {
+        setError(body.message || 'The quote could not be sent. Check the fields and try again.');
+      }
+    } catch {
+      setError('Could not reach the server. Make sure the backend is running on port 8080.');
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const title = editId ? 'Edit your quote' : 'Send a quote';
+
+  return (
+    <AppShell
+      user={user}
+      title={title}
+      lede={projectId
+        ? 'Quote this project request. The customer sees it alongside any others.'
+        : 'Quote a customer for a job. They see it on their quotes page.'}
+    >
+      {loading && <p className="empty">Loading...</p>}
+
+      {project && (
+        <section className="band">
+          <p className="section-label">Quoting this project</p>
+          <h2>{project.trade} in {project.location}</h2>
+          <p>{project.description}</p>
+          <p className="muted">Opened by {project.customerUsername} · {project.quoteCount} quote{project.quoteCount === 1 ? '' : 's'} so far</p>
+        </section>
+      )}
+
+      <div className="card">
+        <form className="form" onSubmit={handleSubmit}>
+          {!projectId && !editId && (
+            <div className="field">
+              <label htmlFor="customerUsername">Customer username</label>
+              <input
+                id="customerUsername"
+                autoComplete="off"
+                value={customerUsername}
+                onChange={(e) => setCustomerUsername(e.target.value)}
+              />
+            </div>
+          )}
+
+          {editId && (
+            <p className="muted">This quote is for {customerUsername}.</p>
+          )}
+
+          <div className="field">
+            <label htmlFor="jobTitle">Job title</label>
+            <input id="jobTitle" value={jobTitle} onChange={(e) => setJobTitle(e.target.value)} />
+          </div>
+
+          <div className="field">
+            <label htmlFor="description">What the job includes</label>
+            <textarea
+              id="description"
+              rows="4"
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+            />
+          </div>
+
+          <div className="filter-row">
+            <div className="field">
+              <label htmlFor="price">Price (USD)</label>
+              <input id="price" inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} />
+            </div>
+
+            <div className="field">
+              <label htmlFor="estimatedDays">Days to complete</label>
+              <input
+                id="estimatedDays"
+                inputMode="numeric"
+                value={estimatedDays}
+                onChange={(e) => setEstimatedDays(e.target.value)}
+              />
+            </div>
+          </div>
+
+          <div className="filter-row">
+            <div className="field">
+              <label htmlFor="hours">Labour hours (optional)</label>
+              <input id="hours" inputMode="numeric" value={hours} onChange={(e) => setHours(e.target.value)} />
+            </div>
+
+            <div className="field">
+              <label htmlFor="startDate">Start date</label>
+              <input
+                id="startDate"
+                type="date"
+                min={today()}
+                value={startDate}
+                onChange={(e) => setStartDate(e.target.value)}
+              />
+            </div>
+          </div>
+
+          {error && <p className="form-error" role="alert">{error}</p>}
+          {success && <p className="form-success" role="status">{success}</p>}
+
+          <button type="submit" className="btn btn-primary btn-full" disabled={sending}>
+            {sending
+              ? (editId ? 'Saving...' : 'Sending...')
+              : (editId ? 'Save changes' : 'Send quote')}
+          </button>
+        </form>
+      </div>
+
+      <div className="actions actions-inline">
+        <button
+          type="button"
+          className="btn btn-secondary"
+          onClick={() => navigate('/quotes-sent', { state: { user } })}
+        >
+          See quotes you sent
+        </button>
+        <button
+          type="button"
+          className="btn btn-secondary"
+          onClick={() => navigate('/open-projects', { state: { user } })}
+        >
+          Browse open projects
+        </button>
+      </div>
+    </AppShell>
+  );
+}
+
+export default SubmitQuote;

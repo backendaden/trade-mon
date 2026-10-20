@@ -1,0 +1,144 @@
+import { useEffect, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+
+/**
+ * The frame every signed-in page sits in: role-aware sidebar, top bar, tabs.
+ *
+ * Customers and contractors get different navigation because they do different
+ * jobs here. A customer browses and compares; a contractor sends work out and
+ * watches what happens to it.
+ */
+
+const NAV = {
+  customer: [
+    { to: '/welcome', label: 'Dashboard' },
+    { to: '/projects', label: 'My projects' },
+    { to: '/find-matches', label: 'Matches' },
+    { to: '/favorites', label: 'Saved', count: 'favorites' },
+    { to: '/quotes', label: 'Quotes', count: 'quotes' },
+    { to: '/material-estimates', label: 'Material estimates' },
+  ],
+  contractor: [
+    { to: '/welcome', label: 'Dashboard' },
+    { to: '/open-projects', label: 'Open projects' },
+    { to: '/submit-quote', label: 'Send a quote' },
+    { to: '/quotes-sent', label: 'Quotes sent', count: 'quotesSent' },
+    { to: '/material-estimate', label: 'Material estimate' },
+    { to: '/material-estimates', label: 'Material estimates' },
+  ],
+};
+
+function AppShell({ user, title, lede, tabs, children }) {
+  const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const [counts, setCounts] = useState({});
+
+  const role = user?.role === 'contractor' ? 'contractor' : 'customer';
+  const userId = user?.id;
+
+  useEffect(() => {
+    if (!userId) return undefined;
+
+    let active = true;
+
+    const loadCounts = async () => {
+      const urls = role === 'customer'
+        ? {
+          favorites: `http://localhost:8080/api/favorites?customerId=${userId}`,
+          quotes: `http://localhost:8080/api/quotes?customerId=${userId}`,
+        }
+        : { quotesSent: `http://localhost:8080/api/quotes?contractorId=${userId}` };
+
+      const next = {};
+      await Promise.all(Object.entries(urls).map(async ([key, url]) => {
+        try {
+          const response = await fetch(url);
+          if (!response.ok) return;
+          const body = await response.json();
+          if (Array.isArray(body)) next[key] = body.length;
+        } catch {
+          // A missing count just hides the badge; the page itself still loads.
+        }
+      }));
+
+      if (active) setCounts(next);
+    };
+
+    loadCounts();
+    return () => { active = false; };
+  }, [userId, role, pathname]);
+
+  const items = NAV[role];
+
+  return (
+    <div className="shell" data-role={role}>
+      <aside className="shell-side">
+        <Link className="shell-brand" to="/welcome" state={{ user }}>
+          <span className="wordmark">TRADE-MON</span>
+        </Link>
+
+        <nav className="shell-nav" aria-label="Main">
+          {items.map((item) => {
+            const current = pathname === item.to;
+            const count = counts[item.count];
+            return (
+              <Link
+                key={item.to}
+                to={item.to}
+                state={{ user }}
+                className={`shell-link${current ? ' is-current' : ''}`}
+                aria-current={current ? 'page' : undefined}
+              >
+                <span>{item.label}</span>
+                {count > 0 && <span className="shell-count">{count}</span>}
+              </Link>
+            );
+          })}
+        </nav>
+
+        <div className="shell-foot">
+          <p className="shell-who">
+            <span className="shell-who-name">{user?.username}</span>
+            <span className="section-label">{role}</span>
+          </p>
+          <button type="button" className="btn btn-small btn-secondary" onClick={() => navigate('/')}>
+            Log out
+          </button>
+        </div>
+      </aside>
+
+      <div className="shell-main">
+        <header className="shell-top">
+          <div className="page-head">
+            <h1>{title}</h1>
+            {lede && <p className="lede">{lede}</p>}
+          </div>
+
+          {tabs && tabs.length > 0 && (
+            <nav className="shell-tabs" aria-label="Sections">
+              {tabs.map((tab) => {
+                const current = pathname === tab.to;
+                return (
+                  <Link
+                    key={tab.to}
+                    to={tab.to}
+                    state={{ user }}
+                    className={`shell-tab${current ? ' is-current' : ''}`}
+                    aria-current={current ? 'page' : undefined}
+                  >
+                    {tab.label}
+                    {counts[tab.count] > 0 && <span className="shell-count">{counts[tab.count]}</span>}
+                  </Link>
+                );
+              })}
+            </nav>
+          )}
+        </header>
+
+        <div className="shell-body">{children}</div>
+      </div>
+    </div>
+  );
+}
+
+export default AppShell;
