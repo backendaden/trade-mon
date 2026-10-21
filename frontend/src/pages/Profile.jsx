@@ -6,8 +6,11 @@ import './Profile.css';
 const TRADES = ['General Carpentry', 'Electrical', 'Plumbing', 'HVAC', 'Tiling/Flooring'];
 const ABOUT_LIMIT = 500;
 
-/* Contact details have no database columns yet, so they are kept per account
-   in this browser. The account fields (ZIP, trade, experience) go to the API. */
+/* Name, email, phone and credentials come from the account (set at signup) and
+   are shown read-only. The account fields you can edit (ZIP, trade, experience)
+   go to the API. The "about" text has no database column, so it is kept per
+   account in this browser. Accounts without an email (older or demo accounts)
+   can still add email and phone here, also kept in this browser. */
 const extrasKey = (id) => `trademon-profile-${id}`;
 
 function loadExtras(id) {
@@ -85,19 +88,25 @@ function Profile() {
   }
 
   const isContractor = user.role === 'contractor';
-  const fieldNames = isContractor
+  const accountHasContact = Boolean(user.email);
+  const shownFields = isContractor
     ? ['serviceArea', 'trade', 'experienceYears', 'email', 'phone', 'about']
     : ['serviceArea', 'email', 'phone', 'about'];
+  // Email and phone are only editable here when the account has none of its own.
+  const fieldNames = accountHasContact
+    ? shownFields.filter((name) => name !== 'email' && name !== 'phone')
+    : shownFields;
 
   const current = {
     serviceArea: user.serviceArea || '',
     trade: user.trade || '',
     experienceYears: user.experienceYears ?? '',
     ...extras,
+    ...(accountHasContact ? { email: user.email, phone: user.phone || '' } : {}),
   };
 
-  const filled = fieldNames.filter((name) => String(current[name] ?? '').trim() !== '').length;
-  const completeness = Math.round((filled / fieldNames.length) * 100);
+  const filled = shownFields.filter((name) => String(current[name] ?? '').trim() !== '').length;
+  const completeness = Math.round((filled / shownFields.length) * 100);
 
   const startEditing = () => {
     setValues({
@@ -165,8 +174,8 @@ function Profile() {
       }
 
       const nextExtras = {
-        email: values.email.trim(),
-        phone: values.phone.trim(),
+        email: accountHasContact ? '' : values.email.trim(),
+        phone: accountHasContact ? '' : values.phone.trim(),
         about: values.about.trim(),
       };
       saveExtras(user.id, nextExtras);
@@ -195,13 +204,22 @@ function Profile() {
     ? <p className="field-error" id={`profile-${name}-error`} role="alert">{errors[name]}</p>
     : null);
 
+  const credentials = [
+    ['License number', user.licenseNumber],
+    ['Insurance', user.insuranceCompany
+      ? `${user.insuranceCompany}${user.insurancePolicy ? `, policy ${user.insurancePolicy}` : ''}` : ''],
+    ['Business registration', user.businessRegistration],
+  ];
+
   const rows = [
+    ...(user.fullName ? [['Name', user.fullName]] : []),
     ['ZIP code', current.serviceArea],
     ...(isContractor
       ? [['Trade', current.trade], ['Experience', current.experienceYears === '' ? '' : `${current.experienceYears} years`]]
       : []),
     ['Email', current.email],
     ['Phone', formatPhone(current.phone)],
+    ...(isContractor && accountHasContact ? credentials : []),
     [isContractor ? 'About your business' : 'Work you want done', current.about],
   ];
 
@@ -217,9 +235,10 @@ function Profile() {
 
       <section className="card profile-card">
         <div className="profile-head">
-          <span className="avatar" aria-hidden="true">{user.username.charAt(0).toUpperCase()}</span>
+          <span className="avatar" aria-hidden="true">{(user.fullName || user.username).charAt(0).toUpperCase()}</span>
           <div className="profile-who">
-            <h2>{user.username}</h2>
+            <h2>{user.fullName || user.username}</h2>
+            {user.fullName && <p className="muted">@{user.username}</p>}
             <span className="tag">{isContractor ? 'Contractor' : 'Customer'}</span>
           </div>
           {!editing && (
@@ -286,19 +305,25 @@ function Profile() {
               </div>
             )}
 
-            <div className="filter-row">
-              <div className="field">
-                <label htmlFor="profile-email">Email</label>
-                <input {...fieldProps('email')} type="email" autoComplete="email" />
-                {fieldError('email')}
-              </div>
+            {accountHasContact ? (
+              <p className="muted">
+                Your name, email and phone come from your account ({user.email}) and cannot be changed here.
+              </p>
+            ) : (
+              <div className="filter-row">
+                <div className="field">
+                  <label htmlFor="profile-email">Email</label>
+                  <input {...fieldProps('email')} type="email" autoComplete="email" />
+                  {fieldError('email')}
+                </div>
 
-              <div className="field">
-                <label htmlFor="profile-phone">Phone</label>
-                <input {...fieldProps('phone')} type="tel" autoComplete="tel" />
-                {fieldError('phone')}
+                <div className="field">
+                  <label htmlFor="profile-phone">Phone</label>
+                  <input {...fieldProps('phone')} type="tel" autoComplete="tel" />
+                  {fieldError('phone')}
+                </div>
               </div>
-            </div>
+            )}
 
             <div className="field">
               <label htmlFor="profile-about">
