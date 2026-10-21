@@ -56,7 +56,8 @@ h1, h2, h3 {
   margin: 0;
 }
 
-h1 { font-size: 32px; line-height: 1.2; }
+h1,
+.page-title { font-size: 32px; line-height: 1.2; }
 h2 { font-size: 24px; line-height: 1.25; }
 h3 { font-size: 18px; line-height: 1.3; }
 
@@ -103,6 +104,7 @@ a:hover { color: var(--color-primary-hover); }
 .lede { color: var(--color-muted); }
 .muted { color: var(--color-muted); }
 .section-label {
+  font-family: var(--font-body);
   font-size: 12px;
   line-height: 1.4;
   font-weight: 600;
@@ -128,11 +130,14 @@ a:hover { color: var(--color-primary-hover); }
   transition: background-color 150ms ease, color 150ms ease;
 }
 
+/* Links styled as buttons must not pick up the underline or the a:hover color. */
+a.btn { text-decoration: none; }
+
 .btn-primary { background: var(--color-primary); color: #fff; }
-.btn-primary:hover:not(:disabled) { background: var(--color-primary-hover); }
+.btn-primary:hover:not(:disabled) { background: var(--color-primary-hover); color: #fff; }
 
 .btn-secondary { background: var(--color-band); color: var(--color-text); }
-.btn-secondary:hover:not(:disabled) { background: var(--color-band-strong); }
+.btn-secondary:hover:not(:disabled) { background: var(--color-band-strong); color: var(--color-text); }
 
 .btn:disabled {
   background: var(--color-disabled-bg);
@@ -211,14 +216,17 @@ a:hover { color: var(--color-primary-hover); }
 
 .field { display: flex; flex-direction: column; gap: var(--space-1); }
 
-.field label {
+/* Element selectors stay until every page uses .field-label / .field-input. */
+.field label,
+.field-label {
   font-size: 14px;
   font-weight: 600;
 }
 
 .field input,
 .field select,
-.field textarea {
+.field textarea,
+.field-input {
   width: 100%;
   min-height: 48px;
   padding: var(--space-3);
@@ -234,12 +242,14 @@ a:hover { color: var(--color-primary-hover); }
 
 .field input:focus-visible,
 .field select:focus-visible,
-.field textarea:focus-visible {
+.field textarea:focus-visible,
+.field-input:focus-visible {
   outline: 3px solid var(--color-accent);
   outline-offset: 1px;
 }
 
-.field input[aria-invalid="true"] {
+.field input[aria-invalid="true"],
+.field-input[aria-invalid="true"] {
   border: 2px solid var(--color-error);
   padding: 11px;
 }
@@ -412,6 +422,10 @@ a:hover { color: var(--color-primary-hover); }
   transition: background-color 150ms ease, color 150ms ease;
 }
 
+.shell-link-label { display: inline-flex; align-items: center; gap: var(--space-3); }
+.nav-icon { flex: 0 0 auto; color: var(--color-muted); }
+.shell-link.is-current .nav-icon { color: currentColor; }
+
 .shell-link:hover { background: var(--color-band); color: var(--color-text); }
 
 .shell-link.is-current { background: var(--color-band); }
@@ -484,7 +498,7 @@ a:hover { color: var(--color-primary-hover); }
   display: flex;
   flex-direction: column;
   gap: var(--space-5);
-  max-width: 940px;
+  max-width: 1200px;
   width: 100%;
 }
 

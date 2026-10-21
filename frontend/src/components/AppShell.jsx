@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
+import NavIcon from './NavIcon';
 
 /**
  * The frame every signed-in page sits in: role-aware sidebar, top bar, tabs.
@@ -11,22 +12,22 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 
 const NAV = {
   customer: [
-    { to: '/welcome', label: 'Dashboard' },
-    { to: '/contracts', label: 'Contracts' },
-    { to: '/projects', label: 'My projects' },
-    { to: '/find-matches', label: 'Matches' },
-    { to: '/favorites', label: 'Saved', count: 'favorites' },
-    { to: '/quotes', label: 'Quotes', count: 'quotes' },
-    { to: '/material-estimates', label: 'Material estimates' },
+    { to: '/welcome', label: 'Dashboard', icon: 'dashboard' },
+    { to: '/contracts', label: 'Contracts', icon: 'contract' },
+    { to: '/projects', label: 'My projects', icon: 'folder' },
+    { to: '/find-matches', label: 'Matches', icon: 'people' },
+    { to: '/favorites', label: 'Saved', icon: 'bookmark', count: 'favorites' },
+    { to: '/quotes', label: 'Quotes', icon: 'receipt', count: 'quotes' },
+    { to: '/material-estimates', label: 'Material estimates', icon: 'box' },
   ],
   contractor: [
-    { to: '/welcome', label: 'Dashboard' },
-    { to: '/contracts', label: 'Contracts' },
-    { to: '/open-projects', label: 'Open projects' },
-    { to: '/submit-quote', label: 'Send a quote' },
-    { to: '/quotes-sent', label: 'Quotes sent', count: 'quotesSent' },
-    { to: '/material-estimate', label: 'Material estimate' },
-    { to: '/material-estimates', label: 'Material estimates' },
+    { to: '/welcome', label: 'Dashboard', icon: 'dashboard' },
+    { to: '/contracts', label: 'Contracts', icon: 'contract' },
+    { to: '/open-projects', label: 'Open projects', icon: 'briefcase' },
+    { to: '/submit-quote', label: 'Send a quote', icon: 'send' },
+    { to: '/quotes-sent', label: 'Quotes sent', icon: 'receipt', count: 'quotesSent' },
+    { to: '/material-estimate', label: 'Material estimate', icon: 'calculator' },
+    { to: '/material-estimates', label: 'Material estimates', icon: 'box' },
   ],
 };
 
@@ -91,7 +92,10 @@ function AppShell({ user, title, lede, tabs, children }) {
                 className={`shell-link${current ? ' is-current' : ''}`}
                 aria-current={current ? 'page' : undefined}
               >
-                <span>{item.label}</span>
+                <span className="shell-link-label">
+                  <NavIcon name={item.icon} />
+                  {item.label}
+                </span>
                 {count > 0 && <span className="shell-count">{count}</span>}
               </Link>
             );

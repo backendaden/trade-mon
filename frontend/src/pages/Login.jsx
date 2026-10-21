@@ -10,6 +10,14 @@ function Login() {
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
+  const handleUsernameChange = (e) => {
+    setUsername(e.target.value);
+  };
+
+  const handlePasswordChange = (e) => {
+    setPassword(e.target.value);
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
@@ -36,42 +44,44 @@ function Login() {
   };
 
   return (
-    <main className="page">
-      <div className="card">
-        <h1>{role === 'contractor' ? 'Contractor' : 'Customer'} login</h1>
+    <main id="login-page" className="page login-page">
+      <div className="card login-card">
+        <h1 className="page-title">{role === 'contractor' ? 'Contractor' : 'Customer'} login</h1>
 
-        <form className="form" onSubmit={handleSubmit}>
+        <form id="login-form" className="form" onSubmit={handleSubmit}>
           <div className="field">
-            <label htmlFor="username">Username</label>
+            <label htmlFor="username" className="field-label">Username</label>
             <input
               id="username"
+              className="field-input"
               autoComplete="username"
               aria-invalid={Boolean(error)}
               value={username}
-              onChange={(e) => setUsername(e.target.value)}
+              onChange={handleUsernameChange}
             />
           </div>
 
           <div className="field">
-            <label htmlFor="password">Password</label>
+            <label htmlFor="password" className="field-label">Password</label>
             <input
               id="password"
+              className="field-input"
               type="password"
               autoComplete="current-password"
               aria-invalid={Boolean(error)}
               value={password}
-              onChange={(e) => setPassword(e.target.value)}
+              onChange={handlePasswordChange}
             />
           </div>
 
-          {error && <p className="form-error" role="alert">{error}</p>}
+          {error && <p id="login-error" className="form-error" role="alert">{error}</p>}
 
-          <button type="submit" className="btn btn-primary btn-full" disabled={submitting}>
+          <button id="login-submit" type="submit" className="btn btn-primary btn-full" disabled={submitting}>
             {submitting ? 'Logging in...' : 'Log in'}
           </button>
         </form>
 
-        <p className="muted">
+        <p className="muted login-signup-prompt">
           Don't have an account? <Link to={`/signup/${role}`}>Create one</Link>
         </p>
       </div>
