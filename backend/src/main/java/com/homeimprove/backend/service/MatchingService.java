@@ -21,6 +21,12 @@ public class MatchingService {
     @Autowired
     private RatingRepository ratingRepository;
 
+    @Autowired
+    private WorkPhotoService workPhotoService;
+
+    /** How many work photos a match card shows. */
+    private static final int PHOTOS_PER_MATCH = 3;
+
     public List<MatchResult> findMatches(String trade, String customerZip) {
         List<User> contractors = userRepository.findByRoleAndTrade("contractor", trade);
 
@@ -48,6 +54,13 @@ public class MatchingService {
         result.setExperienceYears(contractor.getExperienceYears());
         result.setAverageRating(averageRating);
         result.setMatchScore(Math.round(finalScore * 10.0) / 10.0);
+
+        // Credentials are shown to customers but do not change the score: they are unverified claims.
+        result.setLicenseProvided(contractor.getLicenseNumber() != null);
+        result.setInsuranceProvided(contractor.getInsuranceCompany() != null && contractor.getInsurancePolicy() != null);
+        result.setRegistrationProvided(contractor.getBusinessRegistration() != null);
+        List<Long> photoIds = workPhotoService.idsFor(contractor.getId());
+        result.setWorkPhotoIds(photoIds.subList(0, Math.min(PHOTOS_PER_MATCH, photoIds.size())));
 
         return result;
     }

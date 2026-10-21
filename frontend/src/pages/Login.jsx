@@ -1,32 +1,54 @@
 import { useState } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
+import AuthLayout from '../components/AuthLayout';
+import PasswordField from '../components/PasswordField';
+
+const LEDES = {
+  customer: 'Log in to see your projects, quotes and contracts.',
+  contractor: 'Log in to see open projects in your trade and the quotes you have sent.',
+};
 
 function Login() {
   const { role } = useParams();
   const navigate = useNavigate();
 
-  const [username, setUsername] = useState('');
+  const [login, setLogin] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
+  const handleLoginChange = (e) => {
+    setLogin(e.target.value);
+  };
+
+  const handlePasswordChange = (e) => {
+    setPassword(e.target.value);
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
+
+    if (!login.trim() || !password) {
+      setError('Enter your username or email and your password to log in.');
+      return;
+    }
+
     setSubmitting(true);
 
     try {
       const response = await fetch('http://localhost:8080/api/users/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username, password }),
+        body: JSON.stringify({ login: login.trim(), password }),
       });
 
       if (response.ok) {
         const user = await response.json();
         navigate('/welcome', { state: { user } });
       } else {
-        setError("That username and password don't match. Check your password and try again.");
+        const body = await response.json().catch(() => ({}));
+        setError(body.message || "That username or email and password don't match. Check them and try again.");
       }
     } catch {
       setError('Could not reach the server. Make sure the backend is running on port 8080.');
@@ -35,47 +57,52 @@ function Login() {
     }
   };
 
+  const footer = (
+    <>
+      <p className="auth-divider"><span>New to <span className="wordmark">TRADE-MON</span>?</span></p>
+      <Link id="login-create-account" className="btn btn-secondary btn-full" to={`/signup/${role}`}>
+        Create a {role === 'contractor' ? 'contractor' : 'customer'} account
+      </Link>
+    </>
+  );
+
   return (
-    <main className="page">
-      <div className="card">
-        <h1>{role === 'contractor' ? 'Contractor' : 'Customer'} login</h1>
+    <AuthLayout
+      role={role}
+      mode="login"
+      title="Welcome back"
+      lede={LEDES[role] || LEDES.customer}
+      footer={footer}
+    >
+      <form id="login-form" className="form" onSubmit={handleSubmit} noValidate>
+        <div className="field">
+          <label htmlFor="login" className="field-label">Username or email</label>
+          <input
+            id="login"
+            className="field-input"
+            autoComplete="username"
+            aria-invalid={Boolean(error)}
+            value={login}
+            onChange={handleLoginChange}
+          />
+        </div>
 
-        <form className="form" onSubmit={handleSubmit}>
-          <div className="field">
-            <label htmlFor="username">Username</label>
-            <input
-              id="username"
-              autoComplete="username"
-              aria-invalid={Boolean(error)}
-              value={username}
-              onChange={(e) => setUsername(e.target.value)}
-            />
-          </div>
+        <PasswordField
+          id="password"
+          label="Password"
+          autoComplete="current-password"
+          invalid={Boolean(error)}
+          value={password}
+          onChange={handlePasswordChange}
+        />
 
-          <div className="field">
-            <label htmlFor="password">Password</label>
-            <input
-              id="password"
-              type="password"
-              autoComplete="current-password"
-              aria-invalid={Boolean(error)}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-            />
-          </div>
+        {error && <p id="login-error" className="form-error" role="alert">{error}</p>}
 
-          {error && <p className="form-error" role="alert">{error}</p>}
-
-          <button type="submit" className="btn btn-primary btn-full" disabled={submitting}>
-            {submitting ? 'Logging in...' : 'Log in'}
-          </button>
-        </form>
-
-        <p className="muted">
-          Don't have an account? <Link to={`/signup/${role}`}>Create one</Link>
-        </p>
-      </div>
-    </main>
+        <button id="login-submit" type="submit" className="btn btn-primary btn-full" disabled={submitting}>
+          {submitting ? 'Logging in...' : 'Log in'}
+        </button>
+      </form>
+    </AuthLayout>
   );
 }
 

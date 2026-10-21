@@ -90,7 +90,7 @@ function Welcome() {
                 className="btn btn-primary"
                 onClick={() => navigate('/submit-quote', { state: { user } })}
               >
-                Send a quote
+                Send quote
               </button>
             </article>
 
@@ -106,13 +106,13 @@ function Welcome() {
                 className="btn btn-secondary"
                 onClick={() => navigate('/quotes-sent', { state: { user } })}
               >
-                Review them
+                Review quotes
               </button>
             </article>
 
             <article className="card">
-              <h3>Material estimate</h3>
-              <p className="muted">Work out materials and costs for a job.</p>
+              <h3>New material estimate</h3>
+              <p className="muted">List the materials for a job and work out the total cost.</p>
               <button
                 type="button"
                 className="btn btn-secondary"
@@ -232,6 +232,17 @@ function Welcome() {
           </button>
         </article>
 
+        <article className="card">
+          <h2>Review Contract</h2>
+          <p className="muted">Review the details and terms of your project contract.</p>
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={() => navigate('/contract-review', { state: { user } })}
+          >
+            Review Contract
+          </button>
+        </article>
         <article className="card">
           <h2>Saved contractors</h2>
           <p className="muted">

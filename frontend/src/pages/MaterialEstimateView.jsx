@@ -33,8 +33,8 @@ function MaterialEstimateView({ estimates = [] }) {
 
   return (
     <main className="material-estimate-view">
-      <h1>Material Estimates</h1>
-      <p>Review materials and estimated costs. All costs are in USD.</p>
+      <h1>Past material estimates</h1>
+      <p>Material estimates created before, with each material and its cost. All costs are in USD.</p>
 
       {availableEstimates.length === 0 ? (
         <p className="estimate-view-empty" role="status">No material estimates available</p>

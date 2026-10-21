@@ -1,0 +1,89 @@
+/* Welcome to TRADE-MON (/). Fills the whole window: a sage intro panel and
+   the role choice side by side on desktop, stacked on phones. */
+
+.landing {
+  min-height: 100vh;
+  display: grid;
+  grid-template-columns: 1fr;
+}
+
+/* 30/70 needs room: below 1024px the intro panel would be too narrow, so stack. */
+@media (min-width: 1024px) {
+  .landing { grid-template-columns: 3fr 7fr; }
+}
+
+.landing-intro,
+.landing-choose {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-7) var(--space-4);
+}
+
+@media (min-width: 480px) {
+  .landing-intro,
+  .landing-choose { padding-left: var(--space-6); padding-right: var(--space-6); }
+}
+
+.landing-intro { background: var(--color-forest); color: var(--color-on-forest); }
+.landing-intro .section-label { color: var(--color-on-forest-muted); }
+
+.landing-intro-inner,
+.landing-choose-inner {
+  width: 100%;
+  max-width: 480px;
+  display: flex;
+  flex-direction: column;
+}
+
+.landing-intro-inner { gap: var(--space-5); }
+.landing-choose-inner { gap: var(--space-4); }
+
+/* The 70% side is wide enough for the cards side by side; let it use the room. */
+@media (min-width: 1024px) {
+  .landing-choose-inner { max-width: 880px; }
+}
+
+.role-grid { display: grid; grid-template-columns: 1fr; gap: var(--space-4); }
+
+@media (min-width: 1280px) {
+  .role-grid { grid-template-columns: 1fr 1fr; gap: var(--space-5); }
+}
+
+/* TRADE-MON never wraps, so the large title waits until the 30% panel fits it. */
+@media (min-width: 1280px) {
+  .landing-title { font-size: 48px; line-height: 1.1; }
+}
+
+.landing-lede { font-size: 18px; color: var(--color-on-forest); }
+
+.choose-title { font-size: 24px; }
+
+@media (min-width: 1024px) {
+  .choose-title { font-size: 32px; line-height: 1.2; }
+}
+
+.role-card { gap: var(--space-4); }
+.role-card-head { display: flex; flex-direction: column; gap: var(--space-1); }
+.role-card-title { font-size: 24px; line-height: 1.25; }
+.role-signup { font-size: 14px; text-align: center; }
+
+.trades { display: flex; flex-direction: column; gap: var(--space-3); }
+
+.trade-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.trade-item {
+  padding: var(--space-2) var(--space-4);
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: 14px;
+  font-weight: 600;
+}

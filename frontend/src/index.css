@@ -6,16 +6,27 @@
   /* Color */
   --color-bg: #FBF8F3;
   --color-surface: #FFFFFF;
-  --color-band: #E4EADF;
-  --color-band-strong: #CFD9C8;
+  /* Forest green: every green fill (bands, secondary buttons, highlights).
+     Text on it always uses the on-forest pair below, never --color-text. */
+  --color-forest: #3B5A41;
+  --color-forest-hover: #2F4A35;
+  --color-on-forest: #F7F4EE;          /* about 7.3:1 on forest */
+  --color-on-forest-muted: #C9D6C4;    /* about 5:1 on forest */
+  --color-on-forest-error: #FFD3CC;    /* error text on forest, about 6:1 */
+  --color-band: var(--color-forest);
+  --color-band-strong: var(--color-forest-hover);
+  /* Divider lines and tracks: neutral warm grey, so forest is the only green. */
+  --color-line: #E6E1D8;
+  --color-line-strong: #D3CCC1;
   --color-text: #2B2A28;
   --color-muted: #625E57;
   --color-primary: #B5482E;
   --color-primary-hover: #963A24;
-  --color-accent: #6E8B63;
+  /* One green everywhere: the accent is the same forest green as every fill. */
+  --color-accent: var(--color-forest);
   --color-error: #9E2A2B;
   --color-error-bg: #F7E4E1;
-  --color-success: #2F5A2A;
+  --color-success: var(--color-forest);   /* about 7.6:1 on white */
   --color-input-border: #9A958C;
   --color-disabled-bg: #E3DFD8;
   --color-disabled-text: #7A756D;
@@ -56,7 +67,8 @@ h1, h2, h3 {
   margin: 0;
 }
 
-h1 { font-size: 32px; line-height: 1.2; }
+h1,
+.page-title { font-size: 32px; line-height: 1.2; }
 h2 { font-size: 24px; line-height: 1.25; }
 h3 { font-size: 18px; line-height: 1.3; }
 
@@ -103,6 +115,7 @@ a:hover { color: var(--color-primary-hover); }
 .lede { color: var(--color-muted); }
 .muted { color: var(--color-muted); }
 .section-label {
+  font-family: var(--font-body);
   font-size: 12px;
   line-height: 1.4;
   font-weight: 600;
@@ -128,11 +141,14 @@ a:hover { color: var(--color-primary-hover); }
   transition: background-color 150ms ease, color 150ms ease;
 }
 
-.btn-primary { background: var(--color-primary); color: #fff; }
-.btn-primary:hover:not(:disabled) { background: var(--color-primary-hover); }
+/* Links styled as buttons must not pick up the underline or the a:hover color. */
+a.btn { text-decoration: none; }
 
-.btn-secondary { background: var(--color-band); color: var(--color-text); }
-.btn-secondary:hover:not(:disabled) { background: var(--color-band-strong); }
+.btn-primary { background: var(--color-primary); color: #fff; }
+.btn-primary:hover:not(:disabled) { background: var(--color-primary-hover); color: #fff; }
+
+.btn-secondary { background: var(--color-band); color: var(--color-on-forest); }
+.btn-secondary:hover:not(:disabled) { background: var(--color-band-strong); color: var(--color-on-forest); }
 
 .btn:disabled {
   background: var(--color-disabled-bg);
@@ -199,6 +215,44 @@ a:hover { color: var(--color-primary-hover); }
   gap: var(--space-4);
 }
 
+/* Forest surfaces: bands, the contractor action panel, the contractor top bar.
+   Everything sitting directly on them switches to the light on-forest text.
+   White cards placed on a band go back to normal dark text. */
+.band,
+.take-action,
+.shell[data-role="contractor"] .shell-top { color: var(--color-on-forest); }
+
+:where(.band, .take-action, .shell[data-role="contractor"] .shell-top)
+  :is(.muted, .lede, .section-label, .field-hint, .empty, .stat-label) {
+  color: var(--color-on-forest-muted);
+}
+
+:where(.band, .take-action, .shell[data-role="contractor"] .shell-top) .field-error {
+  color: var(--color-on-forest-error);
+}
+
+:where(.band, .take-action, .shell[data-role="contractor"] .shell-top) a:not(.btn),
+:where(.band, .take-action, .shell[data-role="contractor"] .shell-top) a:not(.btn):hover {
+  color: var(--color-on-forest);
+}
+
+/* A secondary button on forest would vanish, so it turns white there. */
+:where(.band, .take-action, .shell[data-role="contractor"] .shell-top) .btn-secondary {
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+:where(.band, .take-action, .shell[data-role="contractor"] .shell-top) .btn-secondary:hover:not(:disabled) {
+  background: var(--color-line);
+  color: var(--color-text);
+}
+
+:where(.band, .take-action) .card { color: var(--color-text); }
+:where(.band, .take-action) .card :is(.muted, .lede, .section-label, .field-hint, .empty) { color: var(--color-muted); }
+:where(.band, .take-action) .card a:not(.btn) { color: var(--color-primary); }
+:where(.band, .take-action) .card .btn-secondary { background: var(--color-band); color: var(--color-on-forest); }
+:where(.band, .take-action) .card .btn-secondary:hover:not(:disabled) { background: var(--color-band-strong); color: var(--color-on-forest); }
+
 .card-list { display: flex; flex-direction: column; gap: var(--space-4); }
 
 .detail-row { display: flex; gap: var(--space-2); flex-wrap: wrap; }
@@ -211,14 +265,17 @@ a:hover { color: var(--color-primary-hover); }
 
 .field { display: flex; flex-direction: column; gap: var(--space-1); }
 
-.field label {
+/* Element selectors stay until every page uses .field-label / .field-input. */
+.field label,
+.field-label {
   font-size: 14px;
   font-weight: 600;
 }
 
 .field input,
 .field select,
-.field textarea {
+.field textarea,
+.field-input {
   width: 100%;
   min-height: 48px;
   padding: var(--space-3);
@@ -234,12 +291,14 @@ a:hover { color: var(--color-primary-hover); }
 
 .field input:focus-visible,
 .field select:focus-visible,
-.field textarea:focus-visible {
+.field textarea:focus-visible,
+.field-input:focus-visible {
   outline: 3px solid var(--color-accent);
   outline-offset: 1px;
 }
 
-.field input[aria-invalid="true"] {
+.field input[aria-invalid="true"],
+.field-input[aria-invalid="true"] {
   border: 2px solid var(--color-error);
   padding: 11px;
 }
@@ -248,6 +307,37 @@ a:hover { color: var(--color-primary-hover); }
   font-size: 14px;
   color: var(--color-error);
 }
+
+.field-hint {
+  font-size: 14px;
+  color: var(--color-muted);
+}
+
+/* Password input with a Show/Hide button sitting inside its right edge. */
+.password-wrap { position: relative; }
+
+.field .password-input { padding-right: 80px; }
+.field .password-input[aria-invalid="true"] { padding-right: 79px; }
+
+.password-toggle {
+  position: absolute;
+  top: var(--space-1);
+  right: var(--space-1);
+  bottom: var(--space-1);
+  min-width: 64px;
+  padding: 0 var(--space-3);
+  border: none;
+  border-radius: 8px;
+  background: var(--color-band);
+  color: var(--color-on-forest);
+  font-family: var(--font-body);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.password-toggle:hover { background: var(--color-band-strong); color: var(--color-on-forest); }
 
 /* Form-level messages sit above the submit button. */
 .form-error,
@@ -258,7 +348,7 @@ a:hover { color: var(--color-primary-hover); }
 }
 
 .form-error { background: var(--color-error-bg); color: var(--color-error); }
-.form-success { background: var(--color-band); color: var(--color-success); }
+.form-success { background: var(--color-band); color: var(--color-on-forest); }
 
 /* --- Comparison table ------------------------------------------------- */
 
@@ -281,7 +371,7 @@ a:hover { color: var(--color-primary-hover); }
 .table td {
   text-align: left;
   padding: var(--space-3) var(--space-3) var(--space-3) 0;
-  border-bottom: 1px solid var(--color-band);
+  border-bottom: 1px solid var(--color-line);
   vertical-align: top;
 }
 
@@ -357,7 +447,7 @@ a:hover { color: var(--color-primary-hover); }
    otherwise be merge conflicts. Remove these once those pages are restyled. */
 :root {
   --bg: var(--color-surface);
-  --border: var(--color-band-strong);
+  --border: var(--color-line-strong);
   --text: var(--color-input-border);
   --text-h: var(--color-text);
   --accent: var(--color-primary);
@@ -378,7 +468,7 @@ a:hover { color: var(--color-primary-hover); }
 .shell-side {
   flex: 0 0 232px;
   background: var(--color-surface);
-  border-right: 1px solid var(--color-band);
+  border-right: 1px solid var(--color-line);
   padding: var(--space-5) var(--space-4);
   display: flex;
   flex-direction: column;
@@ -412,9 +502,14 @@ a:hover { color: var(--color-primary-hover); }
   transition: background-color 150ms ease, color 150ms ease;
 }
 
-.shell-link:hover { background: var(--color-band); color: var(--color-text); }
+.shell-link-label { display: inline-flex; align-items: center; gap: var(--space-3); }
+.nav-icon { flex: 0 0 auto; color: var(--color-muted); }
+.shell-link.is-current .nav-icon,
+.shell-link:hover .nav-icon { color: currentColor; }
 
-.shell-link.is-current { background: var(--color-band); }
+.shell-link:hover { background: var(--color-band); color: var(--color-on-forest); }
+
+.shell-link.is-current { background: var(--color-band); color: var(--color-on-forest); }
 
 /* The current page gets a solid marker on the contractor side so the two
    roles do not look like the same screen with different words. */
@@ -428,7 +523,7 @@ a:hover { color: var(--color-primary-hover); }
   padding: 0 var(--space-2);
   border-radius: 999px;
   background: var(--color-band-strong);
-  color: var(--color-text);
+  color: var(--color-on-forest);
   font-size: 12px;
   font-weight: 600;
   line-height: 20px;
@@ -437,6 +532,7 @@ a:hover { color: var(--color-primary-hover); }
 
 .shell[data-role="contractor"] .shell-link.is-current .shell-count {
   background: rgba(255, 255, 255, 0.85);
+  color: var(--color-text);
 }
 
 .shell-foot { margin-top: auto; display: flex; flex-direction: column; gap: var(--space-3); }
@@ -447,10 +543,17 @@ a:hover { color: var(--color-primary-hover); }
 
 .shell-top {
   padding: var(--space-6) var(--space-5) var(--space-4);
-  border-bottom: 1px solid var(--color-band);
+  border-bottom: 1px solid var(--color-line);
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
+}
+
+/* The band spans the full width; its title and tabs line up with .shell-body's column. */
+.shell-top > * {
+  width: 100%;
+  max-width: calc(1200px - 2 * var(--space-5));
+  margin-inline: auto;
 }
 
 /* The contractor dashboard reads as a work surface, not a feed. */
@@ -473,10 +576,10 @@ a:hover { color: var(--color-primary-hover); }
   transition: background-color 150ms ease, color 150ms ease;
 }
 
-.shell-tab:hover { background: var(--color-band-strong); color: var(--color-text); }
+.shell-tab:hover { background: var(--color-band-strong); color: var(--color-on-forest); }
 
 .shell-tab.is-current { background: var(--color-primary); color: #fff; }
-.shell-tab.is-current .shell-count { background: rgba(255, 255, 255, 0.85); }
+.shell-tab.is-current .shell-count { background: rgba(255, 255, 255, 0.85); color: var(--color-text); }
 
 .shell-body {
   flex: 1 1 auto;
@@ -484,8 +587,9 @@ a:hover { color: var(--color-primary-hover); }
   display: flex;
   flex-direction: column;
   gap: var(--space-5);
-  max-width: 940px;
+  max-width: 1200px;
   width: 100%;
+  margin-inline: auto;
 }
 
 @media (max-width: 879px) {
@@ -497,7 +601,7 @@ a:hover { color: var(--color-primary-hover); }
     align-items: center;
     gap: var(--space-3);
     border-right: none;
-    border-bottom: 1px solid var(--color-band);
+    border-bottom: 1px solid var(--color-line);
     padding: var(--space-3) var(--space-4);
     overflow-x: auto;
   }
@@ -538,7 +642,7 @@ a:hover { color: var(--color-primary-hover); }
   height: 48px;
   border-radius: var(--radius-control);
   background: var(--color-band);
-  color: var(--color-text);
+  color: var(--color-on-forest);
   font-family: var(--font-heading);
   font-size: 20px;
   font-weight: 600;
@@ -548,6 +652,36 @@ a:hover { color: var(--color-primary-hover); }
 }
 
 .match-head { display: flex; gap: var(--space-3); align-items: center; }
+
+/* Credentials a contractor provided. Words, not icons: "provided" is the point. */
+.credential-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.credential { letter-spacing: 0; text-transform: none; }
+
+.work-photos {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 120px));
+  gap: var(--space-2);
+}
+
+.work-photo {
+  aspect-ratio: 1;
+  border-radius: var(--radius-control);
+  overflow: hidden;
+  background: var(--color-line);
+}
+
+.work-photo-img { width: 100%; height: 100%; object-fit: cover; display: block; }
 
 .score {
   flex: 0 0 auto;
@@ -560,7 +694,7 @@ a:hover { color: var(--color-primary-hover); }
 }
 
 .score-ring { width: 80px; height: 80px; transform: rotate(-90deg); }
-.score-track { fill: none; stroke: var(--color-band); stroke-width: 8; }
+.score-track { fill: none; stroke: var(--color-line); stroke-width: 8; }
 
 .score-value {
   fill: none;
@@ -571,7 +705,7 @@ a:hover { color: var(--color-primary-hover); }
 
 .score-strong .score-value { stroke: var(--color-primary); }
 .score-good .score-value { stroke: var(--color-accent); }
-.score-fair .score-value { stroke: var(--color-band-strong); }
+.score-fair .score-value { stroke: var(--color-line-strong); }
 
 .score-number {
   transform: rotate(90deg);
@@ -611,6 +745,9 @@ a:hover { color: var(--color-primary-hover); }
 
 .action-grid > * { flex: 1 1 240px; }
 
+/* Cards stretch to the tallest one; pinning the button keeps all three level. */
+.action-grid .btn { margin-top: auto; }
+
 .stat-row { display: flex; flex-wrap: wrap; gap: var(--space-5); }
 .stat { display: flex; flex-direction: column; gap: var(--space-1); }
 .stat-value { font-family: var(--font-heading); font-size: 24px; font-weight: 600; }
@@ -633,7 +770,7 @@ a:hover { color: var(--color-primary-hover); }
   padding: var(--space-1) var(--space-3);
   border-radius: 999px;
   background: var(--color-band);
-  color: var(--color-text);
+  color: var(--color-on-forest);
   font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.06em;

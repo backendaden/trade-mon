@@ -1,21 +1,49 @@
--- Full schema for a brand new Trade-Mon database.
--- Run once on a fresh machine:  psql -U postgres -f database/schema.sql
--- The add_*.sql files are only for databases that already existed before those
--- features were added. Do NOT run this against a database you already have.
-
 CREATE DATABASE homeimprove;
 
 \c homeimprove
 
+-- ---------------------------------------------------------------------------
+-- Accounts
+-- ---------------------------------------------------------------------------
+
 CREATE TABLE users (
     id SERIAL PRIMARY KEY,
     username VARCHAR(50) UNIQUE NOT NULL,
-    password VARCHAR(255) NOT NULL,
-    role VARCHAR(20) NOT NULL,
+    password VARCHAR(255) NOT NULL,          -- BCrypt hash (older rows: plaintext until next login)
+    role VARCHAR(20) NOT NULL,               -- 'customer' or 'contractor'
+    full_name VARCHAR(100),
+    email VARCHAR(254),
+    phone VARCHAR(20),
+    -- Contractor profile. NULL for customers.
     trade VARCHAR(30),
     service_area VARCHAR(10),
-    experience_years INT
+    experience_years INT,
+    -- Optional contractor credentials, self-reported.
+    license_number VARCHAR(50),
+    insurance_company VARCHAR(100),
+    insurance_policy VARCHAR(50),
+    business_registration VARCHAR(50)
 );
+
+-- One account per email and per username, ignoring case.
+CREATE UNIQUE INDEX idx_users_email_lower ON users (lower(email));
+CREATE UNIQUE INDEX idx_users_username_lower ON users (lower(username));
+
+-- Photos of a contractor's past work. The files live on disk under
+-- app.uploads.dir; this table records which contractor owns each one.
+CREATE TABLE work_photos (
+    id SERIAL PRIMARY KEY,
+    contractor_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    file_name VARCHAR(100) NOT NULL UNIQUE,
+    content_type VARCHAR(20) NOT NULL CHECK (content_type IN ('image/jpeg', 'image/png', 'image/webp')),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX idx_work_photos_contractor ON work_photos (contractor_id);
+
+-- ---------------------------------------------------------------------------
+-- Ratings
+-- ---------------------------------------------------------------------------
 
 CREATE TABLE ratings (
     id SERIAL PRIMARY KEY,
@@ -24,6 +52,10 @@ CREATE TABLE ratings (
     stars INT NOT NULL CHECK (stars BETWEEN 1 AND 5),
     comment VARCHAR(1000)
 );
+
+-- ---------------------------------------------------------------------------
+-- Project requests, quotes, favorites
+-- ---------------------------------------------------------------------------
 
 CREATE TABLE project_requests (
     id SERIAL PRIMARY KEY,
@@ -35,6 +67,10 @@ CREATE TABLE project_requests (
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+CREATE INDEX idx_project_requests_customer ON project_requests (customer_id);
+CREATE INDEX idx_project_requests_trade ON project_requests (trade, status);
+
+-- A quote can answer a project request or be sent straight to a customer.
 CREATE TABLE quotes (
     id SERIAL PRIMARY KEY,
     contractor_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -50,6 +86,10 @@ CREATE TABLE quotes (
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+CREATE INDEX idx_quotes_customer ON quotes (customer_id);
+CREATE INDEX idx_quotes_contractor ON quotes (contractor_id);
+CREATE INDEX idx_quotes_project ON quotes (project_request_id);
+
 CREATE TABLE favorites (
     id SERIAL PRIMARY KEY,
     customer_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -58,11 +98,35 @@ CREATE TABLE favorites (
     UNIQUE (customer_id, contractor_id)
 );
 
-CREATE INDEX idx_project_requests_customer ON project_requests (customer_id);
-CREATE INDEX idx_project_requests_trade ON project_requests (trade, status);
-CREATE INDEX idx_quotes_customer ON quotes (customer_id);
-CREATE INDEX idx_quotes_contractor ON quotes (contractor_id);
-CREATE INDEX idx_quotes_project ON quotes (project_request_id);
 CREATE INDEX idx_favorites_customer ON favorites (customer_id);
 
-INSERT INTO users (username, password, role) VALUES ('testuser', 'testpass', 'customer');
+-- ---------------------------------------------------------------------------
+-- Demo data. Remove before any real deployment: these accounts all use the
+-- known password "testpass". It is stored as plaintext here and becomes a
+-- BCrypt hash the first time each account logs in.
+--
+-- Trade values must match the TRADES list in the React pages exactly, because
+-- MatchingService looks them up with an exact, case-sensitive query.
+-- ---------------------------------------------------------------------------
+
+INSERT INTO users (username, password, role, full_name) VALUES
+    ('testuser', 'testpass', 'customer', 'Test Customer');
+
+INSERT INTO users (username, password, role, full_name, trade, service_area, experience_years) VALUES
+    ('dave_plumbing',  'testpass', 'contractor', 'Dave Plumbing',     'Plumbing',          '16057', 12),
+    ('bergen_pipes',   'testpass', 'contractor', 'Bergen Pipes',      'Plumbing',          '16127',  4),
+    ('kellerelectric', 'testpass', 'contractor', 'Keller Electric',   'Electrical',        '16057',  8),
+    ('vance_hvac',     'testpass', 'contractor', 'Vance HVAC',        'HVAC',              '16066', 15),
+    ('oakwood_trim',   'testpass', 'contractor', 'Oakwood Trim',      'General Carpentry', '16001',  6);
+
+INSERT INTO ratings (contractor_id, customer_id, stars)
+SELECT c.id, cust.id, r.stars
+FROM (VALUES
+    ('dave_plumbing',  5),
+    ('dave_plumbing',  4),
+    ('bergen_pipes',   3),
+    ('kellerelectric', 5)
+) AS r(contractor_username, stars)
+JOIN users c ON c.username = r.contractor_username
+CROSS JOIN users cust
+WHERE cust.username = 'testuser';

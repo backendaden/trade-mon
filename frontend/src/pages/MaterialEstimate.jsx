@@ -91,8 +91,8 @@ function MaterialEstimate() {
 
   return (
     <main className="material-estimate">
-      <h1>Material Estimate</h1>
-      <p>Enter the materials and costs needed for your estimate.</p>
+      <h1>New material estimate</h1>
+      <p>List the materials a job needs and what each one costs to work out the total.</p>
       <form ref={formRef} onSubmit={handleSubmit} noValidate>
         {materials.map((material, index) => (
           <fieldset key={material.id}>
