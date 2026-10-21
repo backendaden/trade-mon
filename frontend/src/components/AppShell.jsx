@@ -18,7 +18,7 @@ const NAV = {
     { to: '/find-matches', label: 'Matches', icon: 'people' },
     { to: '/favorites', label: 'Saved', icon: 'bookmark', count: 'favorites' },
     { to: '/quotes', label: 'Quotes', icon: 'receipt', count: 'quotes' },
-    { to: '/material-estimates', label: 'Material estimates', icon: 'box' },
+    { to: '/material-estimates', label: 'Past estimates', icon: 'box' },
   ],
   contractor: [
     { to: '/welcome', label: 'Dashboard', icon: 'dashboard' },
@@ -26,8 +26,8 @@ const NAV = {
     { to: '/open-projects', label: 'Open projects', icon: 'briefcase' },
     { to: '/submit-quote', label: 'Send a quote', icon: 'send' },
     { to: '/quotes-sent', label: 'Quotes sent', icon: 'receipt', count: 'quotesSent' },
-    { to: '/material-estimate', label: 'Material estimate', icon: 'calculator' },
-    { to: '/material-estimates', label: 'Material estimates', icon: 'box' },
+    { to: '/material-estimate', label: 'New estimate', icon: 'calculator' },
+    { to: '/material-estimates', label: 'Past estimates', icon: 'box' },
   ],
 };
 

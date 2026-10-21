@@ -549,6 +549,13 @@ a.btn { text-decoration: none; }
   gap: var(--space-4);
 }
 
+/* The band spans the full width; its title and tabs line up with .shell-body's column. */
+.shell-top > * {
+  width: 100%;
+  max-width: calc(1200px - 2 * var(--space-5));
+  margin-inline: auto;
+}
+
 /* The contractor dashboard reads as a work surface, not a feed. */
 .shell[data-role="contractor"] .shell-top { background: var(--color-band); }
 
@@ -582,6 +589,7 @@ a.btn { text-decoration: none; }
   gap: var(--space-5);
   max-width: 1200px;
   width: 100%;
+  margin-inline: auto;
 }
 
 @media (max-width: 879px) {
@@ -736,6 +744,9 @@ a.btn { text-decoration: none; }
 }
 
 .action-grid > * { flex: 1 1 240px; }
+
+/* Cards stretch to the tallest one; pinning the button keeps all three level. */
+.action-grid .btn { margin-top: auto; }
 
 .stat-row { display: flex; flex-wrap: wrap; gap: var(--space-5); }
 .stat { display: flex; flex-direction: column; gap: var(--space-1); }
