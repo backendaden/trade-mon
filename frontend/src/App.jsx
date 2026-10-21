@@ -14,6 +14,12 @@ import QuotesSent from './pages/QuotesSent';
 import NewProject from './pages/NewProject';
 import Projects from './pages/Projects';
 import OpenProjects from './pages/OpenProjects';
+import Profile from './pages/Profile';
+import Availability from './pages/Availability';
+import ScheduleJob from './pages/ScheduleJob';
+import Schedule from './pages/Schedule';
+import UpdateJobStatus from './pages/UpdateJobStatus';
+import JobStatus from './pages/JobStatus';
 
 function App() {
   return (
@@ -34,6 +40,12 @@ function App() {
       <Route path="/projects" element={<Projects />} />
       <Route path="/projects/:projectId/matches" element={<FindMatches />} />
       <Route path="/open-projects" element={<OpenProjects />} />
+      <Route path="/profile" element={<Profile />} />
+      <Route path="/availability" element={<Availability />} />
+      <Route path="/schedule/new" element={<ScheduleJob />} />
+      <Route path="/schedule" element={<Schedule />} />
+      <Route path="/jobs/update" element={<UpdateJobStatus />} />
+      <Route path="/jobs" element={<JobStatus />} />
     </Routes>
   );
 }

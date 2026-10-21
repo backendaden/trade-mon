@@ -1,0 +1,183 @@
+/* New project request: photo upload and the confirmation screen.
+   Uses the shared tokens from index.css (colors, spacing, type). */
+
+.char-count {
+  font-size: 12px;
+  color: var(--color-muted);
+  text-align: right;
+}
+
+.char-count.is-over {
+  color: var(--color-error);
+  font-weight: 600;
+}
+
+.field input[aria-invalid="true"],
+.field select[aria-invalid="true"],
+.field textarea[aria-invalid="true"] {
+  border-color: var(--color-error);
+}
+
+/* --- Photo upload ------------------------------------------------------ */
+
+.dropzone {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-5);
+  border: 2px dashed var(--color-input-border);
+  border-radius: var(--radius-card);
+  background: var(--color-bg);
+  text-align: center;
+  transition: border-color 150ms ease, background-color 150ms ease, transform 150ms ease;
+}
+
+.dropzone.is-dragging {
+  border-color: var(--color-primary);
+  background: var(--color-band);
+  transform: scale(1.01);
+}
+
+.dropzone:focus-within {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+/* The real file input stays in the page for keyboards and screen readers. */
+.photo-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  border: 0;
+}
+
+.photo-choose {
+  cursor: pointer;
+}
+
+.photo-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: var(--space-3);
+}
+
+.photo-thumb {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  border-radius: var(--radius-control);
+  overflow: hidden;
+  background: var(--color-band);
+  animation: photo-pop 220ms ease-out both;
+}
+
+.photo-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.photo-remove {
+  position: absolute;
+  top: var(--space-1);
+  right: var(--space-1);
+  width: 32px;
+  height: 32px;
+  border: none;
+  border-radius: 999px;
+  background: rgba(43, 42, 40, 0.75);
+  color: #fff;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color 150ms ease;
+}
+
+.photo-remove:hover {
+  background: var(--color-error);
+}
+
+@keyframes photo-pop {
+  from { opacity: 0; transform: scale(0.92); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+/* --- Confirmation screen ----------------------------------------------- */
+
+.confirm-card {
+  animation: confirm-rise 320ms ease-out both;
+}
+
+.confirm-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.confirm-check {
+  flex: 0 0 auto;
+  width: 48px;
+  height: 48px;
+  border-radius: 999px;
+  background: var(--color-accent);
+  color: #fff;
+  font-size: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  animation: confirm-pop 420ms ease-out 120ms both;
+}
+
+.confirm-summary {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.confirm-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  padding: var(--space-3) 0;
+  border-top: 1px solid var(--color-band);
+}
+
+.confirm-row dt {
+  flex: 0 0 120px;
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-muted);
+}
+
+.confirm-row dd {
+  flex: 1 1 200px;
+  margin: 0;
+}
+
+@keyframes confirm-rise {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes confirm-pop {
+  0% { transform: scale(0.4); opacity: 0; }
+  70% { transform: scale(1.12); opacity: 1; }
+  100% { transform: scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dropzone,
+  .photo-thumb,
+  .confirm-card,
+  .confirm-check { animation: none; transition: none; }
+}

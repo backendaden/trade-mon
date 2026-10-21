@@ -1,0 +1,470 @@
+/* Scheduling and job status pages: availability, scheduling, calendar,
+   status updates and status tracking. Uses the tokens from index.css. */
+
+/* --- Status badges ------------------------------------------------------ */
+
+.status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 2px var(--space-3);
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  background: var(--color-band);
+  color: var(--color-text);
+}
+
+.status-badge::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: currentColor;
+}
+
+.status-badge.is-scheduled { background: #E7EEF5; color: #2F5D86; }
+.status-badge.is-in_progress { background: #FBEFD5; color: #8A5A00; }
+.status-badge.is-on_hold { background: #F6E0DB; color: #9A3B28; }
+.status-badge.is-completed { background: #E1EDDC; color: #3F6B35; }
+
+/* --- Progress track ----------------------------------------------------- */
+
+.progress-track {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  gap: var(--space-2);
+}
+
+.progress-step {
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  font-size: 13px;
+  color: var(--color-muted);
+}
+
+.progress-step::before {
+  content: "";
+  height: 6px;
+  border-radius: 999px;
+  background: var(--color-band-strong);
+  transition: background-color 300ms ease;
+}
+
+.progress-step.is-done::before { background: var(--color-accent); }
+.progress-step.is-current { color: var(--color-text); font-weight: 600; }
+.progress-step.is-current::before { background: var(--color-primary); }
+.progress-track.is-hold .progress-step.is-current::before { background: #C9822B; }
+
+/* --- Job cards ---------------------------------------------------------- */
+
+.job-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: var(--space-4);
+}
+
+.job-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-5);
+  background: var(--color-surface);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+  animation: job-rise 280ms ease-out both;
+  transition: transform 150ms ease, box-shadow 150ms ease;
+}
+
+.job-card:hover {
+  transform: translateY(-2px);
+}
+
+.job-card h2 {
+  margin: 0;
+  font-size: 18px;
+}
+
+.job-card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
+.job-facts {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  font-size: 14px;
+}
+
+.job-facts div {
+  display: flex;
+  gap: var(--space-3);
+}
+
+.job-facts dt {
+  flex: 0 0 76px;
+  color: var(--color-muted);
+}
+
+.job-facts dd {
+  margin: 0;
+}
+
+@keyframes job-rise {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* --- Filter pills ------------------------------------------------------- */
+
+.pill-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.pill {
+  padding: var(--space-1) var(--space-4);
+  border: 1px solid var(--color-input-border);
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
+}
+
+.pill:hover { border-color: var(--color-primary); }
+
+.pill.is-active {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+  color: #fff;
+}
+
+/* --- Availability form -------------------------------------------------- */
+
+.week-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.day-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-5);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-control);
+  background: var(--color-bg);
+  transition: opacity 200ms ease, background-color 200ms ease;
+}
+
+.day-row.is-off {
+  opacity: 0.55;
+}
+
+.day-toggle {
+  flex: 0 0 150px;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.day-times {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.day-times input {
+  width: auto;
+}
+
+.chip-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-2) var(--space-1) var(--space-3);
+  border-radius: 999px;
+  background: var(--color-band);
+  font-size: 14px;
+  animation: chip-pop 200ms ease-out both;
+}
+
+.chip button {
+  width: 24px;
+  height: 24px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--color-muted);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.chip button:hover {
+  background: var(--color-error);
+  color: #fff;
+}
+
+.add-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3);
+}
+
+.add-row .field {
+  flex: 0 1 220px;
+}
+
+@keyframes chip-pop {
+  from { opacity: 0; transform: scale(0.85); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+/* --- Scheduling form ---------------------------------------------------- */
+
+.form-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+}
+
+.form-row .field {
+  flex: 1 1 160px;
+}
+
+.job-summary {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-4);
+  border-radius: var(--radius-control);
+  background: var(--color-band);
+}
+
+.job-summary strong {
+  font-family: var(--font-heading, inherit);
+  font-size: 17px;
+}
+
+.notice {
+  padding: var(--space-4);
+  border-radius: var(--radius-control);
+  border-left: 4px solid #C9822B;
+  background: #FBF1DD;
+  animation: job-rise 200ms ease-out both;
+}
+
+.notice p { margin: 0; }
+.notice ul { margin: var(--space-2) 0 0; padding-left: var(--space-5); }
+
+/* --- Calendar ----------------------------------------------------------- */
+
+.cal-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.cal-toolbar h2 {
+  margin: 0;
+  min-width: 170px;
+  text-align: center;
+}
+
+.cal-nav {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 1px;
+  border-radius: var(--radius-control);
+  overflow: hidden;
+  background: var(--color-band-strong);
+}
+
+.cal-dow {
+  padding: var(--space-2);
+  background: var(--color-band);
+  text-align: center;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-muted);
+}
+
+.cal-day {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 92px;
+  padding: var(--space-1);
+  background: var(--color-surface);
+  transition: background-color 150ms ease;
+}
+
+.cal-day:hover { background: var(--color-bg); }
+.cal-day.is-out { background: var(--color-bg); color: var(--color-muted); }
+.cal-day.is-off { background: repeating-linear-gradient(135deg, var(--color-bg), var(--color-bg) 6px, var(--color-band) 6px, var(--color-band) 12px); }
+.cal-day.is-selected { outline: 2px solid var(--color-primary); outline-offset: -2px; }
+
+.cal-num {
+  align-self: flex-end;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  height: 24px;
+  font-size: 13px;
+  border-radius: 999px;
+}
+
+.cal-day.is-today .cal-num {
+  background: var(--color-primary);
+  color: #fff;
+  font-weight: 600;
+}
+
+.cal-pill {
+  display: block;
+  width: 100%;
+  padding: 2px 6px;
+  border: none;
+  border-radius: 4px;
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  background: #E7EEF5;
+  color: #2F5D86;
+  transition: filter 150ms ease;
+}
+
+.cal-pill:hover { filter: brightness(0.94); }
+.cal-pill.is-in_progress { background: #FBEFD5; color: #8A5A00; }
+.cal-pill.is-on_hold { background: #F6E0DB; color: #9A3B28; }
+.cal-pill.is-completed { background: #E1EDDC; color: #3F6B35; }
+
+.cal-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  font-size: 13px;
+  color: var(--color-muted);
+}
+
+/* --- Job detail and history -------------------------------------------- */
+
+.status-options {
+  border: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: var(--space-3);
+}
+
+.status-option {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--space-3) var(--space-4);
+  border: 2px solid var(--color-input-border);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  cursor: pointer;
+  transition: border-color 150ms ease, background-color 150ms ease, transform 150ms ease;
+}
+
+.status-option:hover { transform: translateY(-1px); border-color: var(--color-primary); }
+.status-option.is-picked { border-color: var(--color-primary); background: var(--color-band); }
+.status-option input { position: absolute; opacity: 0; pointer-events: none; }
+.status-option:focus-within { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+
+.timeline {
+  list-style: none;
+  margin: 0;
+  padding: 0 0 0 var(--space-5);
+  border-left: 2px solid var(--color-band-strong);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.timeline li {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.timeline li::before {
+  content: "";
+  position: absolute;
+  left: calc(-1 * var(--space-5) - 7px);
+  top: 4px;
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+  background: var(--color-primary);
+  border: 2px solid var(--color-surface);
+}
+
+.timeline time { font-size: 13px; color: var(--color-muted); }
+
+.toast {
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-control);
+  background: #E1EDDC;
+  color: #3F6B35;
+  font-weight: 600;
+  animation: job-rise 200ms ease-out both;
+}
+
+@media (max-width: 640px) {
+  .cal-day { min-height: 64px; }
+  .cal-pill { font-size: 11px; padding: 1px 3px; }
+  .day-toggle { flex-basis: 100%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .job-card, .chip, .notice, .toast { animation: none; }
+  .job-card, .pill, .progress-step::before, .status-option, .day-row { transition: none; }
+}

@@ -1,0 +1,106 @@
+/* Profile page. Uses the shared tokens from index.css (colors, spacing, type). */
+
+/* A short rise-and-fade when the card appears. */
+@keyframes profile-rise {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.profile-card {
+  animation: profile-rise 320ms ease-out both;
+}
+
+.profile-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.profile-head .avatar {
+  width: 64px;
+  height: 64px;
+  font-size: 28px;
+}
+
+.profile-who {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  flex: 1 1 160px;
+}
+
+.profile-edit {
+  margin-left: auto;
+}
+
+/* Completeness bar: the fill slides to its new width when the profile changes. */
+.profile-meter {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.meter {
+  height: 10px;
+  border-radius: 999px;
+  background: var(--color-band);
+  overflow: hidden;
+}
+
+.meter-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--color-accent);
+  transition: width 600ms ease;
+}
+
+.profile-details {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.profile-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  padding: var(--space-3) 0;
+  border-top: 1px solid var(--color-band);
+}
+
+.profile-row dt {
+  flex: 0 0 180px;
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-muted);
+}
+
+.profile-row dd {
+  flex: 1 1 200px;
+  margin: 0;
+}
+
+.char-count {
+  font-size: 12px;
+  color: var(--color-muted);
+  text-align: right;
+}
+
+.char-count.is-over {
+  color: var(--color-error);
+  font-weight: 600;
+}
+
+.field input[aria-invalid="true"],
+.field select[aria-invalid="true"],
+.field textarea[aria-invalid="true"] {
+  border-color: var(--color-error);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .profile-card { animation: none; }
+  .meter-fill { transition: none; }
+}
