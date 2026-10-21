@@ -15,11 +15,21 @@ public class User {
     private Long id;
 
     private String username;
+    /** BCrypt hash. Older rows may still hold plaintext until their next login upgrades them. */
     private String password;
     private String role;
+    private String fullName;
+    private String email;
+    private String phone;
     private String trade;
     private String serviceArea;
     private Integer experienceYears;
+
+    // Optional contractor credentials. Self-reported, not verified by TRADE-MON.
+    private String licenseNumber;
+    private String insuranceCompany;
+    private String insurancePolicy;
+    private String businessRegistration;
 
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
@@ -33,6 +43,15 @@ public class User {
     public String getRole() { return role; }
     public void setRole(String role) { this.role = role; }
 
+    public String getFullName() { return fullName; }
+    public void setFullName(String fullName) { this.fullName = fullName; }
+
+    public String getEmail() { return email; }
+    public void setEmail(String email) { this.email = email; }
+
+    public String getPhone() { return phone; }
+    public void setPhone(String phone) { this.phone = phone; }
+
     public String getTrade() { return trade; }
     public void setTrade(String trade) { this.trade = trade; }
 
@@ -41,4 +60,16 @@ public class User {
 
     public Integer getExperienceYears() { return experienceYears; }
     public void setExperienceYears(Integer experienceYears) { this.experienceYears = experienceYears; }
+
+    public String getLicenseNumber() { return licenseNumber; }
+    public void setLicenseNumber(String licenseNumber) { this.licenseNumber = licenseNumber; }
+
+    public String getInsuranceCompany() { return insuranceCompany; }
+    public void setInsuranceCompany(String insuranceCompany) { this.insuranceCompany = insuranceCompany; }
+
+    public String getInsurancePolicy() { return insurancePolicy; }
+    public void setInsurancePolicy(String insurancePolicy) { this.insurancePolicy = insurancePolicy; }
+
+    public String getBusinessRegistration() { return businessRegistration; }
+    public void setBusinessRegistration(String businessRegistration) { this.businessRegistration = businessRegistration; }
 }

@@ -1,5 +1,7 @@
 package com.homeimprove.backend.model;
 
+import java.util.List;
+
 public class MatchResult {
 
     private Long contractorId;
@@ -9,6 +11,13 @@ public class MatchResult {
     private Integer experienceYears;
     private Double averageRating;
     private Double matchScore;
+
+    // Whether the contractor provided each credential. Flags only: the numbers
+    // themselves are not sent, and none of them are verified by TRADE-MON.
+    private boolean licenseProvided;
+    private boolean insuranceProvided;
+    private boolean registrationProvided;
+    private List<Long> workPhotoIds;
 
     public Long getContractorId() { return contractorId; }
     public void setContractorId(Long contractorId) { this.contractorId = contractorId; }
@@ -30,4 +39,16 @@ public class MatchResult {
 
     public Double getMatchScore() { return matchScore; }
     public void setMatchScore(Double matchScore) { this.matchScore = matchScore; }
+
+    public boolean isLicenseProvided() { return licenseProvided; }
+    public void setLicenseProvided(boolean licenseProvided) { this.licenseProvided = licenseProvided; }
+
+    public boolean isInsuranceProvided() { return insuranceProvided; }
+    public void setInsuranceProvided(boolean insuranceProvided) { this.insuranceProvided = insuranceProvided; }
+
+    public boolean isRegistrationProvided() { return registrationProvided; }
+    public void setRegistrationProvided(boolean registrationProvided) { this.registrationProvided = registrationProvided; }
+
+    public List<Long> getWorkPhotoIds() { return workPhotoIds; }
+    public void setWorkPhotoIds(List<Long> workPhotoIds) { this.workPhotoIds = workPhotoIds; }
 }

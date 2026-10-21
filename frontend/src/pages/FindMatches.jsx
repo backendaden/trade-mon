@@ -281,6 +281,32 @@ function FindMatches() {
                       <div><dt>Rating</dt><dd>{r.averageRating.toFixed(1)} out of 5</dd></div>
                     </dl>
 
+                    {(r.licenseProvided || r.insuranceProvided || r.registrationProvided) && (
+                      <ul className="credential-list" aria-label="Credentials this contractor provided">
+                        {r.licenseProvided && <li className="tag credential">License provided</li>}
+                        {r.insuranceProvided && <li className="tag credential">Insurance provided</li>}
+                        {r.registrationProvided && <li className="tag credential">Business registered</li>}
+                      </ul>
+                    )}
+                    {(r.licenseProvided || r.insuranceProvided || r.registrationProvided) && (
+                      <p className="field-hint">Provided by the contractor. TRADE-MON has not verified these.</p>
+                    )}
+
+                    {r.workPhotoIds?.length > 0 && (
+                      <ul className="work-photos" aria-label={`Photos of ${r.username}'s past work`}>
+                        {r.workPhotoIds.map((photoId, index) => (
+                          <li key={photoId} className="work-photo">
+                            <img
+                              className="work-photo-img"
+                              src={`http://localhost:8080/api/work-photos/${photoId}`}
+                              alt={`Past work by ${r.username}, photo ${index + 1}`}
+                              loading="lazy"
+                            />
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+
                     {isCustomer && (
                       <div className="actions actions-inline">
                         <button

@@ -25,7 +25,8 @@
   .landing-choose { padding-left: var(--space-6); padding-right: var(--space-6); }
 }
 
-.landing-intro { background: var(--color-band); }
+.landing-intro { background: var(--color-forest); color: var(--color-on-forest); }
+.landing-intro .section-label { color: var(--color-on-forest-muted); }
 
 .landing-intro-inner,
 .landing-choose-inner {
@@ -54,7 +55,7 @@
   .landing-title { font-size: 48px; line-height: 1.1; }
 }
 
-.landing-lede { font-size: 18px; color: var(--color-text); }
+.landing-lede { font-size: 18px; color: var(--color-on-forest); }
 
 .choose-title { font-size: 24px; }
 
@@ -82,6 +83,7 @@
   padding: var(--space-2) var(--space-4);
   border-radius: 999px;
   background: var(--color-surface);
+  color: var(--color-text);
   font-size: 14px;
   font-weight: 600;
 }
