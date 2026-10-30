@@ -11,7 +11,6 @@ function Contracts({ contracts }) {
   const visible = contracts.filter(contract => canViewContract(contract, user));
   return (
     <AppShell user={user} title="Contracts" lede="Review your project agreements and signing status.">
-      <p className="muted">V2 demonstration: contracts stay available in this tab until the page is reloaded.</p>
       {user.role === 'contractor' && (
         <Link className="btn btn-primary" to="/contracts/new" state={{ user }}>Create Contract</Link>
       )}

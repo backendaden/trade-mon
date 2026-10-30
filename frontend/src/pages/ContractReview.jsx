@@ -59,9 +59,6 @@ function ContractReviewDetails({ contract, user, onSign, navigate }) {
             <h2 id="contract-signing-heading">
               {signature ? 'Contract signed' : customerCanSign ? 'Sign contract' : 'Signing status'}
             </h2>
-            <p className="contract-review-note" id="contract-signing-note">
-              V2 demonstration only. This signature is not legally binding. Contracts and signatures stay in this tab until the page is reloaded.
-            </p>
             {signature ? (
               <p className="contract-review-confirmation" role="status">
                 Contract signed by <strong>{signature.name}</strong> on{' '}
