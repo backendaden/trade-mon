@@ -9,6 +9,7 @@ import com.homeimprove.backend.repository.UserRepository;
 import com.homeimprove.backend.service.AccountService;
 import com.homeimprove.backend.service.ProjectRequestService;
 import com.homeimprove.backend.service.WorkPhotoService;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -18,7 +19,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
-@CrossOrigin(origins = "http://localhost:5173")
+@CrossOrigin(origins = "http://localhost:5173", allowCredentials = "true")
 @RestController
 @RequestMapping("/api/users")
 public class UserController {
@@ -47,9 +48,12 @@ public class UserController {
      */
     @PostMapping(value = "/signup", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<?> signup(@RequestPart("account") SignupRequest request,
-                                    @RequestPart(value = "photos", required = false) List<MultipartFile> photos) {
+                                    @RequestPart(value = "photos", required = false) List<MultipartFile> photos,
+                                    HttpServletRequest httpRequest) {
         try {
-            return ResponseEntity.ok(accountService.signup(request, photos));
+            UserResponse user = accountService.signup(request, photos);
+            startSession(httpRequest, user.getId());
+            return ResponseEntity.ok(user);
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
         } catch (IllegalStateException e) {
@@ -58,10 +62,12 @@ public class UserController {
     }
 
     @PostMapping("/login")
-    public ResponseEntity<?> login(@RequestBody LoginRequest request) {
+    public ResponseEntity<?> login(@RequestBody LoginRequest request, HttpServletRequest httpRequest) {
+        if (httpRequest.getSession(false) != null) httpRequest.getSession(false).invalidate();
         try {
             Optional<UserResponse> user = accountService.login(request);
             if (user.isPresent()) {
+                startSession(httpRequest, user.get().getId());
                 return ResponseEntity.ok(user.get());
             }
             return ResponseEntity.status(401).body(Map.of("message",
@@ -69,6 +75,23 @@ public class UserController {
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
         }
+    }
+
+    private void startSession(HttpServletRequest request, Long userId) {
+        // Only the real browser client opts in; preserve existing API responses.
+        if (!"TradeMon".equals(request.getHeader("X-Requested-With"))) return;
+        if (request.getSession(false) != null) request.getSession(false).invalidate();
+        var session = request.getSession(true);
+        session.setAttribute("userId", userId);
+        session.setMaxInactiveInterval(30 * 60);
+    }
+
+    @PostMapping("/logout")
+    public ResponseEntity<?> logout(HttpServletRequest request,
+                                   @RequestHeader(value = "X-Requested-With", defaultValue = "") String client) {
+        if (!"TradeMon".equals(client)) return ResponseEntity.status(403).build();
+        if (request.getSession(false) != null) request.getSession(false).invalidate();
+        return ResponseEntity.noContent().build();
     }
 
     /**

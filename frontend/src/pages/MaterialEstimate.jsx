@@ -1,21 +1,33 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import './MaterialEstimate.css';
 
 const emptyMaterial = (id) => ({ id, name: '', quantity: '', unitCost: '', description: '' });
 const money = (cents) => `$${(cents / 100).toFixed(2)}`;
 
+function lineCents(material) {
+  const scaled = (value, digits) => {
+    const [whole, fraction = ''] = value.split('.');
+    return BigInt(whole + fraction.padEnd(digits, '0'));
+  };
+  // Integer arithmetic keeps half-cent rounding identical to Java BigDecimal.
+  return Number((scaled(material.quantity, 3) * scaled(material.unitCost, 2) + 500n) / 1000n);
+}
+
 function validate(material) {
   const errors = {};
   const quantity = Number(material.quantity);
   const cost = Number(material.unitCost);
   if (!material.name.trim()) errors.name = 'Enter a material name.';
-  if (!material.quantity.trim() || !Number.isFinite(quantity) || quantity <= 0) {
-    errors.quantity = 'Enter a quantity greater than zero.';
+  else if (material.name.trim().length > 100) errors.name = 'Keep the name to 100 characters or fewer.';
+  if (!material.quantity.trim() || !Number.isFinite(quantity) || quantity <= 0 || quantity > 1000000
+      || !/^\d+(\.\d{1,3})?$/.test(material.quantity)) {
+    errors.quantity = 'Enter a quantity greater than zero and at most 1,000,000, with up to three decimal places.';
   }
-  if (!material.unitCost.trim() || !Number.isFinite(cost) || cost < 0 || !/^\d+(\.\d{1,2})?$/.test(material.unitCost)) {
-    errors.unitCost = 'Enter a cost of zero or more, with up to two decimal places.';
+  if (!material.unitCost.trim() || !Number.isFinite(cost) || cost < 0 || cost > 1000000 || !/^\d+(\.\d{1,2})?$/.test(material.unitCost)) {
+    errors.unitCost = 'Enter a cost from $0 to $1,000,000, with up to two decimal places.';
   }
+  if (material.description.trim().length > 1000) errors.description = 'Keep the description to 1,000 characters or fewer.';
   if (!errors.quantity && !errors.unitCost && !Number.isSafeInteger(Math.round(quantity * Math.round(cost * 100)))) {
     errors.unitCost = 'The amount is too large. Enter a smaller quantity or cost.';
   }
@@ -31,6 +43,30 @@ function MaterialEstimate() {
   const [materials, setMaterials] = useState([emptyMaterial(1)]);
   const [errors, setErrors] = useState({});
   const [message, setMessage] = useState('');
+  const [projects, setProjects] = useState([]);
+  const [projectId, setProjectId] = useState('');
+  const [loadingProjects, setLoadingProjects] = useState(true);
+  const [projectError, setProjectError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const inFlight = useRef(false);
+
+  useEffect(() => {
+    if (!user || user.role !== 'contractor') return;
+    const controller = new AbortController();
+    fetch('http://localhost:8080/api/material-estimates/projects', {
+      credentials: 'include', signal: controller.signal,
+    }).then(async (response) => {
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(body.message || 'Could not load projects.');
+      setProjects(body);
+    }).catch((error) => {
+      if (error.name !== 'AbortError') setProjectError(error.message === 'Failed to fetch'
+        ? 'Could not reach the backend. Start it and reload this page.' : error.message);
+    }).finally(() => {
+      if (!controller.signal.aborted) setLoadingProjects(false);
+    });
+    return () => controller.abort();
+  }, [user]);
 
   if (!user || user.role !== 'contractor') {
     return (
@@ -43,9 +79,9 @@ function MaterialEstimate() {
 
   const total = materials.reduce((sum, material) => {
     const invalid = validate(material);
-    return invalid.quantity || invalid.unitCost ? sum : sum + Math.round(Number(material.quantity) * Math.round(Number(material.unitCost) * 100));
+    return invalid.quantity || invalid.unitCost ? sum : sum + lineCents(material);
   }, 0);
-  const totalValid = Number.isSafeInteger(total);
+  const totalValid = Number.isSafeInteger(total) && total <= 99999999999999;
 
   const updateMaterial = (id, field, value) => {
     setMaterials((previous) => previous.map((material) => material.id === id ? { ...material, [field]: value } : material));
@@ -68,14 +104,17 @@ function MaterialEstimate() {
     addRef.current?.focus();
   };
 
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault();
+    if (inFlight.current) return;
     const nextErrors = {};
     materials.forEach((material) => {
       const invalid = validate(material);
       if (Object.keys(invalid).length) nextErrors[material.id] = invalid;
     });
     if (!materials.length) nextErrors.form = 'Add at least one material.';
+    if (materials.length > 100) nextErrors.form = 'Include at most 100 materials.';
+    if (!projectId) nextErrors.form = 'Choose a project.';
     if (!totalValid) nextErrors.form = 'The estimated total is too large. Reduce the amounts.';
     setErrors(nextErrors);
     setMessage('');
@@ -86,7 +125,30 @@ function MaterialEstimate() {
       });
       return;
     }
-    setMessage(`submission successful. Estimated total: ${money(total)}.`);
+    inFlight.current = true;
+    setSubmitting(true);
+    try {
+      const response = await fetch('http://localhost:8080/api/material-estimates', {
+        method: 'POST', credentials: 'include',
+        headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'TradeMon' },
+        body: JSON.stringify({
+          projectRequestId: Number(projectId),
+          materials: materials.map(({ name, quantity, unitCost, description }) => ({ name, quantity, unitCost, description })),
+        }),
+      });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        setErrors({ form: body.message || 'Could not save your estimate. Please try again.' });
+        return;
+      }
+      setMessage(`Material estimate #${body.id} submitted successfully. Estimated total: $${Number(body.totalCost).toFixed(2)}.`);
+      setMaterials([emptyMaterial(nextId.current++)]);
+    } catch {
+      setErrors({ form: 'Could not confirm submission. Check the backend connection before trying again.' });
+    } finally {
+      inFlight.current = false;
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -94,8 +156,20 @@ function MaterialEstimate() {
       <h1>New material estimate</h1>
       <p>List the materials a job needs and what each one costs to work out the total.</p>
       <form ref={formRef} onSubmit={handleSubmit} noValidate>
+        <div className="estimate-field">
+          <label htmlFor="estimate-project">Project *</label>
+          <select id="estimate-project" value={projectId} required disabled={loadingProjects || submitting}
+            onChange={(event) => { setProjectId(event.target.value); setErrors({}); setMessage(''); }}>
+            <option value="">{loadingProjects ? 'Loading projects...' : 'Choose an open project in your trade'}</option>
+            {projects.map((project) => <option key={project.id} value={project.id}>
+              #{project.id} — {project.trade} in {project.location}: {project.description}
+            </option>)}
+          </select>
+          {projectError && <p className="estimate-error" role="alert">{projectError} <Link to="/login/contractor">Log in again</Link></p>}
+          {!loadingProjects && !projectError && !projects.length && <p role="status">No open projects in your trade are available.</p>}
+        </div>
         {materials.map((material, index) => (
-          <fieldset key={material.id}>
+          <fieldset key={material.id} disabled={submitting}>
             <legend>Material {index + 1}</legend>
             {[
               { field: 'name', label: 'Material name', type: 'text' },
@@ -117,15 +191,17 @@ function MaterialEstimate() {
             <div className="estimate-field">
               <label htmlFor={`material-${material.id}-description`}>Description (optional)</label>
               <textarea id={`material-${material.id}-description`} rows="3" value={material.description}
+                maxLength={1000} aria-invalid={Boolean(errors[material.id]?.description)}
                 onChange={(event) => updateMaterial(material.id, 'description', event.target.value)} />
+              {errors[material.id]?.description && <p className="estimate-error">{errors[material.id].description}</p>}
             </div>
             <button type="button" onClick={() => removeMaterial(material.id)} aria-label={`Remove material ${index + 1}`}>Remove material</button>
           </fieldset>
         ))}
-        <button type="button" ref={addRef} onClick={addMaterial}>Add material</button>
+        <button type="button" ref={addRef} onClick={addMaterial} disabled={submitting || materials.length >= 100}>Add material</button>
         <p className="estimate-total" aria-live="polite">Estimated total: <strong>{totalValid ? money(total) : 'Amount too large'}</strong></p>
         {Object.keys(errors).length > 0 && <p className="estimate-error" role="alert">{errors.form || 'Please correct the highlighted fields.'}</p>}
-        <button type="submit">Submit Estimate</button>
+        <button type="submit" disabled={submitting || loadingProjects || Boolean(projectError) || !projects.length}>{submitting ? 'Submitting...' : 'Submit Estimate'}</button>
         <p className="estimate-confirmation" role="status">{message}</p>
       </form>
       <Link to="/welcome" state={{ user }}>Back to Welcome</Link>

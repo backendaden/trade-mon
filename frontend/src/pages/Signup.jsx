@@ -147,6 +147,8 @@ function Signup() {
     try {
       const response = await fetch('http://localhost:8080/api/users/signup', {
         method: 'POST',
+        credentials: 'include',
+        headers: { 'X-Requested-With': 'TradeMon' },
         body,
       });
 

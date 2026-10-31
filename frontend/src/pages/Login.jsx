@@ -39,7 +39,8 @@ function Login() {
     try {
       const response = await fetch('http://localhost:8080/api/users/login', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'TradeMon' },
         body: JSON.stringify({ login: login.trim(), password }),
       });
 

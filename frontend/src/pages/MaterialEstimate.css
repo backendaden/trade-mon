@@ -19,6 +19,7 @@
 .material-estimate .estimate-field { margin-bottom: 12px; }
 .material-estimate label { display: block; margin-bottom: 4px; }
 .material-estimate input,
+.material-estimate select,
 .material-estimate textarea {
   width: 100%;
   box-sizing: border-box;

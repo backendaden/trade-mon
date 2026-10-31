@@ -42,6 +42,19 @@ function AppShell({ user, title, lede, tabs, children }) {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const [counts, setCounts] = useState({});
+  const [logoutError, setLogoutError] = useState('');
+
+  const logout = async () => {
+    try {
+      const response = await fetch('http://localhost:8080/api/users/logout', {
+        method: 'POST', credentials: 'include', headers: { 'X-Requested-With': 'TradeMon' },
+      });
+      if (!response.ok) throw new Error('Logout failed');
+      navigate('/');
+    } catch {
+      setLogoutError('Could not log out. Check the server connection and try again.');
+    }
+  };
 
   const role = user?.role === 'contractor' ? 'contractor' : 'customer';
   const userId = user?.id;
@@ -114,9 +127,10 @@ function AppShell({ user, title, lede, tabs, children }) {
             <span className="shell-who-name">{user?.username}</span>
             <span className="section-label">{role}</span>
           </p>
-          <button type="button" className="btn btn-small btn-secondary" onClick={() => navigate('/')}>
+            <button type="button" className="btn btn-small btn-secondary" onClick={logout}>
             Log out
           </button>
+            {logoutError && <p role="alert">{logoutError}</p>}
         </div>
       </aside>
 
