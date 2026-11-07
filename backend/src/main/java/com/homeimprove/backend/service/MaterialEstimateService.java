@@ -35,6 +35,24 @@ public class MaterialEstimateService {
         return user;
     }
 
+    @Transactional(readOnly = true)
+    public List<MaterialEstimateViewResponse> visibleEstimates(Long userId) {
+        if (userId == null) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Log in to view material estimates.");
+        }
+        var user = users.findById(userId).orElseThrow(() ->
+                new ResponseStatusException(HttpStatus.UNAUTHORIZED, "That account no longer exists. Log in again."));
+        List<MaterialEstimate> visible;
+        if ("customer".equalsIgnoreCase(user.getRole())) {
+            visible = estimates.findForProjectOwner(userId);
+        } else if ("contractor".equalsIgnoreCase(user.getRole())) {
+            visible = estimates.findByContractorIdOrderByCreatedAtDescIdDesc(userId);
+        } else {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "This account cannot view material estimates.");
+        }
+        return visible.stream().map(MaterialEstimateViewResponse::from).toList();
+    }
+
     public List<ProjectRequestResponse> availableProjects(Long userId) {
         return projects.findOpenForContractor(requireContractor(userId).getId());
     }

@@ -26,6 +26,15 @@ public class MaterialEstimateController {
         return session == null ? null : (Long) session.getAttribute("userId");
     }
 
+    @GetMapping
+    public ResponseEntity<?> view(HttpServletRequest request) {
+        if (!request.getParameterMap().isEmpty()) {
+            throw new IllegalArgumentException("The estimates list does not accept query parameters.");
+        }
+        return ResponseEntity.ok().cacheControl(org.springframework.http.CacheControl.noStore())
+                .body(service.visibleEstimates(userId(request)));
+    }
+
     @GetMapping("/projects")
     public ResponseEntity<?> projects(HttpServletRequest request) {
         return ResponseEntity.ok(service.availableProjects(userId(request)));

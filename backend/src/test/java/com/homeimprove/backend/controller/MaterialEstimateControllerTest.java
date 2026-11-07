@@ -31,6 +31,30 @@ class MaterialEstimateControllerTest {
         mvc = MockMvcBuilders.standaloneSetup(new MaterialEstimateController(service)).build();
     }
     @Test
+    void listUsesTheSessionAndRejectsIdentityOverrides() throws Exception {
+        MockHttpSession session = new MockHttpSession();
+        session.setAttribute("userId", 7L);
+        mvc.perform(get("/api/material-estimates").session(session))
+                .andExpect(status().isOk()).andExpect(content().json("[]"))
+                .andExpect(header().string("Cache-Control", "no-store"));
+        verify(service).visibleEstimates(7L);
+        mvc.perform(get("/api/material-estimates").session(session).param("userId", "99"))
+                .andExpect(status().isBadRequest());
+        verifyNoMoreInteractions(service);
+    }
+
+    @Test
+    void listReportsExpiredSessionsAndDatabaseErrors() throws Exception {
+        when(service.visibleEstimates(null)).thenThrow(new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Log in."));
+        mvc.perform(get("/api/material-estimates")).andExpect(status().isUnauthorized());
+        MockHttpSession session = new MockHttpSession();
+        session.setAttribute("userId", 7L);
+        when(service.visibleEstimates(7L)).thenThrow(new DataIntegrityViolationException("private details"));
+        mvc.perform(get("/api/material-estimates").session(session)).andExpect(status().isInternalServerError())
+                .andExpect(jsonPath("$.message").value("Could not save or load the estimate data. Please try again later."));
+    }
+
+    @Test
     void usesSessionIdentityAndServerTotal() throws Exception {
         MockHttpSession session = new MockHttpSession(); session.setAttribute("userId", 7L);
         MaterialEstimate saved = mock(MaterialEstimate.class);
