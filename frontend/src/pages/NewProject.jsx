@@ -271,12 +271,17 @@ function NewProject() {
 
           <div className="field">
             <label htmlFor="description">What work do you want done?</label>
+            <p className="field-hint" id="description-hint">
+              Name the part of the house and what is wrong, and describe what your photos show. For example:
+              shingles are missing on the back of the roof and water leaks into the kitchen ceiling.
+              Contractors who list that kind of work are ranked first.
+            </p>
             <textarea
               id="description"
               rows="5"
               value={description}
               aria-invalid={errors.description ? 'true' : undefined}
-              aria-describedby={errors.description ? 'description-error' : undefined}
+              aria-describedby={errors.description ? 'description-hint description-error' : 'description-hint'}
               onChange={(e) => { setDescription(e.target.value); clearError('description'); }}
               onBlur={() => handleBlur('description')}
             />

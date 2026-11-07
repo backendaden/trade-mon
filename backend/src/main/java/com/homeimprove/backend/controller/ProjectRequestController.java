@@ -71,8 +71,8 @@ public class ProjectRequestController {
             return ResponseEntity.status(404).body(Map.of("message", "That project request no longer exists."));
         }
         try {
-            return ResponseEntity.ok(
-                    matchingService.findMatches(project.get().getTrade(), project.get().getLocation()));
+            return ResponseEntity.ok(matchingService.findMatches(
+                    project.get().getTrade(), project.get().getLocation(), project.get().getDescription()));
         } catch (RuntimeException e) {
             return ResponseEntity.badRequest()
                     .body(Map.of("message", "Matching could not run for that project."));

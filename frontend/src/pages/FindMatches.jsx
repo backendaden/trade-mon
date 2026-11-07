@@ -281,6 +281,25 @@ function FindMatches() {
                       <div><dt>Rating</dt><dd>{r.averageRating.toFixed(1)} out of 5</dd></div>
                     </dl>
 
+                    {r.skills?.length > 0 && (
+                      <div className="match-skills">
+                        <p className="section-label" id={`skills-${r.contractorId}`}>Good at</p>
+                        <ul className="skill-list" aria-labelledby={`skills-${r.contractorId}`}>
+                          {r.skills.map((skill) => (
+                            <li
+                              key={skill}
+                              className={`skill-tag${r.matchedSkills?.includes(skill) ? ' is-match' : ''}`}
+                            >
+                              {skill}
+                            </li>
+                          ))}
+                        </ul>
+                        {r.matchedSkills?.length > 0 && (
+                          <p className="match-why">Fits your project: {r.matchedSkills.join(', ')}</p>
+                        )}
+                      </div>
+                    )}
+
                     {(r.licenseProvided || r.insuranceProvided || r.registrationProvided) && (
                       <ul className="credential-list" aria-label="Credentials this contractor provided">
                         {r.licenseProvided && <li className="tag credential">License provided</li>}

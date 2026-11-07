@@ -1,16 +1,19 @@
 import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import AppShell from '../components/AppShell';
+import SkillInput from '../components/SkillInput';
 import './Profile.css';
 
 const TRADES = ['General Carpentry', 'Electrical', 'Plumbing', 'HVAC', 'Tiling/Flooring'];
 const ABOUT_LIMIT = 500;
 
 /* Name, email, phone and credentials come from the account (set at signup) and
-   are shown read-only. The account fields you can edit (ZIP, trade, experience)
-   go to the API. The "about" text has no database column, so it is kept per
-   account in this browser. Accounts without an email (older or demo accounts)
-   can still add email and phone here, also kept in this browser. */
+   are shown read-only. The account fields you can edit (ZIP, and for
+   contractors trade, experience, kinds of work and "about") go to the API,
+   because matching reads them. A customer's "about" text has no database
+   column, so it is kept per account in this browser. Accounts without an email
+   (older or demo accounts) can still add email and phone here, also kept in
+   this browser. */
 const extrasKey = (id) => `trademon-profile-${id}`;
 
 function loadExtras(id) {
@@ -90,7 +93,7 @@ function Profile() {
   const isContractor = user.role === 'contractor';
   const accountHasContact = Boolean(user.email);
   const shownFields = isContractor
-    ? ['serviceArea', 'trade', 'experienceYears', 'email', 'phone', 'about']
+    ? ['serviceArea', 'trade', 'experienceYears', 'skills', 'email', 'phone', 'about']
     : ['serviceArea', 'email', 'phone', 'about'];
   // Email and phone are only editable here when the account has none of its own.
   const fieldNames = accountHasContact
@@ -103,6 +106,7 @@ function Profile() {
     experienceYears: user.experienceYears ?? '',
     ...extras,
     ...(accountHasContact ? { email: user.email, phone: user.phone || '' } : {}),
+    ...(isContractor ? { skills: user.skills || [], about: user.bio || '' } : {}),
   };
 
   const filled = shownFields.filter((name) => String(current[name] ?? '').trim() !== '').length;
@@ -113,6 +117,7 @@ function Profile() {
       serviceArea: current.serviceArea,
       trade: current.trade || TRADES[0],
       experienceYears: String(current.experienceYears),
+      skills: current.skills || [],
       email: current.email,
       phone: current.phone,
       about: current.about,
@@ -157,6 +162,8 @@ function Profile() {
     if (isContractor) {
       payload.trade = values.trade;
       payload.experienceYears = parseInt(values.experienceYears, 10);
+      payload.skills = values.skills;
+      payload.bio = values.about.trim();
     }
 
     setSaving(true);
@@ -176,7 +183,7 @@ function Profile() {
       const nextExtras = {
         email: accountHasContact ? '' : values.email.trim(),
         phone: accountHasContact ? '' : values.phone.trim(),
-        about: values.about.trim(),
+        about: isContractor ? '' : values.about.trim(),
       };
       saveExtras(user.id, nextExtras);
       setExtras(nextExtras);
@@ -215,7 +222,11 @@ function Profile() {
     ...(user.fullName ? [['Name', user.fullName]] : []),
     ['ZIP code', current.serviceArea],
     ...(isContractor
-      ? [['Trade', current.trade], ['Experience', current.experienceYears === '' ? '' : `${current.experienceYears} years`]]
+      ? [
+        ['Trade', current.trade],
+        ['Experience', current.experienceYears === '' ? '' : `${current.experienceYears} years`],
+        ['Good at', current.skills.join(', ')],
+      ]
       : []),
     ['Email', current.email],
     ['Phone', formatPhone(current.phone)],
@@ -303,6 +314,16 @@ function Profile() {
                 </select>
                 {fieldError('trade')}
               </div>
+            )}
+
+            {isContractor && (
+              <SkillInput
+                id="profile-skills"
+                label="Kinds of work you're good at"
+                hint="For example Roofing, Gutters or Deck repair. Press Enter after each one. When a customer's project mentions one of these, you rank higher."
+                skills={values.skills || []}
+                onChange={(next) => handleChange('skills', next)}
+              />
             )}
 
             {accountHasContact ? (

@@ -1,5 +1,7 @@
 package com.homeimprove.backend.model;
 
+import com.homeimprove.backend.service.SkillMatcher;
+
 import java.util.List;
 
 /**
@@ -22,6 +24,8 @@ public class UserResponse {
     private String insuranceCompany;
     private String insurancePolicy;
     private String businessRegistration;
+    private List<String> skills;
+    private String bio;
     private List<Long> workPhotoIds;
 
     public static UserResponse from(User user, List<Long> workPhotoIds) {
@@ -39,6 +43,8 @@ public class UserResponse {
         response.insuranceCompany = user.getInsuranceCompany();
         response.insurancePolicy = user.getInsurancePolicy();
         response.businessRegistration = user.getBusinessRegistration();
+        response.skills = SkillMatcher.splitSkills(user.getSkills());
+        response.bio = user.getBio();
         response.workPhotoIds = workPhotoIds;
         return response;
     }
@@ -56,5 +62,7 @@ public class UserResponse {
     public String getInsuranceCompany() { return insuranceCompany; }
     public String getInsurancePolicy() { return insurancePolicy; }
     public String getBusinessRegistration() { return businessRegistration; }
+    public List<String> getSkills() { return skills; }
+    public String getBio() { return bio; }
     public List<Long> getWorkPhotoIds() { return workPhotoIds; }
 }

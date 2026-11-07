@@ -7,7 +7,9 @@
  * answered here instead, from data kept in this browser (localStorage).
  *
  * The matching formula is the same one MatchingService.java uses:
- * 40% distance, 35% experience, 25% rating.
+ * 40% distance, 35% experience, 25% rating. For a saved project whose
+ * description has words to match, skill fit joins in: 30% skill fit,
+ * 30% distance, 20% experience, 20% rating (see SkillMatcher.java).
  *
  * Demo accounts (password for all of them is demo123):
  *   customer:    demo_customer
@@ -18,7 +20,8 @@
  */
 
 const API_BASE = 'http://localhost:8080';
-const STORAGE_KEY = 'trademon-demo-db-v1';
+// v2 added contractor skills; bumping the key reseeds old demo data once.
+const STORAGE_KEY = 'trademon-demo-db-v2';
 const TRADES = ['General Carpentry', 'Electrical', 'Plumbing', 'HVAC', 'Tiling/Flooring'];
 const UNAVAILABLE = 'This feature is not available in demo mode yet.';
 
@@ -30,21 +33,22 @@ let memoryDb = null;
 /* ------------------------------------------------------------------ */
 
 function seedDatabase() {
-  const contractor = (id, username, trade, serviceArea, experienceYears) => ({
-    id, username, password: 'demo123', role: 'contractor', trade, serviceArea, experienceYears,
+  const contractor = (id, username, trade, serviceArea, experienceYears, skills = [], bio = null) => ({
+    id, username, password: 'demo123', role: 'contractor', trade, serviceArea, experienceYears, skills, bio,
   });
 
   return {
     users: [
       { id: 1, username: 'demo_customer', password: 'demo123', role: 'customer', trade: null, serviceArea: '16057', experienceYears: null },
-      contractor(2, 'janedoe', 'Electrical', '16057', 5),
-      contractor(3, 'sparky_sam', 'Electrical', '16001', 11),
-      contractor(4, 'pete_plumbing', 'Plumbing', '16046', 12),
-      contractor(5, 'coolair_cathy', 'HVAC', '16101', 6),
-      contractor(6, 'tile_tom', 'Tiling/Flooring', '16057', 15),
-      contractor(7, 'bobthebuilder', 'General Carpentry', '16001', 8),
-      contractor(8, 'maple_carpentry', 'General Carpentry', '16057', 3),
-      contractor(9, 'volt_vera', 'Electrical', '16046', 2),
+      contractor(2, 'janedoe', 'Electrical', '16057', 5, ['Lighting', 'Outlets and switches']),
+      contractor(3, 'sparky_sam', 'Electrical', '16001', 11, ['Panel upgrades', 'EV chargers']),
+      contractor(4, 'pete_plumbing', 'Plumbing', '16046', 12, ['Water heaters', 'Leak repair', 'Drains']),
+      contractor(5, 'coolair_cathy', 'HVAC', '16101', 6, ['Central air', 'Furnaces']),
+      contractor(6, 'tile_tom', 'Tiling/Flooring', '16057', 15, ['Bathroom tile', 'Hardwood floors']),
+      contractor(7, 'bobthebuilder', 'General Carpentry', '16001', 8, ['Decks', 'Framing']),
+      contractor(8, 'maple_carpentry', 'General Carpentry', '16057', 3, ['Roofing', 'Gutters', 'Siding'],
+        'Shingle roofs, flashing around chimneys and vents, and gutter work.'),
+      contractor(9, 'volt_vera', 'Electrical', '16046', 2, ['Generators']),
     ],
     ratings: [
       { id: 1, contractorId: 2, customerId: 1, stars: 5, comment: null },
@@ -115,16 +119,62 @@ function averageRating(db, contractorId) {
   return ratings.reduce((sum, rating) => sum + rating.stars, 0) / ratings.length;
 }
 
-function findMatches(db, trade, customerZip) {
+/* Skill fit: a copy of SkillMatcher.java. Keep the two in step. */
+const IGNORED_WORDS = new Set([
+  'the', 'and', 'for', 'with', 'our', 'your', 'you', 'are', 'was', 'were', 'has', 'have', 'had',
+  'this', 'that', 'there', 'their', 'them', 'they', 'from', 'into', 'out', 'but', 'not', 'all',
+  'any', 'some', 'can', 'will', 'would', 'could', 'should', 'need', 'needs', 'want', 'wants',
+  'like', 'also', 'just', 'get', 'got', 'done', 'about', 'over', 'under', 'very', 'more', 'much',
+  'new', 'old', 'home', 'house', 'work', 'job', 'jobs', 'project', 'fix', 'repair', 'repairs',
+  'replace', 'install', 'help', 'please', 'year', 'years', 'experience', 'service', 'services',
+]);
+
+function stem(word) {
+  let result = word;
+  if (result.endsWith('ing') && result.length > 5) result = result.slice(0, -3);
+  else if (result.endsWith('ed') && result.length > 4) result = result.slice(0, -2);
+  else if (result.endsWith('s') && !result.endsWith('ss') && result.length > 3) result = result.slice(0, -1);
+  if (result.endsWith('e') && result.length > 3) result = result.slice(0, -1);
+  return result;
+}
+
+function words(text) {
+  return new Set(String(text || '').toLowerCase().split(/[^a-z0-9]+/)
+    .filter((word) => word.length >= 3 && !IGNORED_WORDS.has(word))
+    .map(stem));
+}
+
+function skillFit(projectWords, skills, bio) {
+  const matchedSkills = skills.filter((skill) => {
+    const skillWords = [...words(skill)];
+    return skillWords.length > 0 && skillWords.every((word) => projectWords.has(word));
+  });
+  const shared = [...words(bio)].filter((word) => projectWords.has(word)).length;
+
+  let score = matchedSkills.length === 0 ? 0 : 70 + 15 * (matchedSkills.length - 1);
+  score += Math.min(30, 10 * shared);
+  return { score: Math.min(100, score), matchedSkills };
+}
+
+function findMatches(db, trade, customerZip, projectText = '') {
+  const projectWords = words(projectText);
+  const useSkills = projectWords.size > 0;
+
   return db.users
     .filter((user) => user.role === 'contractor' && user.trade === trade)
     .map((contractor) => {
       const rating = averageRating(db, contractor.id);
-      const score = distanceScore(customerZip, contractor.serviceArea) * 0.4
-        + experienceScore(contractor.experienceYears) * 0.35
-        + ((rating / 5) * 100) * 0.25;
+      const skills = contractor.skills || [];
+      const distance = distanceScore(customerZip, contractor.serviceArea);
+      const experience = experienceScore(contractor.experienceYears);
+      const fit = useSkills ? skillFit(projectWords, skills, contractor.bio) : { score: 0, matchedSkills: [] };
+      const score = useSkills
+        ? fit.score * 0.3 + distance * 0.3 + experience * 0.2 + ((rating / 5) * 100) * 0.2
+        : distance * 0.4 + experience * 0.35 + ((rating / 5) * 100) * 0.25;
 
       return {
+        skills,
+        matchedSkills: fit.matchedSkills,
         contractorId: contractor.id,
         username: contractor.username,
         trade: contractor.trade,
@@ -169,10 +219,12 @@ function handleUsers(db, method, path, body) {
   }
 
   if (method === 'POST' && path === '/api/users/login') {
+    const login = (body.login || body.username || '').trim().toLowerCase();
     const match = db.users.find(
-      (user) => user.username === body.username && user.password === body.password,
+      (user) => (user.username.toLowerCase() === login || (user.email || '').toLowerCase() === login)
+        && user.password === body.password,
     );
-    if (!match) return new Response('Invalid username or password', { status: 401 });
+    if (!match) return failure(401, 'That username or email and password do not match. Check both and try again.');
     return jsonResponse(200, match);
   }
 
@@ -191,10 +243,13 @@ function handleUsers(db, method, path, body) {
       id: nextId(db.users),
       username,
       password,
+      email: (body.email || '').trim() || null,
       role: isContractor ? 'contractor' : 'customer',
       trade: isContractor ? body.trade || null : null,
       serviceArea: body.serviceArea || null,
       experienceYears: isContractor ? body.experienceYears ?? 0 : null,
+      skills: isContractor && Array.isArray(body.skills) ? body.skills : [],
+      bio: isContractor ? (body.bio || '').trim() || null : null,
     };
         db.users.push(user);
     saveDatabase(db);
@@ -225,6 +280,8 @@ function updateProfile(db, id, changes) {
     }
     user.trade = changes.trade;
     user.experienceYears = years;
+    user.skills = Array.isArray(changes.skills) ? changes.skills : [];
+    user.bio = (changes.bio || '').trim() || null;
   }
 
   user.serviceArea = zip;
@@ -328,7 +385,9 @@ function handleProjects(db, method, path, body, params) {
   if (detail && method === 'GET') {
     const project = db.projects.find((item) => item.id === Number(detail[1]));
     if (!project) return failure(404, 'That project request no longer exists.');
-    if (detail[2] === '/matches') return jsonResponse(200, findMatches(db, project.trade, project.location));
+    if (detail[2] === '/matches') {
+      return jsonResponse(200, findMatches(db, project.trade, project.location, project.description));
+    }
     if (detail[2] === '/quotes') return jsonResponse(200, []);
     return jsonResponse(200, projectResponse(db, project));
   }
@@ -345,17 +404,25 @@ function handlePending(method, path) {
   return failure(503, UNAVAILABLE);
 }
 
-function handleDemoRequest(url, init) {
+// Signup sends multipart: the account is a JSON part named "account".
+async function readBody(init) {
+  if (!init || !init.body) return {};
+  try {
+    if (init.body instanceof FormData) {
+      const account = init.body.get('account');
+      return account ? JSON.parse(await account.text()) : {};
+    }
+    return JSON.parse(init.body);
+  } catch {
+    return {};
+  }
+}
+
+async function handleDemoRequest(url, init) {
   const parsed = new URL(url);
   const method = ((init && init.method) || 'GET').toUpperCase();
   const path = parsed.pathname;
-
-  let body = {};
-  try {
-    body = init && init.body ? JSON.parse(init.body) : {};
-  } catch {
-    body = {};
-  }
+  const body = await readBody(init);
 
   const db = loadDatabase();
   const response = handleUsers(db, method, path, body)
@@ -365,7 +432,7 @@ function handleDemoRequest(url, init) {
     || handlePending(method, path)
     || failure(404, 'Demo mode has no answer for that request yet.');
 
-  return Promise.resolve(response);
+  return response;
 }
 
 /* ------------------------------------------------------------------ */

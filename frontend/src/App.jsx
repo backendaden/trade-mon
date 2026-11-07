@@ -1,8 +1,6 @@
-import { useState } from 'react';
 import { Routes, Route } from 'react-router-dom';
 import Contracts from './pages/Contracts';
 import CreateContract from './pages/CreateContract';
-import { signContract, validateContract } from './contracts/contractState';
 import RolePicker from './pages/RolePicker';
 import Signup from './pages/Signup';
 import Login from './pages/Login';
@@ -27,27 +25,6 @@ import UpdateJobStatus from './pages/UpdateJobStatus';
 import JobStatus from './pages/JobStatus';
 
 function App() {
-  // Shared across routes and account switches in this tab; cleared on reload.
-  const [contracts, setContracts] = useState([]);
-
-  function createContract(fields, user) {
-    if (user?.role !== 'contractor' || user.id == null || validateContract(fields)) return;
-    const details = Object.fromEntries(Object.entries(fields).map(([key, value]) => [key, value.trim()]));
-    const contract = {
-      ...details, id: crypto.randomUUID(), contractorId: user.id,
-      cost: Number(details.cost).toFixed(2),
-      startDateLabel: details.startDate, endDateLabel: details.endDate,
-      terms: details.terms.split('\n').map(term => term.trim()).filter(Boolean),
-      signature: null,
-    };
-    setContracts(previous => [...previous, contract]);
-  }
-
-  function handleSign(id, user, name, agreed) {
-    const date = new Date().toISOString();
-    setContracts(previous => signContract(previous, id, user, name, agreed, date));
-  }
-
   return (
     <Routes>
       <Route path="/" element={<RolePicker />} />
@@ -57,9 +34,9 @@ function App() {
       <Route path="/find-matches" element={<FindMatches />} />
       <Route path="/material-estimate" element={<MaterialEstimate />} />
       <Route path="/material-estimates" element={<MaterialEstimateView />} />
-      <Route path="/contracts" element={<Contracts contracts={contracts} />} />
-      <Route path="/contracts/new" element={<CreateContract onCreate={createContract} />} />
-      <Route path="/contract-review" element={<ContractReview contracts={contracts} onSign={handleSign} />} />
+      <Route path="/contracts" element={<Contracts />} />
+      <Route path="/contracts/new" element={<CreateContract />} />
+      <Route path="/contract-review" element={<ContractReview />} />
       <Route path="/submit-quote" element={<SubmitQuote />} />
       <Route path="/quotes" element={<Quotes />} />
       <Route path="/quotes/:id" element={<QuoteDetails />} />

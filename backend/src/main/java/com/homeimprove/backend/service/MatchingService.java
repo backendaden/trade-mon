@@ -27,24 +27,45 @@ public class MatchingService {
     /** How many work photos a match card shows. */
     private static final int PHOTOS_PER_MATCH = 3;
 
+    /** The free search: no description to read, so skills do not change the order. */
     public List<MatchResult> findMatches(String trade, String customerZip) {
+        return findMatches(trade, customerZip, null);
+    }
+
+    /**
+     * Matching for a saved project. When the description has words a skill can
+     * match, skill fit becomes a fourth part of the score; otherwise the
+     * original three-part formula is used unchanged.
+     */
+    public List<MatchResult> findMatches(String trade, String customerZip, String projectText) {
         List<User> contractors = userRepository.findByRoleAndTrade("contractor", trade);
+        boolean useSkills = SkillMatcher.hasMatchableWords(projectText);
 
         List<MatchResult> results = contractors.stream()
-            .map(contractor -> buildMatchResult(contractor, customerZip))
+            .map(contractor -> buildMatchResult(contractor, customerZip, useSkills ? projectText : null))
             .sorted(Comparator.comparing(MatchResult::getMatchScore).reversed())
             .collect(Collectors.toList());
 
         return results;
     }
 
-    private MatchResult buildMatchResult(User contractor, String customerZip) {
+    private MatchResult buildMatchResult(User contractor, String customerZip, String projectText) {
         double distanceScore = calculateDistanceScore(customerZip, contractor.getServiceArea());
         double experienceScore = calculateExperienceScore(contractor.getExperienceYears());
         double averageRating = calculateAverageRating(contractor.getId());
         double ratingScore = (averageRating / 5.0) * 100;
 
-        double finalScore = (distanceScore * 0.40) + (experienceScore * 0.35) + (ratingScore * 0.25);
+        List<String> skills = SkillMatcher.splitSkills(contractor.getSkills());
+        double finalScore;
+        List<String> matchedSkills = List.of();
+        if (projectText == null) {
+            finalScore = (distanceScore * 0.40) + (experienceScore * 0.35) + (ratingScore * 0.25);
+        } else {
+            SkillMatcher.Fit fit = SkillMatcher.fit(projectText, skills, contractor.getBio());
+            matchedSkills = fit.matchedSkills();
+            finalScore = (fit.score() * 0.30) + (distanceScore * 0.30)
+                    + (experienceScore * 0.20) + (ratingScore * 0.20);
+        }
 
         MatchResult result = new MatchResult();
         result.setContractorId(contractor.getId());
@@ -61,6 +82,8 @@ public class MatchingService {
         result.setRegistrationProvided(contractor.getBusinessRegistration() != null);
         List<Long> photoIds = workPhotoService.idsFor(contractor.getId());
         result.setWorkPhotoIds(photoIds.subList(0, Math.min(PHOTOS_PER_MATCH, photoIds.size())));
+        result.setSkills(skills);
+        result.setMatchedSkills(matchedSkills);
 
         return result;
     }

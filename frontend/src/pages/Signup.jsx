@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import AuthLayout from '../components/AuthLayout';
 import PasswordField from '../components/PasswordField';
+import SkillInput from '../components/SkillInput';
 import './Signup.css';
 
 const TRADES = ['General Carpentry', 'Electrical', 'Plumbing', 'HVAC', 'Tiling/Flooring'];
@@ -9,6 +10,7 @@ const TRADES = ['General Carpentry', 'Electrical', 'Plumbing', 'HVAC', 'Tiling/F
 // Same limits the server enforces in WorkPhotoService.
 const MAX_PHOTOS = 5;
 const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
+const BIO_LIMIT = 500;
 const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
 const COPY = {
@@ -37,6 +39,7 @@ const EMPTY_FORM = {
   insuranceCompany: '',
   insurancePolicy: '',
   businessRegistration: '',
+  bio: '',
 };
 
 function Signup() {
@@ -46,6 +49,7 @@ function Signup() {
   const isContractor = role === 'contractor';
 
   const [form, setForm] = useState(EMPTY_FORM);
+  const [skills, setSkills] = useState([]);
   const [photos, setPhotos] = useState([]);
   const [photoError, setPhotoError] = useState('');
   const [error, setError] = useState('');
@@ -128,6 +132,8 @@ function Signup() {
       payload.insuranceCompany = form.insuranceCompany;
       payload.insurancePolicy = form.insurancePolicy;
       payload.businessRegistration = form.businessRegistration;
+      payload.skills = skills;
+      payload.bio = form.bio;
     }
     return payload;
   };
@@ -296,6 +302,31 @@ function Signup() {
                 />
                 <p id="experienceYears-hint" className="field-hint">
                   Counts toward your match score, up to 20 years.
+                </p>
+              </div>
+
+              <SkillInput
+                id="skills"
+                label="Kinds of work you're good at (optional)"
+                hint="For example Roofing, Gutters or Deck repair. Press Enter after each one. When a customer's project mentions one of these, you rank higher."
+                skills={skills}
+                onChange={setSkills}
+              />
+
+              <div className="field">
+                <label htmlFor="bio" className="field-label">About your work (optional)</label>
+                <textarea
+                  id="bio"
+                  name="bio"
+                  className="field-input"
+                  rows="4"
+                  aria-describedby="bio-hint"
+                  value={form.bio}
+                  onChange={handleFieldChange}
+                />
+                <p id="bio-hint" className="field-hint">
+                  The jobs you do most. Words that match a customer's project also help you rank higher.
+                  {' '}{form.bio.length} / {BIO_LIMIT}
                 </p>
               </div>
             </fieldset>

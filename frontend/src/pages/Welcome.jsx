@@ -233,14 +233,14 @@ function Welcome() {
         </article>
 
         <article className="card">
-          <h2>Review Contract</h2>
-          <p className="muted">Review the details and terms of your project contract.</p>
+          <h2>Contracts</h2>
+          <p className="muted">Read and sign contracts from your contractors.</p>
           <button
             type="button"
             className="btn btn-secondary"
-            onClick={() => navigate('/contract-review', { state: { user } })}
+            onClick={() => navigate('/contracts', { state: { user } })}
           >
-            Review Contract
+            Your contracts
           </button>
         </article>
         <article className="card">

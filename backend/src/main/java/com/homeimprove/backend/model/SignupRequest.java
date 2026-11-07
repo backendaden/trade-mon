@@ -1,5 +1,7 @@
 package com.homeimprove.backend.model;
 
+import java.util.List;
+
 /**
  * What a client may send to create an account. No id and no password hash:
  * the server builds the User entity from these fields after validating them.
@@ -21,6 +23,8 @@ public class SignupRequest {
     private String insuranceCompany;
     private String insurancePolicy;
     private String businessRegistration;
+    private List<String> skills;
+    private String bio;
 
     public String getFullName() { return fullName; }
     public void setFullName(String fullName) { this.fullName = fullName; }
@@ -60,4 +64,10 @@ public class SignupRequest {
 
     public String getBusinessRegistration() { return businessRegistration; }
     public void setBusinessRegistration(String businessRegistration) { this.businessRegistration = businessRegistration; }
+
+    public List<String> getSkills() { return skills; }
+    public void setSkills(List<String> skills) { this.skills = skills; }
+
+    public String getBio() { return bio; }
+    public void setBio(String bio) { this.bio = bio; }
 }

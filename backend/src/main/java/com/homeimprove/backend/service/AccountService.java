@@ -81,6 +81,8 @@ public class AccountService {
             }
             user.setInsuranceCompany(insuranceCompany);
             user.setInsurancePolicy(insurancePolicy);
+            user.setSkills(SkillMatcher.joinSkills(SkillMatcher.cleanSkills(request.getSkills())));
+            user.setBio(SkillMatcher.cleanBio(request.getBio()));
 
             checkedPhotos = workPhotoService.check(photos);
         } else if (photos != null && photos.stream().anyMatch(p -> p != null && !p.isEmpty())) {

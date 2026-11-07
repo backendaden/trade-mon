@@ -1,6 +1,7 @@
 package com.homeimprove.backend.controller;
 
 import com.homeimprove.backend.model.LoginRequest;
+import com.homeimprove.backend.model.ProfileUpdateRequest;
 import com.homeimprove.backend.model.SignupRequest;
 import com.homeimprove.backend.model.User;
 import com.homeimprove.backend.model.UserResponse;
@@ -8,6 +9,7 @@ import com.homeimprove.backend.model.UserSummary;
 import com.homeimprove.backend.repository.UserRepository;
 import com.homeimprove.backend.service.AccountService;
 import com.homeimprove.backend.service.ProjectRequestService;
+import com.homeimprove.backend.service.SkillMatcher;
 import com.homeimprove.backend.service.WorkPhotoService;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -73,12 +75,13 @@ public class UserController {
 
     /**
      * Profile edits. Everyone can change their ZIP code; contractors can also
-     * change their trade and years of experience. Username, password, email
+     * change their trade, years of experience, the kinds of work they are good
+     * at, and their bio. Username, password, email
      * and role are never changed here. Returns the same safe UserResponse that
      * login does, so the password hash never leaves the server.
      */
     @PutMapping("/{id}")
-    public ResponseEntity<?> updateProfile(@PathVariable Long id, @RequestBody User changes) {
+    public ResponseEntity<?> updateProfile(@PathVariable Long id, @RequestBody ProfileUpdateRequest changes) {
         Optional<User> found = userRepository.findById(id);
         if (found.isEmpty()) {
             return ResponseEntity.status(404)
@@ -101,6 +104,12 @@ public class UserController {
             if (years == null || years < 0 || years > 60) {
                 return ResponseEntity.badRequest()
                         .body(Map.of("message", "Enter years of experience from 0 to 60."));
+            }
+            try {
+                user.setSkills(SkillMatcher.joinSkills(SkillMatcher.cleanSkills(changes.getSkills())));
+                user.setBio(SkillMatcher.cleanBio(changes.getBio()));
+            } catch (IllegalArgumentException e) {
+                return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
             }
             user.setTrade(changes.getTrade());
             user.setExperienceYears(years);

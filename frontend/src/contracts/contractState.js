@@ -1,16 +1,10 @@
-// Frontend-only ownership checks, not authentication or server authorization.
-export function isCustomer(contract, user) {
-  return user?.role === 'customer' && Boolean(user.username) &&
-    contract.customerUsername === user.username.trim();
-}
-
-export function canViewContract(contract, user) {
-  return isCustomer(contract, user) ||
-    (user?.role === 'contractor' && user.id != null && contract.contractorId === user.id);
-}
+// Contracts live on the server now (/api/contracts); these helpers only check
+// the form and label statuses. The server repeats every check.
 
 export function validateContract(fields) {
-  if (Object.values(fields).some(value => !String(value).trim())) {
+  const required = ['projectName', 'customerUsername', 'customerName', 'contractorName',
+    'description', 'cost', 'startDate', 'endDate', 'terms'];
+  if (required.some(key => !String(fields[key] ?? '').trim())) {
     return 'Complete every field before creating the contract.';
   }
   if (!/^\d+(\.\d{1,2})?$/.test(fields.cost) || Number(fields.cost) <= 0 ||
@@ -25,11 +19,30 @@ export function validateContract(fields) {
   return '';
 }
 
-export function signContract(contracts, id, user, name, agreed, date) {
-  if (!agreed || !name.trim()) return contracts;
-  return contracts.map(contract =>
-    contract.id === id && isCustomer(contract, user) && !contract.signature
-      ? { ...contract, signature: { name: name.trim(), date } }
-      : contract
-  );
+/** Short status label for a contract, from the viewer's side. */
+export function statusLabel(contract) {
+  switch (contract.status) {
+    case 'signed': return 'Signed by both';
+    case 'declined': return 'Declined';
+    case 'awaiting_customer': return contract.yourTurn ? 'Your signature needed' : 'Waiting on customer';
+    default: return contract.yourTurn ? 'Your signature needed' : 'Waiting on contractor';
+  }
+}
+
+export function formatMoney(amount) {
+  return Number(amount).toLocaleString('en-US', { style: 'currency', currency: 'USD' });
+}
+
+/** Dates arrive as "2026-11-02"; show them without shifting a day for time zones. */
+export function formatDate(isoDate) {
+  if (!isoDate) return '';
+  const [year, month, day] = isoDate.split('-').map(Number);
+  return new Date(year, month - 1, day).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+}
+
+export function formatDateTime(instant) {
+  if (!instant) return '';
+  return new Date(instant).toLocaleString('en-US', {
+    month: 'long', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit',
+  });
 }

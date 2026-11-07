@@ -19,6 +19,10 @@ public class MatchResult {
     private boolean registrationProvided;
     private List<Long> workPhotoIds;
 
+    // What the contractor says they are good at, and which of those the project's description mentions.
+    private List<String> skills;
+    private List<String> matchedSkills;
+
     public Long getContractorId() { return contractorId; }
     public void setContractorId(Long contractorId) { this.contractorId = contractorId; }
 
@@ -51,4 +55,10 @@ public class MatchResult {
 
     public List<Long> getWorkPhotoIds() { return workPhotoIds; }
     public void setWorkPhotoIds(List<Long> workPhotoIds) { this.workPhotoIds = workPhotoIds; }
+
+    public List<String> getSkills() { return skills; }
+    public void setSkills(List<String> skills) { this.skills = skills; }
+
+    public List<String> getMatchedSkills() { return matchedSkills; }
+    public void setMatchedSkills(List<String> matchedSkills) { this.matchedSkills = matchedSkills; }
 }

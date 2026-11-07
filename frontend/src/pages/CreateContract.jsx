@@ -2,25 +2,27 @@ import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import AppShell from '../components/AppShell';
 import { validateContract } from '../contracts/contractState';
+import './Contracts.css';
 
-function CreateContract({ onCreate }) {
+function CreateContract() {
   const { state } = useLocation();
   const user = state?.user;
   const navigate = useNavigate();
   const [fields, setFields] = useState({
     projectName: '', customerUsername: '', customerName: '',
-    contractorName: user?.username || '', description: '', cost: '',
+    contractorName: user?.fullName || user?.username || '', description: '', cost: '',
     startDate: '', endDate: '', terms: '',
   });
+  const [quoteId, setQuoteId] = useState(null);
   const [quotes, setQuotes] = useState([]);
   const [quoteMessage, setQuoteMessage] = useState('');
   const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
   const contractorId = user?.role === 'contractor' ? user.id : null;
 
   useEffect(() => {
     if (contractorId == null) return;
     let active = true;
-    // Reuse the existing read-only quotes endpoint; contracts never go to a server.
     async function loadQuotes() {
       try {
         const response = await fetch(`http://localhost:8080/api/quotes?contractorId=${contractorId}`);
@@ -29,7 +31,7 @@ function CreateContract({ onCreate }) {
         if (!Array.isArray(body)) throw new Error();
         if (active) setQuotes(body);
       } catch {
-        if (active) setQuoteMessage('Existing quotes could not be loaded. Enter the contract details below.');
+        if (active) setQuoteMessage('Your quotes could not be loaded. Enter the contract details below.');
       }
     }
     loadQuotes();
@@ -37,11 +39,20 @@ function CreateContract({ onCreate }) {
   }, [contractorId]);
 
   if (contractorId == null) {
-    return <main className="page"><h1>Contractors only</h1><p>Log in as a contractor to create a contract.</p><Link to="/login/contractor">Contractor login</Link></main>;
+    return (
+      <main className="page">
+        <div className="card">
+          <h1>Contractors only</h1>
+          <p className="lede">Log in as a contractor to create a contract.</p>
+          <Link to="/login/contractor">Contractor login</Link>
+        </div>
+      </main>
+    );
   }
 
   function selectQuote(event) {
     const quote = quotes.find(item => String(item.id) === event.target.value);
+    setQuoteId(quote ? quote.id : null);
     if (!quote) return;
     setFields(previous => ({
       ...previous, projectName: quote.jobTitle || '',
@@ -51,12 +62,31 @@ function CreateContract({ onCreate }) {
     }));
   }
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault();
     const message = validateContract(fields);
     if (message) { setError(message); return; }
-    onCreate(fields, user);
-    navigate('/contracts', { state: { user, created: true } });
+
+    setError('');
+    setSaving(true);
+    try {
+      const response = await fetch('http://localhost:8080/api/contracts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...fields, contractorId, quoteId }),
+      });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        setError(body.message || 'The contract could not be created. Check the details and try again.');
+        return;
+      }
+      // The contractor signs first, so go straight to signing.
+      navigate(`/contract-review?id=${body.id}`, { state: { user, created: true } });
+    } catch {
+      setError('Could not reach the server. Make sure the backend is running on port 8080.');
+    } finally {
+      setSaving(false);
+    }
   }
 
   function input(key, label, type = 'text', extra = {}) {
@@ -70,42 +100,61 @@ function CreateContract({ onCreate }) {
   }
 
   return (
-    <AppShell user={user} title="Create Contract" lede="Enter the agreement for the intended customer.">
+    <AppShell
+      user={user}
+      title="New contract"
+      lede="Write the agreement. After you create it, you sign first and then the customer signs."
+    >
       <div className="card">
-        {quoteMessage && <p role="status">{quoteMessage}</p>}
+        {quoteMessage && <p className="muted" role="status">{quoteMessage}</p>}
         {quotes.length > 0 && (
           <div className="field">
-            <label htmlFor="sourceQuote">Use details from an existing quote (optional)</label>
+            <label htmlFor="sourceQuote">Start from one of your quotes (optional)</label>
             <select id="sourceQuote" defaultValue="" onChange={selectQuote}>
-              <option value="">Select a quote</option>
-              {quotes.map(quote => <option key={quote.id} value={quote.id}>{quote.jobTitle} — {quote.customerUsername}</option>)}
+              <option value="">Fill in the details myself</option>
+              {quotes.map(quote => (
+                <option key={quote.id} value={quote.id}>{quote.jobTitle}, for {quote.customerUsername}</option>
+              ))}
             </select>
-            <p className="muted">Selecting a quote replaces job details. Enter the customer's name, completion date and terms.</p>
+            <p className="field-hint">This fills in the job, customer, price and start date. Add the rest below.</p>
           </div>
         )}
-        <form className="form" onSubmit={handleSubmit}>
+        <form className="form" onSubmit={handleSubmit} noValidate>
           {input('projectName', 'Project name')}
           {input('customerUsername', 'Customer username', 'text', { 'aria-describedby': 'customer-help' })}
-          <p id="customer-help" className="muted">Enter the exact login username, including capitalization. Contracts are matched by this username; V2 cannot verify manually entered accounts.</p>
-          {input('customerName', 'Customer name')}
-          {input('contractorName', 'Contractor name')}
+          <p id="customer-help" className="field-hint">The username the customer logs in with. Only that customer can open and sign the contract.</p>
+          {input('customerName', "Customer's full name")}
+          {input('contractorName', 'Your name or business name')}
           <div className="field">
-            <label htmlFor="description">Work description</label>
+            <label htmlFor="description">Work to be done</label>
             <textarea id="description" required rows="4" value={fields.description}
               onChange={event => setFields({ ...fields, description: event.target.value })} />
           </div>
-          {input('cost', 'Total cost (USD)', 'number', { min: '0.01', step: '0.01' })}
-          {input('startDate', 'Start date', 'date')}
-          {input('endDate', 'Estimated completion date', 'date', { min: fields.startDate || undefined })}
-          <div className="field">
-            <label htmlFor="terms">Contract terms (one term per line)</label>
-            <textarea id="terms" required rows="5" value={fields.terms}
-              onChange={event => setFields({ ...fields, terms: event.target.value })} />
+          {input('cost', 'Total price (USD)', 'number', { min: '0.01', step: '0.01', inputMode: 'decimal' })}
+          <div className="filter-row">
+            {input('startDate', 'Start date', 'date')}
+            {input('endDate', 'Estimated completion date', 'date', { min: fields.startDate || undefined })}
           </div>
+          <div className="field">
+            <label htmlFor="terms">Terms, one per line</label>
+            <textarea id="terms" required rows="5" value={fields.terms} aria-describedby="terms-help"
+              onChange={event => setFields({ ...fields, terms: event.target.value })} />
+            <p id="terms-help" className="field-hint">
+              For example: payment schedule, who buys materials, cleanup, and warranty on the work.
+            </p>
+          </div>
+          <p className="test-mode-note">
+            Signing runs through DocuSeal in test mode, so the signed PDF is marked as a test document and
+            is not legally binding.
+          </p>
           {error && <p className="form-error" role="alert">{error}</p>}
-          <button type="submit" className="btn btn-primary" disabled={Boolean(validateContract(fields))}>Create Contract</button>
+          <div className="actions actions-inline">
+            <button type="submit" className="btn btn-primary" disabled={saving}>
+              {saving ? 'Creating contract...' : 'Create and sign'}
+            </button>
+            <Link className="btn btn-secondary" to="/contracts" state={{ user }}>Cancel</Link>
+          </div>
         </form>
-        <Link to="/contracts" state={{ user }}>Back to Contracts</Link>
       </div>
     </AppShell>
   );

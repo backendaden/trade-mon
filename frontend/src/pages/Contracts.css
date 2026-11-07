@@ -1,0 +1,120 @@
+/* Contract list and contract review. */
+
+.contract-status {
+  flex: none;
+  padding: var(--space-1) var(--space-3);
+  border-radius: 999px;
+  background: var(--color-bg);
+  box-shadow: inset 0 0 0 1px var(--color-line-strong);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-muted);
+}
+
+.contract-status.is-your-turn {
+  background: var(--color-primary);
+  box-shadow: none;
+  color: #fff;
+}
+
+.contract-status.is-signed {
+  background: var(--color-forest);
+  box-shadow: none;
+  color: var(--color-on-forest);
+}
+
+.contract-status.is-declined {
+  background: var(--color-error-bg);
+  box-shadow: none;
+  color: var(--color-error);
+}
+
+.contract-facts {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: var(--space-3) var(--space-5);
+}
+
+.contract-facts dt {
+  font-size: 14px;
+  color: var(--color-muted);
+}
+
+.contract-facts dd {
+  margin: var(--space-1) 0 0;
+  overflow-wrap: anywhere;
+}
+
+.contract-facts .is-wide { grid-column: 1 / -1; }
+
+.contract-terms {
+  margin: 0;
+  padding-left: var(--space-5);
+}
+
+.contract-terms li + li { margin-top: var(--space-2); }
+
+/* Who has signed: two rows, contractor then customer. */
+.signing-steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.signing-step {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
+.signing-mark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  background: var(--color-bg);
+  box-shadow: inset 0 0 0 1px var(--color-line-strong);
+  font-weight: 700;
+  color: var(--color-muted);
+}
+
+.signing-step.is-done .signing-mark {
+  background: var(--color-forest);
+  box-shadow: none;
+  color: var(--color-on-forest);
+}
+
+.signing-step p { margin: 0; }
+
+.test-mode-note {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-control);
+  background: var(--color-bg);
+  font-size: 14px;
+  color: var(--color-muted);
+}
+
+/* DocuSeal draws the signing form in its own frame; give it the full card width. */
+.signing-form {
+  margin: 0 calc(var(--space-4) * -1);
+  min-height: 480px;
+}
+
+@media (min-width: 640px) {
+  .signing-form { margin: 0; }
+}
+
+.signed-files {
+  margin: 0;
+  padding-left: var(--space-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}

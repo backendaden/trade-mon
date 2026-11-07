@@ -31,6 +31,10 @@ public class User {
     private String insurancePolicy;
     private String businessRegistration;
 
+    // Kinds of work the contractor is good at, comma separated, and a short bio. Both feed matching.
+    private String skills;
+    private String bio;
+
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
 
@@ -72,4 +76,10 @@ public class User {
 
     public String getBusinessRegistration() { return businessRegistration; }
     public void setBusinessRegistration(String businessRegistration) { this.businessRegistration = businessRegistration; }
+
+    public String getSkills() { return skills; }
+    public void setSkills(String skills) { this.skills = skills; }
+
+    public String getBio() { return bio; }
+    public void setBio(String bio) { this.bio = bio; }
 }

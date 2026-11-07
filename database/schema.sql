@@ -22,7 +22,11 @@ CREATE TABLE users (
     license_number VARCHAR(50),
     insurance_company VARCHAR(100),
     insurance_policy VARCHAR(50),
-    business_registration VARCHAR(50)
+    business_registration VARCHAR(50),
+    -- Kinds of work the contractor is good at (comma separated, up to 10) and a
+    -- short bio. Matching compares both with a project's description.
+    skills VARCHAR(500),
+    bio VARCHAR(500)
 );
 
 -- One account per email and per username, ignoring case.
@@ -101,6 +105,37 @@ CREATE TABLE favorites (
 CREATE INDEX idx_favorites_customer ON favorites (customer_id);
 
 -- ---------------------------------------------------------------------------
+-- Contracts, e-signed through DocuSeal: the contractor signs first, then the customer
+-- ---------------------------------------------------------------------------
+
+CREATE TABLE contracts (
+    id SERIAL PRIMARY KEY,
+    contractor_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    customer_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    quote_id INT REFERENCES quotes(id) ON DELETE SET NULL,
+    project_name VARCHAR(100) NOT NULL,
+    contractor_name VARCHAR(100) NOT NULL,
+    customer_name VARCHAR(100) NOT NULL,
+    description VARCHAR(2000) NOT NULL,
+    cost NUMERIC(10, 2) NOT NULL CHECK (cost > 0),
+    start_date DATE NOT NULL,
+    end_date DATE NOT NULL CHECK (end_date >= start_date),
+    terms VARCHAR(4000) NOT NULL,              -- one term per line
+    status VARCHAR(30) NOT NULL DEFAULT 'awaiting_contractor'
+        CHECK (status IN ('awaiting_contractor', 'awaiting_customer', 'signed', 'declined')),
+    docuseal_submission_id BIGINT,
+    -- Signing links. Anyone holding one can sign as that party, so the API never returns them in lists.
+    contractor_signing_url VARCHAR(500),
+    customer_signing_url VARCHAR(500),
+    contractor_signed_at TIMESTAMPTZ,
+    customer_signed_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX idx_contracts_contractor ON contracts (contractor_id);
+CREATE INDEX idx_contracts_customer ON contracts (customer_id);
+
+-- ---------------------------------------------------------------------------
 -- Demo data. Remove before any real deployment: these accounts all use the
 -- known password "testpass". It is stored as plaintext here and becomes a
 -- BCrypt hash the first time each account logs in.
@@ -112,12 +147,21 @@ CREATE INDEX idx_favorites_customer ON favorites (customer_id);
 INSERT INTO users (username, password, role, full_name) VALUES
     ('testuser', 'testpass', 'customer', 'Test Customer');
 
-INSERT INTO users (username, password, role, full_name, trade, service_area, experience_years) VALUES
-    ('dave_plumbing',  'testpass', 'contractor', 'Dave Plumbing',     'Plumbing',          '16057', 12),
-    ('bergen_pipes',   'testpass', 'contractor', 'Bergen Pipes',      'Plumbing',          '16127',  4),
-    ('kellerelectric', 'testpass', 'contractor', 'Keller Electric',   'Electrical',        '16057',  8),
-    ('vance_hvac',     'testpass', 'contractor', 'Vance HVAC',        'HVAC',              '16066', 15),
-    ('oakwood_trim',   'testpass', 'contractor', 'Oakwood Trim',      'General Carpentry', '16001',  6);
+INSERT INTO users (username, password, role, full_name, trade, service_area, experience_years, skills, bio) VALUES
+    ('dave_plumbing',  'testpass', 'contractor', 'Dave Plumbing',   'Plumbing',          '16057', 12,
+        'Water heaters, Leak repair, Drains',
+        'Residential plumbing: leaking pipes, clogged drains and water heater swaps.'),
+    ('bergen_pipes',   'testpass', 'contractor', 'Bergen Pipes',    'Plumbing',          '16127',  4,
+        'Sump pumps, Bathroom fixtures', NULL),
+    ('kellerelectric', 'testpass', 'contractor', 'Keller Electric', 'Electrical',        '16057',  8,
+        'Panel upgrades, Lighting, EV chargers', NULL),
+    ('vance_hvac',     'testpass', 'contractor', 'Vance HVAC',      'HVAC',              '16066', 15,
+        'Furnaces, Central air, Ductwork', NULL),
+    ('oakwood_trim',   'testpass', 'contractor', 'Oakwood Trim',    'General Carpentry', '16001',  6,
+        'Trim and molding, Cabinets, Decks', NULL),
+    ('summit_roofing', 'testpass', 'contractor', 'Summit Roofing',  'General Carpentry', '16001',  5,
+        'Roofing, Gutters, Siding',
+        'Shingle roofs, flashing around chimneys and vents, and gutter work.');
 
 INSERT INTO ratings (contractor_id, customer_id, stars)
 SELECT c.id, cust.id, r.stars
