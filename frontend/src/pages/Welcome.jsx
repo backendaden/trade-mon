@@ -238,7 +238,7 @@ function Welcome() {
           <button
             type="button"
             className="btn btn-secondary"
-            onClick={() => navigate('/contract-review', { state: { user } })}
+            onClick={() => navigate('/contracts', { state: { user } })}
           >
             Review Contract
           </button>

@@ -1,7 +1,7 @@
 // Frontend-only ownership checks, not authentication or server authorization.
 export function isCustomer(contract, user) {
-  return user?.role === 'customer' && Boolean(user.username) &&
-    contract.customerUsername === user.username.trim();
+  return user?.role === 'customer' && user.id != null &&
+    contract.customerId === user.id;
 }
 
 export function canViewContract(contract, user) {
@@ -23,13 +23,4 @@ export function validateContract(fields) {
     return 'Enter valid dates with completion on or after the start date.';
   }
   return '';
-}
-
-export function signContract(contracts, id, user, name, agreed, date) {
-  if (!agreed || !name.trim()) return contracts;
-  return contracts.map(contract =>
-    contract.id === id && isCustomer(contract, user) && !contract.signature
-      ? { ...contract, signature: { name: name.trim(), date } }
-      : contract
-  );
 }

@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { contractRequest } from '../contracts/contractApi';
 import AppShell from '../components/AppShell';
 import { validateContract } from '../contracts/contractState';
 
-function CreateContract({ onCreate }) {
+function CreateContract() {
   const { state } = useLocation();
   const user = state?.user;
   const navigate = useNavigate();
@@ -15,12 +16,12 @@ function CreateContract({ onCreate }) {
   const [quotes, setQuotes] = useState([]);
   const [quoteMessage, setQuoteMessage] = useState('');
   const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
   const contractorId = user?.role === 'contractor' ? user.id : null;
 
   useEffect(() => {
     if (contractorId == null) return;
     let active = true;
-    // Reuse the existing read-only quotes endpoint; contracts never go to a server.
     async function loadQuotes() {
       try {
         const response = await fetch(`http://localhost:8080/api/quotes?contractorId=${contractorId}`);
@@ -51,12 +52,20 @@ function CreateContract({ onCreate }) {
     }));
   }
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault();
     const message = validateContract(fields);
     if (message) { setError(message); return; }
-    onCreate(fields, user);
-    navigate('/contracts', { state: { user, created: true } });
+    if (saving) return;
+    setSaving(true);
+    setError('');
+    try {
+      await contractRequest('', fields);
+      navigate('/contracts', { state: { user, created: true } });
+    } catch (err) {
+      setError(err.message);
+      setSaving(false);
+    }
   }
 
   function input(key, label, type = 'text', extra = {}) {
@@ -86,7 +95,7 @@ function CreateContract({ onCreate }) {
         <form className="form" onSubmit={handleSubmit}>
           {input('projectName', 'Project name')}
           {input('customerUsername', 'Customer username', 'text', { 'aria-describedby': 'customer-help' })}
-          <p id="customer-help" className="muted">Enter the exact login username, including capitalization. Contracts are matched by this username; V2 cannot verify manually entered accounts.</p>
+          <p id="customer-help" className="muted">Enter the exact login username, including capitalization. Choose the customer who will review and sign this agreement.</p>
           {input('customerName', 'Customer name')}
           {input('contractorName', 'Contractor name')}
           <div className="field">
@@ -103,7 +112,7 @@ function CreateContract({ onCreate }) {
               onChange={event => setFields({ ...fields, terms: event.target.value })} />
           </div>
           {error && <p className="form-error" role="alert">{error}</p>}
-          <button type="submit" className="btn btn-primary" disabled={Boolean(validateContract(fields))}>Create Contract</button>
+          <button type="submit" className="btn btn-primary" disabled={saving || Boolean(validateContract(fields))}>Create Contract</button>
         </form>
         <Link to="/contracts" state={{ user }}>Back to Contracts</Link>
       </div>

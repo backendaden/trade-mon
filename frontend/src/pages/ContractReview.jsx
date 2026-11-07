@@ -1,30 +1,45 @@
 import { useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { canViewContract, isCustomer } from '../contracts/contractState';
+import { contractRequest, useContracts } from '../contracts/contractApi';
 import './ContractReview.css';
 
-function ContractReview({ contracts = [], onSign }) {
+function ContractReview() {
   const { state } = useLocation();
   const navigate = useNavigate();
   const user = state?.user;
   const [params] = useSearchParams();
-  const selected = contracts.find(item => item.id === params.get('id'));
+  const { contracts, loading, error, reload } = useContracts(user?.id);
+  const selected = contracts.find(item => String(item.id) === params.get('id'));
   const contract = selected && canViewContract(selected, user) ? selected : null;
-  return <ContractReviewDetails key={`${contract?.id || 'empty'}:${user?.id}`} contract={contract} user={user} onSign={onSign} navigate={navigate} />;
+  return <ContractReviewDetails key={`${contract?.id || 'empty'}:${user?.id}`} contract={contract} user={user} reload={reload} message={error || (loading ? 'Loading contract...' : 'Contract unavailable.')} navigate={navigate} />;
 }
 
-function ContractReviewDetails({ contract, user, onSign, navigate }) {
+function ContractReviewDetails({ contract, user, reload, message, navigate }) {
   const [fullName, setFullName] = useState('');
   const [agreed, setAgreed] = useState(false);
-  const signature = contract?.signature;
-  const customerCanSign = Boolean(contract && isCustomer(contract, user) && onSign);
-  const canSign = Boolean(customerCanSign && fullName.trim() && agreed && !signature);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const [saved, setSaved] = useState(null);
+  const signature = saved || contract?.signature;
+  const customerCanSign = Boolean(contract && isCustomer(contract, user));
+  const canSign = Boolean(customerCanSign && fullName.trim() && agreed && !saving && !signature);
 
-  function handleSign(event) {
+  async function handleSign(event) {
     event.preventDefault();
     if (!canSign) return;
 
-    onSign(contract.id, user, fullName, agreed);
+    setSaving(true);
+    setError('');
+    try {
+      const signed = await contractRequest(`/${contract.id}/sign`, { fullName, agreed });
+      setSaved({ name: signed.signatureName, date: signed.signedAt });
+    } catch (err) {
+      if (err.status === 409) reload();
+      setError(err.message);
+    } finally {
+      setSaving(false);
+    }
   }
 
   return (
@@ -59,6 +74,7 @@ function ContractReviewDetails({ contract, user, onSign, navigate }) {
             <h2 id="contract-signing-heading">
               {signature ? 'Contract signed' : customerCanSign ? 'Sign contract' : 'Signing status'}
             </h2>
+            {error && <p role="alert">{error}</p>}
             {signature ? (
               <p className="contract-review-confirmation" role="status">
                 Contract signed by <strong>{signature.name}</strong> on{' '}
@@ -67,12 +83,13 @@ function ContractReviewDetails({ contract, user, onSign, navigate }) {
                 </time>.
               </p>
             ) : customerCanSign ? (
-              <form className="contract-review-signing" onSubmit={handleSign} aria-describedby="contract-signing-note">
+              <form className="contract-review-signing" onSubmit={handleSign}>
                 <label htmlFor="contract-signature">Full name (electronic signature)</label>
                 <input
                   id="contract-signature"
                   name="fullName"
                   type="text"
+                  maxLength={100}
                   autoComplete="name"
                   value={fullName}
                   onChange={(event) => setFullName(event.target.value)}
@@ -95,7 +112,7 @@ function ContractReviewDetails({ contract, user, onSign, navigate }) {
           </section>
         </>
       ) : (
-        <p className="contract-review-note" role="status">No contracts available.</p>
+        <p className="contract-review-note" role="status">{message}</p>
       )}
 
       <div className="contract-review-navigation">

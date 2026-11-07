@@ -1,10 +1,12 @@
 import { Link, useLocation } from 'react-router-dom';
+import { useContracts } from '../contracts/contractApi';
 import AppShell from '../components/AppShell';
 import { canViewContract } from '../contracts/contractState';
 
-function Contracts({ contracts }) {
+function Contracts() {
   const { state } = useLocation();
   const user = state?.user;
+  const { contracts, loading, error } = useContracts(user?.id);
   if (!user || !['customer', 'contractor'].includes(user.role)) {
     return <main className="page"><h1>Contracts</h1><p>Log in to view your contracts.</p><Link to="/">Back to start</Link></main>;
   }
@@ -15,7 +17,9 @@ function Contracts({ contracts }) {
         <Link className="btn btn-primary" to="/contracts/new" state={{ user }}>Create Contract</Link>
       )}
       {state?.created && <p className="form-success" role="status">Contract created successfully.</p>}
-      {visible.length === 0 && <p className="empty">No contracts available.</p>}
+      {error && <p role="alert">{error}</p>}
+      {loading && <p role="status">Loading contracts...</p>}
+      {!loading && !error && visible.length === 0 && <p className="empty">No contracts available.</p>}
       <div className="card-list">
         {visible.map(contract => (
           <article className="card" key={contract.id}>
