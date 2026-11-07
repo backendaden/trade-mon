@@ -2,23 +2,32 @@ package com.homeimprove.backend.controller;
 
 import com.homeimprove.backend.model.ContractRequest;
 import com.homeimprove.backend.service.ContractService;
+import jakarta.servlet.http.HttpServletRequest;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataAccessException;
+import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.transaction.TransactionException;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.Map;
 import java.util.NoSuchElementException;
-import java.util.function.Supplier;
+import java.util.function.Function;
 
 /**
- * Contracts and e-signing. The userId parameter says who is asking; like the
- * rest of this prototype there is no login session yet, so it is trusted as
- * sent. The service still checks that this person is one of the two parties
- * before showing a contract or handing out a signing link.
+ * Contracts and e-signing. Who is asking comes from the login session that
+ * UserController starts, never from an id in the request, so nobody can open
+ * or sign someone else's contract by changing a number. The service still
+ * checks that this person is one of the two parties and that it is their turn.
  */
-@CrossOrigin(origins = "http://localhost:5173")
+@CrossOrigin(origins = "http://localhost:5173", allowCredentials = "true")
 @RestController
 @RequestMapping("/api/contracts")
 public class ContractController {
+
+    private static final Logger log = LoggerFactory.getLogger(ContractController.class);
 
     private final ContractService contractService;
 
@@ -26,34 +35,55 @@ public class ContractController {
         this.contractService = contractService;
     }
 
-    @PostMapping
-    public ResponseEntity<?> create(@RequestBody ContractRequest request) {
-        return respond(() -> contractService.create(request));
+    @PostMapping(consumes = "application/json", headers = "X-Requested-With=TradeMon")
+    public ResponseEntity<?> create(@RequestBody ContractRequest body, HttpServletRequest request) {
+        return respond(request, userId -> contractService.create(userId, body));
     }
 
     @GetMapping
-    public ResponseEntity<?> list(@RequestParam Long userId) {
-        return respond(() -> contractService.listFor(userId));
+    public ResponseEntity<?> list(HttpServletRequest request) {
+        return respond(request, contractService::listFor);
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<?> findOne(@PathVariable Long id, @RequestParam Long userId) {
-        return respond(() -> contractService.get(id, userId));
+    public ResponseEntity<?> findOne(@PathVariable Long id, HttpServletRequest request) {
+        return respond(request, userId -> contractService.get(id, userId));
     }
 
     @GetMapping("/{id}/signing-link")
-    public ResponseEntity<?> signingLink(@PathVariable Long id, @RequestParam Long userId) {
-        return respond(() -> Map.of("url", contractService.signingUrl(id, userId)));
+    public ResponseEntity<?> signingLink(@PathVariable Long id, HttpServletRequest request) {
+        return respond(request, userId -> Map.of("url", contractService.signingUrl(id, userId)));
     }
 
     @GetMapping("/{id}/signed-files")
-    public ResponseEntity<?> signedFiles(@PathVariable Long id, @RequestParam Long userId) {
-        return respond(() -> contractService.signedFiles(id, userId));
+    public ResponseEntity<?> signedFiles(@PathVariable Long id, HttpServletRequest request) {
+        return respond(request, userId -> contractService.signedFiles(id, userId));
     }
 
-    private ResponseEntity<?> respond(Supplier<Object> action) {
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    ResponseEntity<?> malformed() {
+        return ResponseEntity.badRequest().body(Map.of("message", "Invalid contract request. Check the submitted fields."));
+    }
+
+    @ExceptionHandler({DataAccessException.class, TransactionException.class})
+    ResponseEntity<?> databaseError(RuntimeException e) {
+        log.error("Contract database operation failed", e);
+        return ResponseEntity.internalServerError().body(Map.of("message", "Could not save or load the contract. Please try again."));
+    }
+
+    private static Long sessionUserId(HttpServletRequest request) {
+        var session = request.getSession(false);
+        return session == null ? null : (Long) session.getAttribute("userId");
+    }
+
+    private ResponseEntity<?> respond(HttpServletRequest request, Function<Long, Object> action) {
+        Long userId = sessionUserId(request);
+        if (userId == null) {
+            return ResponseEntity.status(401).body(Map.of("message",
+                    "Your login has expired. Log in again to see your contracts."));
+        }
         try {
-            return ResponseEntity.ok(action.get());
+            return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(action.apply(userId));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
         } catch (ContractService.NotAPartyException e) {

@@ -473,6 +473,14 @@ export function installDemoFallback() {
     const url = typeof input === 'string' ? input : (input && input.url) || String(input);
     if (!url.startsWith(API_BASE)) return realFetch(input, init);
 
+    // Matching and comparison must only use real backend results.
+    const path = new URL(url).pathname;
+    if (path === '/api/match' || path.startsWith('/api/material-estimates')
+      || path === '/api/users/login' || path === '/api/users/signup' || path === '/api/users/logout'
+      || /^\/api\/project-requests\/[^/]+\/matches$/.test(path)) {
+      return realFetch(input, init);
+    }
+
     if (!demoActive) {
       try {
         return await realFetch(input, init);

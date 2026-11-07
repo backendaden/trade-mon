@@ -61,11 +61,11 @@ public class ContractService {
         this.docuseal = docuseal;
     }
 
-    public ContractResponse create(ContractRequest request) {
+    public ContractResponse create(Long contractorId, ContractRequest request) {
         if (request == null) {
             throw new IllegalArgumentException("Fill in the contract form first.");
         }
-        User contractor = requireUser(request.getContractorId(), "contractor",
+        User contractor = requireUser(contractorId, "contractor",
                 "Log in as a contractor to create a contract.");
 
         String customerUsername = trim(request.getCustomerUsername());

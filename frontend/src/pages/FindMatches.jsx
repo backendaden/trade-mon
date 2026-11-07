@@ -1,7 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import AppShell from '../components/AppShell';
 import MatchScore from '../components/MatchScore';
+import ContractorComparison from '../components/ContractorComparison';
+import MatchBreakdown from '../components/MatchBreakdown';
+import { hasNumber, matchCriteria, textValue } from '../components/matchDetails';
+import './FindMatches.css';
 
 const TRADES = ['General Carpentry', 'Electrical', 'Plumbing', 'HVAC', 'Tiling/Flooring'];
 
@@ -30,6 +34,17 @@ function FindMatches() {
   const [saveError, setSaveError] = useState('');
   const [project, setProject] = useState(null);
   const [reviews, setReviews] = useState({});
+  const [selectedIds, setSelectedIds] = useState([]);
+  const [comparing, setComparing] = useState(false);
+  const compareButton = useRef(null);
+  const selectedContractors = results.filter((r) => selectedIds.includes(r.contractorId));
+
+  const toggleSelection = (id) => {
+    const nextIds = selectedIds.includes(id)
+      ? selectedIds.filter((selectedId) => selectedId !== id) : [...selectedIds, id];
+    setSelectedIds(nextIds);
+    if (nextIds.length < 2) setComparing(false);
+  };
 
   const customerId = isCustomer ? user.id : null;
 
@@ -62,6 +77,10 @@ function FindMatches() {
 
     const loadProject = async () => {
       setSearching(true);
+      setSelectedIds([]);
+      setComparing(false);
+      setResults([]);
+      setSearched(false);
       try {
         const [projectResponse, matchResponse] = await Promise.all([
           fetch(`http://localhost:8080/api/project-requests/${projectId}`),
@@ -112,6 +131,10 @@ function FindMatches() {
     e.preventDefault();
     setError('');
     setSearching(true);
+    setSelectedIds([]);
+    setComparing(false);
+    setResults([]);
+    setSearched(false);
 
     try {
       const response = await fetch(
@@ -264,22 +287,62 @@ function FindMatches() {
             {results.length} contractor{results.length === 1 ? '' : 's'} ranked for {trade}
           </p>
 
+          {isCustomer && (
+            <div className="card match-comparison-controls">
+              <p id="comparison-help">{results.length < 2
+                ? 'At least two contractors are needed to compare. Try another search.'
+                : 'Select two or more contractors to compare their matching information.'}</p>
+              <p role="status">{selectedContractors.length} selected</p>
+              <div className="actions actions-inline">
+                <button type="button" className="btn btn-primary" ref={compareButton}
+                  disabled={selectedContractors.length < 2 || searching}
+                  aria-describedby="comparison-help"
+                  onClick={() => setComparing(true)}>
+                  Compare selected ({selectedContractors.length})
+                </button>
+                <button type="button" className="btn btn-secondary"
+                  disabled={selectedContractors.length === 0}
+                  onClick={() => { setSelectedIds([]); setComparing(false); }}>
+                  Clear selection
+                </button>
+              </div>
+            </div>
+          )}
+
+          {isCustomer && comparing && selectedContractors.length >= 2 && (
+            <ContractorComparison contractors={selectedContractors} onClose={() => {
+              setComparing(false);
+              compareButton.current?.focus();
+            }} />
+          )}
+
+          <p className="field-hint">Results and overall scores come from the matching service. Ratings may include its neutral default when no reviews exist; review counts are not supplied.</p>
           <div className="card-list">
             {results.map((r) => (
               <article className="card" key={r.contractorId}>
                 <div className="match-row">
                   <div className="match-main">
+                    {isCustomer && (
+                      <label className="match-selection">
+                        <input type="checkbox" checked={selectedIds.includes(r.contractorId)}
+                          disabled={searching || r.contractorId == null}
+                          onChange={() => toggleSelection(r.contractorId)} />
+                        Select {textValue(r.username)} for comparison
+                      </label>
+                    )}
                     <div className="match-head">
-                      <span className="avatar" aria-hidden="true">{r.username.charAt(0).toUpperCase()}</span>
-                      <h2>{r.username}</h2>
+                      <span className="avatar" aria-hidden="true">{textValue(r.username).charAt(0).toUpperCase()}</span>
+                      <h2>{textValue(r.username)}</h2>
                     </div>
 
                     <dl className="match-meta">
-                      <div><dt>Trade</dt><dd>{r.trade}</dd></div>
-                      <div><dt>Service area</dt><dd>{r.serviceArea}</dd></div>
-                      <div><dt>Experience</dt><dd>{r.experienceYears} years</dd></div>
-                      <div><dt>Rating</dt><dd>{r.averageRating.toFixed(1)} out of 5</dd></div>
+                      <div><dt>Trade</dt><dd>{textValue(r.trade)}</dd></div>
+                      <div><dt>Service area</dt><dd>{textValue(r.serviceArea)}</dd></div>
+                      {matchCriteria(r).map((criterion) => (
+                        <div key={criterion.key}><dt>{criterion.label}</dt><dd>{criterion.value}</dd></div>
+                      ))}
                     </dl>
+                    <MatchBreakdown contractor={r} />
 
                     {r.skills?.length > 0 && (
                       <div className="match-skills">
@@ -378,7 +441,9 @@ function FindMatches() {
                     )}
                   </div>
 
-                  <MatchScore score={r.matchScore} />
+                  {hasNumber(r.matchScore)
+                    ? <MatchScore score={r.matchScore} />
+                    : <p className="field-hint">Overall match score: Not available</p>}
                 </div>
               </article>
             ))}

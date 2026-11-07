@@ -1,0 +1,73 @@
+package com.homeimprove.backend.controller;
+
+import com.homeimprove.backend.model.MaterialEstimateRequest;
+import com.homeimprove.backend.service.MaterialEstimateService;
+import jakarta.servlet.http.HttpServletRequest;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataAccessException;
+import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.util.Map;
+
+@RestController
+@RequestMapping("/api/material-estimates")
+@CrossOrigin(origins = "http://localhost:5173", allowCredentials = "true")
+public class MaterialEstimateController {
+    private static final Logger log = LoggerFactory.getLogger(MaterialEstimateController.class);
+    private final MaterialEstimateService service;
+    public MaterialEstimateController(MaterialEstimateService service) { this.service = service; }
+
+    private Long userId(HttpServletRequest request) {
+        var session = request.getSession(false);
+        return session == null ? null : (Long) session.getAttribute("userId");
+    }
+
+    @GetMapping
+    public ResponseEntity<?> view(HttpServletRequest request) {
+        if (!request.getParameterMap().isEmpty()) {
+            throw new IllegalArgumentException("The estimates list does not accept query parameters.");
+        }
+        return ResponseEntity.ok().cacheControl(org.springframework.http.CacheControl.noStore())
+                .body(service.visibleEstimates(userId(request)));
+    }
+
+    @GetMapping("/projects")
+    public ResponseEntity<?> projects(HttpServletRequest request) {
+        return ResponseEntity.ok(service.availableProjects(userId(request)));
+    }
+
+    // JSON plus a required custom header prevents cross-site form submissions.
+    @PostMapping(consumes = "application/json")
+    public ResponseEntity<?> submit(@RequestBody MaterialEstimateRequest body,
+                                   @RequestHeader(value = "X-Requested-With", defaultValue = "") String client,
+                                   HttpServletRequest request) {
+        if (!"TradeMon".equals(client)) {
+            return ResponseEntity.status(403).body(Map.of("message", "Submit estimates using the Trade-mon form."));
+        }
+        var saved = service.submit(userId(request), body);
+        return ResponseEntity.status(201).body(Map.of("id", saved.getId(), "totalCost", saved.getTotalCost(),
+                "projectRequestId", saved.getProjectRequestId(), "message", "Material estimate submitted successfully."));
+    }
+
+    @ExceptionHandler(IllegalArgumentException.class)
+    public ResponseEntity<?> invalid(IllegalArgumentException error) {
+        return ResponseEntity.badRequest().body(Map.of("message", error.getMessage()));
+    }
+    @ExceptionHandler(ResponseStatusException.class)
+    public ResponseEntity<?> denied(ResponseStatusException error) {
+        return ResponseEntity.status(error.getStatusCode()).body(Map.of("message", error.getReason()));
+    }
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<?> malformed() {
+        return ResponseEntity.badRequest().body(Map.of("message", "Invalid estimate data. Check the project and numeric values."));
+    }
+    @ExceptionHandler(DataAccessException.class)
+    public ResponseEntity<?> databaseError(DataAccessException error) {
+        log.error("Material estimate database operation failed", error);
+        return ResponseEntity.internalServerError().body(Map.of("message", "Could not save or load the estimate data. Please try again later."));
+    }
+}

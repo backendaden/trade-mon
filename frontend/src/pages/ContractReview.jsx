@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { DocusealForm } from '@docuseal/react';
 import AppShell from '../components/AppShell';
+import { contractFetch } from '../contracts/contractApi';
 import { formatDate, formatDateTime, formatMoney, statusLabel } from '../contracts/contractState';
 import './Contracts.css';
 
@@ -28,19 +29,18 @@ function ContractReview() {
   const [justSigned, setJustSigned] = useState(false);
 
   const userId = user?.id;
-  const base = `http://localhost:8080/api/contracts/${contractId}`;
 
   // Fetches the contract and returns what to show; the callers apply it.
   const requestContract = useCallback(async () => {
     try {
-      const response = await fetch(`${base}?userId=${userId}`);
+      const response = await contractFetch(`/${contractId}`);
       const body = await response.json().catch(() => ({}));
       if (response.ok) return { contract: body, error: '' };
       return { error: body.message || 'This contract could not be loaded. Go back to Contracts and open it again.' };
     } catch {
       return { error: 'Could not reach the server. Make sure the backend is running on port 8080.' };
     }
-  }, [base, userId]);
+  }, [contractId]);
 
   const apply = (result) => {
     if (result.contract) setContract(result.contract);
@@ -73,7 +73,7 @@ function ContractReview() {
     setOpening(true);
     setSigningError('');
     try {
-      const response = await fetch(`${base}/signing-link?userId=${userId}`);
+      const response = await contractFetch(`/${contractId}/signing-link`);
       const body = await response.json().catch(() => ({}));
       if (response.ok) setSigningUrl(body.url);
       else setSigningError(body.message || 'The signing form could not be opened. Try again.');
@@ -99,7 +99,7 @@ function ContractReview() {
     setFetchingFiles(true);
     setFilesError('');
     try {
-      const response = await fetch(`${base}/signed-files?userId=${userId}`);
+      const response = await contractFetch(`/${contractId}/signed-files`);
       const body = await response.json().catch(() => ({}));
       if (response.ok) setFiles(body);
       else setFilesError(body.message || 'The signed copy could not be fetched. Try again.');

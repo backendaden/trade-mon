@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import AppShell from '../components/AppShell';
+import { contractFetch } from '../contracts/contractApi';
 import { validateContract } from '../contracts/contractState';
 import './Contracts.css';
 
@@ -70,10 +71,10 @@ function CreateContract() {
     setError('');
     setSaving(true);
     try {
-      const response = await fetch('http://localhost:8080/api/contracts', {
+      const response = await contractFetch('', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...fields, contractorId, quoteId }),
+        body: JSON.stringify({ ...fields, quoteId }),
       });
       const body = await response.json().catch(() => ({}));
       if (!response.ok) {

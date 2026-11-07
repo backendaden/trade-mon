@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import AppShell from '../components/AppShell';
+import { contractFetch } from '../contracts/contractApi';
 import { formatMoney, statusLabel } from '../contracts/contractState';
 import './Contracts.css';
 
@@ -19,7 +20,7 @@ function Contracts() {
 
     const load = async () => {
       try {
-        const response = await fetch(`http://localhost:8080/api/contracts?userId=${userId}`);
+        const response = await contractFetch();
         const body = await response.json().catch(() => ({}));
         if (!active) return;
         if (response.ok && Array.isArray(body)) setContracts(body);

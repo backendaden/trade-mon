@@ -1,13 +1,13 @@
 package com.homeimprove.backend.model;
 
 /**
- * What a contractor may send to create a contract. No id, status, signing
- * URLs or signed dates: the server sets those. The customer is named by
- * username and looked up on the server.
+ * What a contractor may send to create a contract. No contractor id, id,
+ * status, signing URLs or signed dates: the contractor comes from the login
+ * session and the server sets the rest. The customer is named by username
+ * and looked up on the server.
  */
 public class ContractRequest {
 
-    private Long contractorId;
     private Long quoteId;
     private String customerUsername;
     private String projectName;
@@ -19,8 +19,6 @@ public class ContractRequest {
     private String endDate;
     private String terms;
 
-    public Long getContractorId() { return contractorId; }
-    public void setContractorId(Long contractorId) { this.contractorId = contractorId; }
 
     public Long getQuoteId() { return quoteId; }
     public void setQuoteId(Long quoteId) { this.quoteId = quoteId; }

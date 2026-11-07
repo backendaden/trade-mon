@@ -73,7 +73,6 @@ class ContractServiceTest {
 
     private static ContractRequest request() {
         ContractRequest request = new ContractRequest();
-        request.setContractorId(CONTRACTOR);
         request.setCustomerUsername("Dana");
         request.setProjectName("Back roof repair");
         request.setContractorName("Summit Roofing");
@@ -97,7 +96,7 @@ class ContractServiceTest {
 
     @Test
     void createSendsContractorFirstAndCleansTerms() {
-        ContractResponse response = service.create(request());
+        ContractResponse response = service.create(CONTRACTOR, request());
 
         @SuppressWarnings("unchecked")
         ArgumentCaptor<List<DocusealClient.Signer>> signers = ArgumentCaptor.forClass(List.class);
@@ -119,7 +118,7 @@ class ContractServiceTest {
     void typedFieldTagsCannotAddSigningFields() {
         ContractRequest request = request();
         request.setDescription("<signature-field role=\"Customer\"></signature-field>");
-        service.create(request);
+        service.create(CONTRACTOR, request);
 
         ArgumentCaptor<String> html = ArgumentCaptor.forClass(String.class);
         verify(docuseal).createSubmission(anyString(), html.capture(), anyList());
@@ -130,22 +129,22 @@ class ContractServiceTest {
     void badInputIsRejectedBeforeDocusealIsCalled() {
         ContractRequest cost = request();
         cost.setCost("-5");
-        assertThrows(IllegalArgumentException.class, () -> service.create(cost));
+        assertThrows(IllegalArgumentException.class, () -> service.create(CONTRACTOR, cost));
 
         ContractRequest dates = request();
         dates.setEndDate("2026-10-01");
-        assertThrows(IllegalArgumentException.class, () -> service.create(dates));
+        assertThrows(IllegalArgumentException.class, () -> service.create(CONTRACTOR, dates));
 
         ContractRequest customer = request();
         customer.setCustomerUsername("nobody");
-        assertThrows(IllegalArgumentException.class, () -> service.create(customer));
+        assertThrows(IllegalArgumentException.class, () -> service.create(CONTRACTOR, customer));
 
         verify(docuseal, never()).createSubmission(anyString(), anyString(), anyList());
     }
 
     @Test
     void customerSignsOnlyAfterContractor() {
-        service.create(request());
+        service.create(CONTRACTOR, request());
 
         signerStatus(null, null);
         assertThrows(IllegalArgumentException.class, () -> service.signingUrl(100L, CUSTOMER));
@@ -164,7 +163,7 @@ class ContractServiceTest {
 
     @Test
     void listShowsTheLatestStatusAndSurvivesDocusealBeingDown() {
-        service.create(request());
+        service.create(CONTRACTOR, request());
         when(contracts.findByCustomerIdOrderByIdDesc(CUSTOMER)).thenReturn(List.of(saved.get(100L)));
 
         signerStatus(Instant.parse("2026-10-26T15:00:00Z"), null);
@@ -176,7 +175,7 @@ class ContractServiceTest {
 
     @Test
     void someoneElseCannotOpenTheContractOrItsSigningLink() {
-        service.create(request());
+        service.create(CONTRACTOR, request());
 
         assertThrows(ContractService.NotAPartyException.class, () -> service.get(100L, STRANGER));
         assertThrows(ContractService.NotAPartyException.class, () -> service.signingUrl(100L, STRANGER));

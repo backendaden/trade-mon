@@ -1,0 +1,22 @@
+.match-selection {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: fit-content;
+  cursor: pointer;
+}
+
+.match-selection input { width: 18px; height: 18px; accent-color: var(--color-forest); }
+.match-comparison-controls, .contractor-comparison, .match-breakdown { display: grid; gap: var(--space-3); }
+.match-breakdown summary { cursor: pointer; font-weight: 600; color: var(--color-forest); }
+.match-details-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.match-details-table caption { text-align: left; color: var(--color-muted); padding-bottom: var(--space-2); }
+.match-details-table th, .match-details-table td {
+  text-align: left;
+  vertical-align: top;
+  padding: var(--space-3);
+  border-bottom: 1px solid var(--color-line);
+  overflow-wrap: anywhere;
+}
+.match-details-table thead { background: var(--color-bg); }
+.comparison-table th, .comparison-table td { min-width: 170px; }
