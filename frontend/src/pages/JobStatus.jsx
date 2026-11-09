@@ -160,8 +160,8 @@ function JobStatus() {
                       <button type="button" className="btn btn-secondary btn-small" onClick={() => toggleHistory(job.id)} aria-expanded={open}>
                         {open ? 'Hide history' : 'Show history'}
                       </button>
-                      {isContractor && (
-                        <Link className="btn btn-primary btn-small" to="/jobs/update" state={{ user, jobId: job.id }}>
+                      {isContractor && job.sourceQuoteId && (
+                        <Link className="btn btn-primary btn-small" to="/jobs/update" state={{ user, quoteId: job.sourceQuoteId }}>
                           Update status
                         </Link>
                       )}

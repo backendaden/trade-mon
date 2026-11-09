@@ -1,0 +1,73 @@
+package com.homeimprove.backend.service;
+
+import com.homeimprove.backend.repository.UserRepository;
+import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Set;
+
+@Service
+public class JobStatusService {
+    public record Job(long id, String title, String customerUsername, LocalDate scheduledDate, String status) {}
+    public record Change(String status, String note) {}
+
+    private static final Set<String> STATUSES = Set.of("scheduled", "in_progress", "on_hold", "completed");
+    private static final String ASSIGNED = """
+            SELECT q.id, q.job_title AS title, u.username AS customer_username, q.start_date AS scheduled_date,
+                   COALESCE((SELECT h.status FROM job_status_updates h
+                             WHERE h.quote_id = q.id ORDER BY h.id DESC LIMIT 1), 'scheduled') AS status
+            FROM quotes q JOIN users u ON u.id = q.customer_id
+            WHERE q.contractor_id = ? AND q.status = 'accepted'
+            """;
+    private final JdbcClient db;
+    private final UserRepository users;
+
+    public JobStatusService(JdbcClient db, UserRepository users) {
+        this.db = db;
+        this.users = users;
+    }
+
+    private void requireContractor(Long id) {
+        if (id == null) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Log in to update job status.");
+        var user = users.findById(id).orElseThrow(() ->
+                new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Log in again to update job status."));
+        if (!"contractor".equals(user.getRole())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only contractors can update job status.");
+        }
+    }
+
+    public List<Job> list(Long userId) {
+        requireContractor(userId);
+        return db.sql(ASSIGNED + " ORDER BY q.start_date, q.id").param(userId).query(Job.class).list();
+    }
+
+    @Transactional
+    public Job update(Long userId, long quoteId, Change change) {
+        requireContractor(userId);
+        if (quoteId <= 0 || change == null || change.status() == null || !STATUSES.contains(change.status())) {
+            throw new IllegalArgumentException("Choose a job and a valid status.");
+        }
+        String note = change.note() == null ? "" : change.note().strip();
+        if (note.length() > 300 || ("on_hold".equals(change.status()) && note.isBlank())) {
+            throw new IllegalArgumentException("Use up to 300 characters and include a reason for an on-hold job.");
+        }
+        // Keep the accepted assignment locked until the history entry commits.
+        var job = db.sql(ASSIGNED + " AND q.id = ? FOR UPDATE OF q").params(userId, quoteId)
+                .query(Job.class).optional().orElseThrow(() ->
+                        new ResponseStatusException(HttpStatus.NOT_FOUND, "That assigned job is unavailable."));
+        // A repeat after a lost response should not add the same history entry twice.
+        db.sql("""
+                INSERT INTO job_status_updates (quote_id, status, note)
+                SELECT ?, ?, ? WHERE NOT EXISTS (
+                    SELECT 1 FROM (SELECT status, note FROM job_status_updates
+                                   WHERE quote_id = ? ORDER BY id DESC LIMIT 1) latest
+                    WHERE latest.status = ? AND latest.note = ?)
+                """).params(quoteId, change.status(), note, quoteId, change.status(), note).update();
+        return new Job(job.id(), job.title(), job.customerUsername(), job.scheduledDate(), change.status());
+    }
+}

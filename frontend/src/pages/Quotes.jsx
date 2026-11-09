@@ -86,8 +86,9 @@ function Quotes() {
     try {
       const response = await fetch(`http://localhost:8080/api/quotes/${quote.id}/accept`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ customerId: user.id }),
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'TradeMon' },
+        body: JSON.stringify({}),
       });
       const body = await response.json();
 

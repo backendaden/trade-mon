@@ -475,7 +475,8 @@ export function installDemoFallback() {
 
     // Matching and comparison must only use real backend results.
     const path = new URL(url).pathname;
-    if (path === '/api/match' || path.startsWith('/api/material-estimates')
+    if (path.startsWith('/api/job-status') || /^\/api\/quotes\/\d+\/accept$/.test(path)
+      || path === '/api/match' || path.startsWith('/api/material-estimates')
       || path === '/api/users/login' || path === '/api/users/signup' || path === '/api/users/logout'
       || /^\/api\/project-requests\/[^/]+\/matches$/.test(path)) {
       return realFetch(input, init);

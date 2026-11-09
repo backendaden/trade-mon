@@ -4,11 +4,9 @@ import AppShell from '../components/AppShell';
 import {
   STATUSES,
   STEPS,
-  addSampleJobs,
   formatDate,
   jobsForUser,
   statusInfo,
-  syncAcceptedQuotes,
   updateJob,
 } from '../js/jobs';
 import './Scheduling.css';
@@ -28,9 +26,6 @@ function validateField(name, value, context) {
       return value ? '' : 'Choose the job you are updating.';
     case 'status':
       if (!value) return 'Choose a status.';
-      if (context.job && value !== 'scheduled' && !context.job.scheduledDate) {
-        return 'Schedule this job first, then you can mark it in progress or completed.';
-      }
       return '';
     case 'note': {
       const text = String(value || '').trim();
@@ -43,28 +38,57 @@ function validateField(name, value, context) {
   }
 }
 
+async function requestJobs(path = '', change) {
+  const response = await fetch(`http://localhost:8080/api/job-status${path}`, {
+    credentials: 'include',
+    ...(change && {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'TradeMon' },
+      body: JSON.stringify(change),
+    }),
+  });
+  const data = await response.json().catch(() => null);
+  if (!response.ok || !data) throw new Error(data?.message || 'Could not load or save job status.');
+  return data;
+}
+
 function UpdateJobStatus() {
   const { state } = useLocation();
   const user = state?.user;
   const isContractor = user?.role === 'contractor';
 
   const [jobs, setJobs] = useState([]);
-  const [jobId, setJobId] = useState(state?.jobId || '');
+  const [jobId, setJobId] = useState('');
   const [status, setStatus] = useState('');
   const [note, setNote] = useState('');
   const [errors, setErrors] = useState({});
   const [formError, setFormError] = useState('');
   const [done, setDone] = useState(null);
 
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [loadError, setLoadError] = useState('');
+  const [revision, setRevision] = useState(0);
+
   useEffect(() => {
     if (!user || !isContractor) return;
-    syncAcceptedQuotes(user).then(() => {
-      const loaded = jobsForUser(user);
+    let active = true;
+    requestJobs().then(loaded => {
+      if (!active) return;
+      setLoadError('');
       setJobs(loaded);
-      const chosen = loaded.find((job) => job.id === state?.jobId);
-      if (chosen) setStatus(chosen.status);
+      const chosen = loaded.find(item => item.id === state?.quoteId);
+      if (chosen) {
+        setJobId(String(chosen.id));
+        setStatus(chosen.status);
+      }
+    }).catch(error => {
+      if (active) setLoadError(error.message || 'Could not reach the server.');
+    }).finally(() => {
+      if (active) setLoading(false);
     });
-  }, [user, isContractor, state?.jobId]);
+    return () => { active = false; };
+  }, [user, isContractor, state?.quoteId, revision]);
 
   if (!user || !isContractor) {
     return (
@@ -78,12 +102,13 @@ function UpdateJobStatus() {
     );
   }
 
-  const job = jobs.find((item) => item.id === jobId);
-  const context = { job, status };
+  const job = jobs.find((item) => String(item.id) === jobId);
+  const context = { status };
 
   const pickJob = (id) => {
     setJobId(id);
-    const chosen = jobs.find((item) => item.id === id);
+    setNote('');
+    const chosen = jobs.find((item) => String(item.id) === id);
     setStatus(chosen ? chosen.status : '');
     setErrors({});
     setFormError('');
@@ -94,12 +119,7 @@ function UpdateJobStatus() {
     setErrors((previous) => ({ ...previous, status: '', note: '' }));
   };
 
-  const loadSamples = () => {
-    addSampleJobs(user);
-    setJobs(jobsForUser(user));
-  };
-
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setFormError('');
 
@@ -119,23 +139,30 @@ function UpdateJobStatus() {
       return;
     }
 
-    const trimmed = note.trim();
-    const updated = updateJob(
-      job.id,
-      { status },
-      { status, note: trimmed || `Marked ${statusInfo(status).label.toLowerCase()}` },
-    );
-
-    if (!updated) {
-      setFormError('That job could not be found. Reload the page and try again.');
-      return;
+    setSaving(true);
+    try {
+      const updated = await requestJobs(`/${job.id}`, { status, note: note.trim() });
+      setJobs(previous => previous.map(item => item.id === updated.id ? updated : item));
+      // Keep the existing scheduling and history screens in sync in this browser.
+      const cached = jobsForUser(user).find(item => item.sourceQuoteId === updated.id);
+      if (cached) updateJob(cached.id, { status: updated.status }, {
+        status: updated.status, note: note.trim() || `Marked ${statusInfo(updated.status).label.toLowerCase()}`,
+      });
+      setDone(updated);
+    } catch (error) {
+      setFormError(error.message || 'Could not save job status. Try again.');
+    } finally {
+      setSaving(false);
     }
-    setDone(updated);
+  };
+
+  const retryLoad = () => {
+    setLoading(true);
+    setRevision(value => value + 1);
   };
 
   const updateAnother = () => {
     setDone(null);
-    setJobs(jobsForUser(user));
     setJobId('');
     setStatus('');
     setNote('');
@@ -144,7 +171,7 @@ function UpdateJobStatus() {
 
   if (done) {
     return (
-      <AppShell user={user} title="Status updated" lede="Your customer sees this right away on their job status page.">
+      <AppShell user={user} title="Status updated" lede="Your change has been saved.">
         <section className="card confirm-card" role="status">
           <div className="confirm-head">
             <span className="confirm-check" aria-hidden="true">&#10003;</span>
@@ -157,7 +184,6 @@ function UpdateJobStatus() {
             Now <span className={`status-badge is-${done.status}`}>{statusInfo(done.status).label}</span>
           </p>
           <div className="actions actions-inline">
-            <Link className="btn btn-primary" to="/jobs" state={{ user, jobId: done.id }}>See job status</Link>
             <button type="button" className="btn btn-secondary" onClick={updateAnother}>Update another job</button>
           </div>
         </section>
@@ -173,21 +199,24 @@ function UpdateJobStatus() {
       title="Update job status"
       lede="Let your customer know where the work stands. Every change is saved in the job history."
     >
-      {jobs.length === 0 ? (
+      {loading ? <p role="status">Loading assigned jobs...</p> : loadError ? (
+        <section className="card">
+          <p role="alert">{loadError}</p>
+          <button type="button" onClick={retryLoad}>Try again</button>
+        </section>
+      ) : jobs.length === 0 ? (
         <div className="card empty">
           <h2>No jobs yet</h2>
           <p className="muted">
-            Jobs appear here once a customer accepts one of your quotes. To try the page now, add a few sample jobs.
+            Jobs appear here once a customer accepts one of your quotes.
           </p>
-          <div className="actions actions-inline">
-            <button type="button" className="btn btn-primary" onClick={loadSamples}>Add sample jobs</button>
-          </div>
         </div>
       ) : (
         <form className="card form" onSubmit={handleSubmit} noValidate>
           <div className="field">
             <label htmlFor="job">Job</label>
             <select
+              disabled={saving}
               id="job"
               value={jobId}
               aria-invalid={errors.jobId ? 'true' : undefined}
@@ -223,7 +252,7 @@ function UpdateJobStatus() {
             </div>
           )}
 
-          <fieldset className="field" style={{ border: 'none', padding: 0, margin: 0 }}>
+          <fieldset disabled={saving} className="field" style={{ border: 'none', padding: 0, margin: 0 }}>
             <legend className="section-label">New status</legend>
             <div className="status-options">
               {STATUSES.map((option) => (
@@ -246,6 +275,7 @@ function UpdateJobStatus() {
           <div className="field">
             <label htmlFor="note">Note for the customer {status === 'on_hold' ? '' : '(optional)'}</label>
             <textarea
+              disabled={saving}
               id="note"
               rows="3"
               value={note}
@@ -259,7 +289,7 @@ function UpdateJobStatus() {
 
           {formError && <p className="form-error" role="alert">{formError}</p>}
 
-          <button type="submit" className="btn btn-primary btn-full">Save status</button>
+          <button type="submit" disabled={saving} className="btn btn-primary btn-full">{saving ? 'Saving...' : 'Save status'}</button>
         </form>
       )}
     </AppShell>

@@ -3,6 +3,7 @@ package com.homeimprove.backend.controller;
 import com.homeimprove.backend.model.QuoteRequest;
 import com.homeimprove.backend.model.QuoteResponse;
 import com.homeimprove.backend.service.QuoteService;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -58,10 +59,15 @@ public class QuoteController {
     }
 
     /** The customer accepts this quote; the rest on that project are declined. */
-    @PostMapping("/{id}/accept")
-    public ResponseEntity<?> accept(@PathVariable Long id, @RequestBody Map<String, Long> body) {
+    @CrossOrigin(origins = "http://localhost:5173", allowCredentials = "true")
+    @PostMapping(value = "/{id}/accept", consumes = "application/json", headers = "X-Requested-With=TradeMon")
+    public ResponseEntity<?> accept(@PathVariable Long id, HttpServletRequest request) {
+        var session = request.getSession(false);
+        if (session == null || !(session.getAttribute("userId") instanceof Long customerId)) {
+            return ResponseEntity.status(401).body(Map.of("message", "Log in to accept a quote."));
+        }
         try {
-            return ResponseEntity.ok(quoteService.accept(id, body.get("customerId")));
+            return ResponseEntity.ok(quoteService.accept(id, customerId));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
         }

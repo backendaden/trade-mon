@@ -33,6 +33,7 @@ const NAV = {
     { to: '/quotes-sent', label: 'Quotes sent', icon: 'receipt', count: 'quotesSent' },
     { to: '/schedule', label: 'Schedule', icon: 'calendar' },
     { to: '/jobs', label: 'Job status', icon: 'tasks' },
+    { to: '/jobs/update', label: 'Update job status', icon: 'tasks' },
     { to: '/material-estimate', label: 'New estimate', icon: 'calculator' },
     { to: '/material-estimates', label: 'Past estimates', icon: 'box' },
   ],
