@@ -144,10 +144,6 @@ function CreateContract() {
               For example: payment schedule, who buys materials, cleanup, and warranty on the work.
             </p>
           </div>
-          <p className="test-mode-note">
-            Signing runs through DocuSeal in test mode, so the signed PDF is marked as a test document and
-            is not legally binding.
-          </p>
           {error && <p className="form-error" role="alert">{error}</p>}
           <div className="actions actions-inline">
             <button type="submit" className="btn btn-primary" disabled={saving}>

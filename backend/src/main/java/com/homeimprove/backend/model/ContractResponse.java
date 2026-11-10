@@ -5,7 +5,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 
-/** A contract as the two parties see it. Never carries the signing URLs. */
+/** A contract as the two parties see it. */
 public class ContractResponse {
 
     private Long id;
@@ -23,6 +23,8 @@ public class ContractResponse {
     private LocalDate endDate;
     private List<String> terms;
     private String status;
+    private String contractorSignature;
+    private String customerSignature;
     private Instant contractorSignedAt;
     private Instant customerSignedAt;
     private Instant createdAt;
@@ -46,6 +48,8 @@ public class ContractResponse {
         response.startDate = contract.getStartDate();
         response.endDate = contract.getEndDate();
         response.terms = contract.getTerms() == null ? List.of() : contract.getTerms().lines().toList();
+        response.contractorSignature = contract.getContractorSignature();
+        response.customerSignature = contract.getCustomerSignature();
         response.status = contract.getStatus();
         response.contractorSignedAt = contract.getContractorSignedAt();
         response.customerSignedAt = contract.getCustomerSignedAt();
@@ -68,6 +72,8 @@ public class ContractResponse {
     public LocalDate getStartDate() { return startDate; }
     public LocalDate getEndDate() { return endDate; }
     public List<String> getTerms() { return terms; }
+    public String getContractorSignature() { return contractorSignature; }
+    public String getCustomerSignature() { return customerSignature; }
     public String getStatus() { return status; }
     public Instant getContractorSignedAt() { return contractorSignedAt; }
     public Instant getCustomerSignedAt() { return customerSignedAt; }

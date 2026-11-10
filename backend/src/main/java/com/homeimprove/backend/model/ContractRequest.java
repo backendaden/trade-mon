@@ -2,7 +2,7 @@ package com.homeimprove.backend.model;
 
 /**
  * What a contractor may send to create a contract. No contractor id, id,
- * status, signing URLs or signed dates: the contractor comes from the login
+ * status or signed dates: the contractor comes from the login
  * session and the server sets the rest. The customer is named by username
  * and looked up on the server.
  */

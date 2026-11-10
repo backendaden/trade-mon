@@ -1,4 +1,4 @@
--- Contracts between a contractor and a customer, e-signed through DocuSeal.
+-- Contracts between a contractor and a customer.
 -- For a database that already exists. Run it as:
 --   psql -U postgres -f database/add_contracts.sql
 -- A fresh database does not need this; database/schema.sql already includes it.
@@ -20,14 +20,16 @@ CREATE TABLE IF NOT EXISTS contracts (
     terms VARCHAR(4000) NOT NULL,              -- one term per line
     status VARCHAR(30) NOT NULL DEFAULT 'awaiting_contractor'
         CHECK (status IN ('awaiting_contractor', 'awaiting_customer', 'signed', 'declined')),
-    docuseal_submission_id BIGINT,
-    -- Signing links. Anyone holding one can sign as that party, so the API never returns them in lists.
-    contractor_signing_url VARCHAR(500),
-    customer_signing_url VARCHAR(500),
+    contractor_signature VARCHAR(100),
+    customer_signature VARCHAR(100),
     contractor_signed_at TIMESTAMPTZ,
     customer_signed_at TIMESTAMPTZ,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+ALTER TABLE contracts
+    ADD COLUMN IF NOT EXISTS contractor_signature VARCHAR(100),
+    ADD COLUMN IF NOT EXISTS customer_signature VARCHAR(100);
 
 CREATE INDEX IF NOT EXISTS idx_contracts_contractor ON contracts (contractor_id);
 CREATE INDEX IF NOT EXISTS idx_contracts_customer ON contracts (customer_id);

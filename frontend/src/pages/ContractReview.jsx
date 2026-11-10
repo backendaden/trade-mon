@@ -1,16 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
-import { DocusealForm } from '@docuseal/react';
 import AppShell from '../components/AppShell';
 import { contractFetch } from '../contracts/contractApi';
 import { formatDate, formatDateTime, formatMoney, statusLabel } from '../contracts/contractState';
 import './Contracts.css';
 
-/*
- * One contract. The signing itself happens in DocuSeal's form, shown inside
- * this page. The server hands out the signing link only to the party whose
- * turn it is, and asks DocuSeal for the latest status each time this loads.
- */
 function ContractReview() {
   const { state } = useLocation();
   const user = state?.user;
@@ -20,12 +14,10 @@ function ContractReview() {
   const [contract, setContract] = useState(null);
   const [loadError, setLoadError] = useState('');
   const [loading, setLoading] = useState(true);
-  const [signingUrl, setSigningUrl] = useState('');
+  const [fullName, setFullName] = useState('');
+  const [agreed, setAgreed] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [signingError, setSigningError] = useState('');
-  const [opening, setOpening] = useState(false);
-  const [files, setFiles] = useState(null);
-  const [filesError, setFilesError] = useState('');
-  const [fetchingFiles, setFetchingFiles] = useState(false);
   const [justSigned, setJustSigned] = useState(false);
 
   const userId = user?.id;
@@ -69,44 +61,28 @@ function ContractReview() {
     );
   }
 
-  const openSigning = async () => {
-    setOpening(true);
+  const submitDecision = async (action) => {
+    if (saving) return;
+    setSaving(true);
     setSigningError('');
     try {
-      const response = await contractFetch(`/${contractId}/signing-link`);
-      const body = await response.json().catch(() => ({}));
-      if (response.ok) setSigningUrl(body.url);
-      else setSigningError(body.message || 'The signing form could not be opened. Try again.');
+      const response = await contractFetch(`/${contractId}/${action}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ fullName, agreed }),
+      });
+      const body = await response.json();
+      if (response.ok) {
+        setContract(body);
+        setJustSigned(action === 'sign');
+      } else {
+        setSigningError(body.message || 'Could not update the contract.');
+        await loadContract();
+      }
     } catch {
-      setSigningError('Could not reach the server. Make sure the backend is running on port 8080.');
+      setSigningError('Could not confirm the update. Reopen the contract to check its status.');
     } finally {
-      setOpening(false);
-    }
-  };
-
-  const handleSigned = () => {
-    setSigningUrl('');
-    setJustSigned(true);
-    loadContract();
-  };
-
-  const handleDeclined = () => {
-    setSigningUrl('');
-    loadContract();
-  };
-
-  const getFiles = async () => {
-    setFetchingFiles(true);
-    setFilesError('');
-    try {
-      const response = await contractFetch(`/${contractId}/signed-files`);
-      const body = await response.json().catch(() => ({}));
-      if (response.ok) setFiles(body);
-      else setFilesError(body.message || 'The signed copy could not be fetched. Try again.');
-    } catch {
-      setFilesError('Could not reach the server. Make sure the backend is running on port 8080.');
-    } finally {
-      setFetchingFiles(false);
+      setSaving(false);
     }
   };
 
@@ -135,8 +111,8 @@ function ContractReview() {
 
   const isContractor = user.role === 'contractor';
   const steps = [
-    { who: `${contract.contractorName} (contractor)`, signedAt: contract.contractorSignedAt, order: 1 },
-    { who: `${contract.customerName} (customer)`, signedAt: contract.customerSignedAt, order: 2 },
+    { who: `${contract.contractorName} (contractor)`, signature: contract.contractorSignature, signedAt: contract.contractorSignedAt, order: 1 },
+    { who: `${contract.customerName} (customer)`, signature: contract.customerSignature, signedAt: contract.customerSignedAt, order: 2 },
   ];
 
   let waitingText = '';
@@ -188,7 +164,7 @@ function ContractReview() {
                 <div>
                   <p><strong>{step.who}</strong></p>
                   <p className="muted">
-                    {step.signedAt ? `Signed ${formatDateTime(step.signedAt)}` : 'Not signed yet'}
+                    {step.signedAt ? `Signed${step.signature ? ` by ${step.signature}` : ''} on ${formatDateTime(step.signedAt)}` : 'Not signed yet'}
                   </p>
                 </div>
               </li>
@@ -205,62 +181,31 @@ function ContractReview() {
 
           {waitingText && <p className="muted">{waitingText}</p>}
 
-          {contract.yourTurn && !signingUrl && (
-            <div className="actions actions-inline">
-              <button type="button" className="btn btn-primary" disabled={opening} onClick={openSigning}>
-                {opening ? 'Opening the signing form...' : 'Sign this contract'}
-              </button>
-            </div>
+          {contract.yourTurn && (
+            <form className="signature-form" onSubmit={event => {
+              event.preventDefault();
+              submitDecision('sign');
+            }}>
+              <div className="field">
+                <label htmlFor="signature-name">Full name (electronic signature)</label>
+                <input id="signature-name" autoComplete="name" maxLength={100} required
+                  value={fullName} onChange={event => setFullName(event.target.value)} />
+              </div>
+              <label>
+                <input type="checkbox" required checked={agreed} onChange={event => setAgreed(event.target.checked)} />
+                {' '}I have read and agree to the contract terms.
+              </label>
+              <div className="actions actions-inline">
+                <button className="btn btn-primary" disabled={saving || !fullName.trim() || !agreed}>
+                  Sign Contract
+                </button>
+                <button type="button" className="btn btn-secondary" disabled={saving} onClick={() => {
+                  if (window.confirm('Decline this contract? It will be closed for both parties.')) submitDecision('decline');
+                }}>Decline contract</button>
+              </div>
+            </form>
           )}
           {signingError && <p className="form-error" role="alert">{signingError}</p>}
-
-          {signingUrl && (
-            <div className="signing-form">
-              <DocusealForm
-                src={signingUrl}
-                withTitle={false}
-                withDecline
-                sendCopyEmail={false}
-                language="en"
-                onComplete={handleSigned}
-                onDecline={handleDeclined}
-              />
-            </div>
-          )}
-
-          {contract.status === 'signed' && (
-            <>
-              <div className="actions actions-inline">
-                <button type="button" className="btn btn-primary" disabled={fetchingFiles} onClick={getFiles}>
-                  {fetchingFiles ? 'Getting the signed copy...' : 'Get the signed PDF'}
-                </button>
-              </div>
-              {filesError && <p className="form-error" role="alert">{filesError}</p>}
-              {files && (
-                <ul className="signed-files">
-                  {files.documents.map(document => (
-                    <li key={document.url}>
-                      <a href={document.url} target="_blank" rel="noopener noreferrer">
-                        Signed contract (PDF)
-                      </a>
-                    </li>
-                  ))}
-                  {files.auditLogUrl && (
-                    <li>
-                      <a href={files.auditLogUrl} target="_blank" rel="noopener noreferrer">
-                        Audit trail: who signed, when, and from where (PDF)
-                      </a>
-                    </li>
-                  )}
-                </ul>
-              )}
-            </>
-          )}
-
-          <p className="test-mode-note">
-            Signed through DocuSeal in test mode. The PDF and audit trail are real, but test documents are
-            marked as tests and are not legally binding.
-          </p>
         </section>
       </div>
 

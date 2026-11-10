@@ -50,14 +50,16 @@ public class ContractController {
         return respond(request, userId -> contractService.get(id, userId));
     }
 
-    @GetMapping("/{id}/signing-link")
-    public ResponseEntity<?> signingLink(@PathVariable Long id, HttpServletRequest request) {
-        return respond(request, userId -> Map.of("url", contractService.signingUrl(id, userId)));
+    public record SigningRequest(String fullName, boolean agreed) {}
+
+    @PostMapping(value = "/{id}/sign", consumes = "application/json", headers = "X-Requested-With=TradeMon")
+    public ResponseEntity<?> sign(@PathVariable Long id, @RequestBody SigningRequest body, HttpServletRequest request) {
+        return respond(request, userId -> contractService.sign(id, userId, body.fullName(), body.agreed()));
     }
 
-    @GetMapping("/{id}/signed-files")
-    public ResponseEntity<?> signedFiles(@PathVariable Long id, HttpServletRequest request) {
-        return respond(request, userId -> contractService.signedFiles(id, userId));
+    @PostMapping(value = "/{id}/decline", headers = "X-Requested-With=TradeMon")
+    public ResponseEntity<?> decline(@PathVariable Long id, HttpServletRequest request) {
+        return respond(request, userId -> contractService.decline(id, userId));
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)
@@ -90,8 +92,6 @@ public class ContractController {
             return ResponseEntity.status(403).body(Map.of("message", e.getMessage()));
         } catch (NoSuchElementException e) {
             return ResponseEntity.status(404).body(Map.of("message", e.getMessage()));
-        } catch (IllegalStateException e) {
-            return ResponseEntity.status(502).body(Map.of("message", e.getMessage()));
         }
     }
 }

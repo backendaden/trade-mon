@@ -115,7 +115,7 @@ CREATE TABLE favorites (
 CREATE INDEX idx_favorites_customer ON favorites (customer_id);
 
 -- ---------------------------------------------------------------------------
--- Contracts, e-signed through DocuSeal: the contractor signs first, then the customer
+-- Contracts: the contractor signs first, then the customer
 -- ---------------------------------------------------------------------------
 
 CREATE TABLE contracts (
@@ -133,10 +133,8 @@ CREATE TABLE contracts (
     terms VARCHAR(4000) NOT NULL,              -- one term per line
     status VARCHAR(30) NOT NULL DEFAULT 'awaiting_contractor'
         CHECK (status IN ('awaiting_contractor', 'awaiting_customer', 'signed', 'declined')),
-    docuseal_submission_id BIGINT,
-    -- Signing links. Anyone holding one can sign as that party, so the API never returns them in lists.
-    contractor_signing_url VARCHAR(500),
-    customer_signing_url VARCHAR(500),
+    contractor_signature VARCHAR(100),
+    customer_signature VARCHAR(100),
     contractor_signed_at TIMESTAMPTZ,
     customer_signed_at TIMESTAMPTZ,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()

@@ -9,30 +9,17 @@ import com.homeimprove.backend.repository.ContractRepository;
 import com.homeimprove.backend.repository.QuoteRepository;
 import com.homeimprove.backend.repository.UserRepository;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
-import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Objects;
 import java.util.regex.Pattern;
 
-/**
- * Contracts between a contractor and a customer, signed through DocuSeal.
- *
- * The contractor creates the contract and signs first; the customer signs
- * second. Signing status lives at DocuSeal, so whenever someone opens a
- * contract that is still waiting on a signature, the status is fetched again
- * and saved here. (DocuSeal can also push updates by webhook, but it cannot
- * reach a backend running on localhost.)
- *
- * Bad input is an IllegalArgumentException (400). A person who is not one of
- * the two parties gets NotAPartyException (403). DocuSeal problems arrive as
- * IllegalStateException with a message ready to show.
- */
 @Service
 public class ContractService {
 
@@ -42,23 +29,18 @@ public class ContractService {
         }
     }
 
-    public record SignedFiles(List<DocusealClient.Document> documents, String auditLogUrl) {
-    }
-
     private static final Pattern MONEY = Pattern.compile("\\d{1,8}(\\.\\d{1,2})?");
     private static final Pattern CONTROL_CHARS = Pattern.compile("[\\p{Cntrl}&&[^\\n\\r\\t]]");
 
     private final ContractRepository contractRepository;
     private final UserRepository userRepository;
     private final QuoteRepository quoteRepository;
-    private final DocusealClient docuseal;
 
     public ContractService(ContractRepository contractRepository, UserRepository userRepository,
-                           QuoteRepository quoteRepository, DocusealClient docuseal) {
+                           QuoteRepository quoteRepository) {
         this.contractRepository = contractRepository;
         this.userRepository = userRepository;
         this.quoteRepository = quoteRepository;
-        this.docuseal = docuseal;
     }
 
     public ContractResponse create(Long contractorId, ContractRequest request) {
@@ -97,113 +79,69 @@ public class ContractService {
         contract.setTerms(requireTerms(request.getTerms()));
         contract.setStatus(Contract.AWAITING_CONTRACTOR);
 
-        // Send to DocuSeal before saving, so a failure there leaves no half-made contract behind.
-        DocusealClient.CreatedSubmission sent = docuseal.createSubmission(
-                ContractDocument.title(contract),
-                ContractDocument.html(contract),
-                List.of(
-                        new DocusealClient.Signer(ContractDocument.CONTRACTOR_ROLE, contract.getContractorName(),
-                                contractor.getEmail(), "user-" + contractor.getId()),
-                        new DocusealClient.Signer(ContractDocument.CUSTOMER_ROLE, contract.getCustomerName(),
-                                customer.getEmail(), "user-" + customer.getId())));
-
-        contract.setDocusealSubmissionId(sent.id());
-        contract.setContractorSigningUrl(sent.signingUrlsByRole().get(ContractDocument.CONTRACTOR_ROLE));
-        contract.setCustomerSigningUrl(sent.signingUrlsByRole().get(ContractDocument.CUSTOMER_ROLE));
-
         Contract saved = contractRepository.save(contract);
         return toResponse(saved, contractor.getId());
     }
 
-    /**
-     * Every contract the person is a party to, newest first. Unfinished ones
-     * are checked with DocuSeal; if DocuSeal can't be reached, the last known
-     * status is shown instead of failing the whole list.
-     */
     public List<ContractResponse> listFor(Long userId) {
         User user = requireUser(userId, null, "Log in to see your contracts.");
         List<Contract> contracts = "contractor".equalsIgnoreCase(user.getRole())
                 ? contractRepository.findByContractorIdOrderByIdDesc(user.getId())
                 : contractRepository.findByCustomerIdOrderByIdDesc(user.getId());
 
-        List<ContractResponse> responses = new ArrayList<>();
-        for (Contract contract : contracts) {
-            try {
-                refresh(contract);
-            } catch (IllegalStateException e) {
-                // Keep the stored status.
-            }
-            responses.add(toResponse(contract, user.getId()));
-        }
-        return responses;
+        return contracts.stream().map(contract -> toResponse(contract, user.getId())).toList();
     }
 
-    /** One contract, with its signing status brought up to date. */
     public ContractResponse get(Long contractId, Long userId) {
-        Contract contract = requireParty(contractId, userId);
-        refresh(contract);
+        Contract contract = contractRepository.findById(contractId)
+                .orElseThrow(() -> new NoSuchElementException("That contract no longer exists."));
+        checkParty(contract, userId);
         return toResponse(contract, userId);
     }
 
-    /** The signing link for the person asking, only when it is their turn. */
-    public String signingUrl(Long contractId, Long userId) {
-        Contract contract = requireParty(contractId, userId);
-        refresh(contract);
-
-        if (Contract.SIGNED.equals(contract.getStatus())) {
-            throw new IllegalArgumentException("This contract is already signed by both of you.");
+    @Transactional
+    public ContractResponse sign(Long contractId, Long userId, String fullName, boolean agreed) {
+        Contract contract = requireTurn(contractId, userId);
+        if (!agreed) {
+            throw new IllegalArgumentException("Agree to the contract terms before signing.");
         }
-        if (Contract.DECLINED.equals(contract.getStatus())) {
-            throw new IllegalArgumentException("This contract was declined, so it can't be signed. Create a new one.");
+        String signature = requireText(fullName, 100, "Full name");
+        User signer = requireUser(userId, null, "Log in to sign.");
+        String accountName = trim(signer.getFullName());
+        if (accountName == null) {
+            throw new IllegalArgumentException("Add your full name to your profile before signing.");
         }
-        if (!isTurnOf(contract, userId)) {
-            throw new IllegalArgumentException(Contract.AWAITING_CONTRACTOR.equals(contract.getStatus())
-                    ? "The contractor signs first. You can sign once they have."
-                    : "You have already signed. The customer signs next.");
-        }
-        return Objects.equals(contract.getContractorId(), userId)
-                ? contract.getContractorSigningUrl()
-                : contract.getCustomerSigningUrl();
-    }
-
-    /** Links to the signed PDF and DocuSeal's audit trail, once both have signed. */
-    public SignedFiles signedFiles(Long contractId, Long userId) {
-        Contract contract = requireParty(contractId, userId);
-        refresh(contract);
-        if (!Contract.SIGNED.equals(contract.getStatus())) {
-            throw new IllegalArgumentException("The signed copy is ready once both of you have signed.");
-        }
-        DocusealClient.SubmissionStatus status = docuseal.getSubmission(contract.getDocusealSubmissionId());
-        return new SignedFiles(status.documents(), status.auditLogUrl());
-    }
-
-    private void refresh(Contract contract) {
-        boolean finished = Contract.SIGNED.equals(contract.getStatus()) || Contract.DECLINED.equals(contract.getStatus());
-        if (finished || contract.getDocusealSubmissionId() == null) {
-            return;
+        if (!signature.equalsIgnoreCase(accountName)) {
+            throw new IllegalArgumentException("Enter the full name on your account.");
         }
 
-        DocusealClient.SubmissionStatus status = docuseal.getSubmission(contract.getDocusealSubmissionId());
-        Map<String, DocusealClient.SignerStatus> signers = status.signersByRole();
-        DocusealClient.SignerStatus contractor = signers.get(ContractDocument.CONTRACTOR_ROLE);
-        DocusealClient.SignerStatus customer = signers.get(ContractDocument.CUSTOMER_ROLE);
-
-        contract.setContractorSignedAt(contractor == null ? null : contractor.completedAt());
-        contract.setCustomerSignedAt(customer == null ? null : customer.completedAt());
-
-        boolean declined = "declined".equals(status.status())
-                || (contractor != null && contractor.declinedAt() != null)
-                || (customer != null && customer.declinedAt() != null);
-        if (declined) {
-            contract.setStatus(Contract.DECLINED);
-        } else if (contract.getContractorSignedAt() != null && contract.getCustomerSignedAt() != null) {
-            contract.setStatus(Contract.SIGNED);
-        } else if (contract.getContractorSignedAt() != null) {
+        if (userId.equals(contract.getContractorId())) {
+            contract.setContractorSignature(signature);
+            contract.setContractorSignedAt(Instant.now());
             contract.setStatus(Contract.AWAITING_CUSTOMER);
         } else {
-            contract.setStatus(Contract.AWAITING_CONTRACTOR);
+            contract.setCustomerSignature(signature);
+            contract.setCustomerSignedAt(Instant.now());
+            contract.setStatus(Contract.SIGNED);
         }
-        contractRepository.save(contract);
+        return toResponse(contractRepository.save(contract), userId);
+    }
+
+    @Transactional
+    public ContractResponse decline(Long contractId, Long userId) {
+        Contract contract = requireTurn(contractId, userId);
+        contract.setStatus(Contract.DECLINED);
+        return toResponse(contractRepository.save(contract), userId);
+    }
+
+    private Contract requireTurn(Long contractId, Long userId) {
+        Contract contract = contractRepository.findForSigning(contractId)
+                .orElseThrow(() -> new NoSuchElementException("That contract no longer exists."));
+        checkParty(contract, userId);
+        if (!isTurnOf(contract, userId)) {
+            throw new IllegalArgumentException("This contract is no longer awaiting your signature.");
+        }
+        return contract;
     }
 
     private ContractResponse toResponse(Contract contract, Long viewerId) {
@@ -219,16 +157,10 @@ public class ContractService {
                 || (Contract.AWAITING_CUSTOMER.equals(contract.getStatus()) && Objects.equals(contract.getCustomerId(), userId));
     }
 
-    private Contract requireParty(Long contractId, Long userId) {
-        if (userId == null) {
-            throw new NotAPartyException("Log in to see this contract.");
-        }
-        Contract contract = contractRepository.findById(contractId)
-                .orElseThrow(() -> new NoSuchElementException("That contract no longer exists."));
+    private static void checkParty(Contract contract, Long userId) {
         if (!Objects.equals(contract.getContractorId(), userId) && !Objects.equals(contract.getCustomerId(), userId)) {
             throw new NotAPartyException("Only the contractor and the customer on this contract can open it.");
         }
-        return contract;
     }
 
     private User requireUser(Long id, String role, String missingMessage) {

@@ -27,12 +27,12 @@ class ContractControllerTest {
 
     @Test
     void usesSessionDespiteForgedUserId() throws Exception {
-        when(contracts.signingUrl(12L, 7L)).thenReturn("https://docuseal.com/s/slug");
-        mvc.perform(get("/api/contracts/12/signing-link?userId=9").session(session))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.url").value("https://docuseal.com/s/slug"));
-        verify(contracts).signingUrl(12L, 7L);
-        verify(contracts, never()).signingUrl(12L, 9L);
+        mvc.perform(post("/api/contracts/12/sign?userId=9").session(session)
+                        .header("X-Requested-With", "TradeMon").contentType("application/json")
+                        .content("{\"fullName\":\"Dana Reyes\",\"agreed\":true}"))
+                .andExpect(status().isOk());
+        verify(contracts).sign(12L, 7L, "Dana Reyes", true);
+        verifyNoMoreInteractions(contracts);
     }
 
     @Test

@@ -9,9 +9,7 @@ import com.homeimprove.backend.repository.QuoteRepository;
 import com.homeimprove.backend.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.mockito.ArgumentCaptor;
 
-import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -21,7 +19,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
-/** Contract creation, signing order and who may see what, with DocuSeal faked. */
+/** Contract creation, signing order and who may see what. */
 class ContractServiceTest {
 
     private static final long CONTRACTOR = 2L;
@@ -29,7 +27,6 @@ class ContractServiceTest {
     private static final long STRANGER = 9L;
 
     private ContractRepository contracts;
-    private DocusealClient docuseal;
     private ContractService service;
     private final Map<Long, Contract> saved = new HashMap<>();
 
@@ -37,10 +34,9 @@ class ContractServiceTest {
     void setUp() {
         contracts = mock(ContractRepository.class);
         UserRepository users = mock(UserRepository.class);
-        docuseal = mock(DocusealClient.class);
 
-        User contractor = user(CONTRACTOR, "summit_roofing", "contractor", "roofs@example.com");
-        User customer = user(CUSTOMER, "dana", "customer", null);
+        User contractor = user(CONTRACTOR, "summit_roofing", "contractor", "Taylor Smith");
+        User customer = user(CUSTOMER, "dana", "customer", "Dana Reyes");
         when(users.findById(CONTRACTOR)).thenReturn(Optional.of(contractor));
         when(users.findById(CUSTOMER)).thenReturn(Optional.of(customer));
         when(users.findById(STRANGER)).thenReturn(Optional.of(user(STRANGER, "other", "customer", null)));
@@ -54,20 +50,16 @@ class ContractServiceTest {
         });
         when(contracts.findById(anyLong())).thenAnswer(call -> Optional.ofNullable(saved.get(call.<Long>getArgument(0))));
 
-        when(docuseal.createSubmission(anyString(), anyString(), anyList())).thenReturn(
-                new DocusealClient.CreatedSubmission(77L, Map.of(
-                        "Contractor", "https://docuseal.com/s/contractor-slug",
-                        "Customer", "https://docuseal.com/s/customer-slug")));
-
-        service = new ContractService(contracts, users, mock(QuoteRepository.class), docuseal);
+        when(contracts.findForSigning(anyLong())).thenAnswer(call -> Optional.ofNullable(saved.get(call.<Long>getArgument(0))));
+        service = new ContractService(contracts, users, mock(QuoteRepository.class));
     }
 
-    private static User user(long id, String username, String role, String email) {
+    private static User user(long id, String username, String role, String name) {
         User user = new User();
         user.setId(id);
         user.setUsername(username);
         user.setRole(role);
-        user.setEmail(email);
+        user.setFullName(name);
         return user;
     }
 
@@ -85,48 +77,8 @@ class ContractServiceTest {
         return request;
     }
 
-    private void signerStatus(Instant contractorSigned, Instant customerSigned) {
-        when(docuseal.getSubmission(77L)).thenReturn(new DocusealClient.SubmissionStatus(
-                customerSigned == null ? "pending" : "completed",
-                Map.of("Contractor", new DocusealClient.SignerStatus(contractorSigned, null),
-                        "Customer", new DocusealClient.SignerStatus(customerSigned, null)),
-                List.of(new DocusealClient.Document("contract", "https://docuseal.com/file/signed.pdf")),
-                "https://docuseal.com/file/audit.pdf"));
-    }
-
     @Test
-    void createSendsContractorFirstAndCleansTerms() {
-        ContractResponse response = service.create(CONTRACTOR, request());
-
-        @SuppressWarnings("unchecked")
-        ArgumentCaptor<List<DocusealClient.Signer>> signers = ArgumentCaptor.forClass(List.class);
-        ArgumentCaptor<String> html = ArgumentCaptor.forClass(String.class);
-        verify(docuseal).createSubmission(anyString(), html.capture(), signers.capture());
-
-        assertEquals(List.of("Contractor", "Customer"), signers.getValue().stream().map(DocusealClient.Signer::role).toList());
-        assertEquals("roofs@example.com", signers.getValue().get(0).email());
-        assertTrue(html.getValue().contains("&lt;b&gt;and&lt;/b&gt;"), "typed text must be escaped");
-        assertTrue(html.getValue().contains("$4,500.50"));
-
-        assertEquals(List.of("Half paid at start.", "Balance on completion."), response.getTerms());
-        assertEquals(Contract.AWAITING_CONTRACTOR, response.getStatus());
-        assertTrue(response.isYourTurn());
-        assertEquals("https://docuseal.com/s/contractor-slug", saved.get(100L).getContractorSigningUrl());
-    }
-
-    @Test
-    void typedFieldTagsCannotAddSigningFields() {
-        ContractRequest request = request();
-        request.setDescription("<signature-field role=\"Customer\"></signature-field>");
-        service.create(CONTRACTOR, request);
-
-        ArgumentCaptor<String> html = ArgumentCaptor.forClass(String.class);
-        verify(docuseal).createSubmission(anyString(), html.capture(), anyList());
-        assertEquals(2, html.getValue().split("<signature-field ", -1).length - 1);
-    }
-
-    @Test
-    void badInputIsRejectedBeforeDocusealIsCalled() {
+    void rejectsInvalidContractFields() {
         ContractRequest cost = request();
         cost.setCost("-5");
         assertThrows(IllegalArgumentException.class, () -> service.create(CONTRACTOR, cost));
@@ -139,46 +91,46 @@ class ContractServiceTest {
         customer.setCustomerUsername("nobody");
         assertThrows(IllegalArgumentException.class, () -> service.create(CONTRACTOR, customer));
 
-        verify(docuseal, never()).createSubmission(anyString(), anyString(), anyList());
+        verify(contracts, never()).save(any());
     }
 
     @Test
-    void customerSignsOnlyAfterContractor() {
-        service.create(CONTRACTOR, request());
-
-        signerStatus(null, null);
-        assertThrows(IllegalArgumentException.class, () -> service.signingUrl(100L, CUSTOMER));
-        assertEquals("https://docuseal.com/s/contractor-slug", service.signingUrl(100L, CONTRACTOR));
-
-        signerStatus(Instant.parse("2026-10-26T15:00:00Z"), null);
-        assertEquals(Contract.AWAITING_CUSTOMER, service.get(100L, CUSTOMER).getStatus());
-        assertEquals("https://docuseal.com/s/customer-slug", service.signingUrl(100L, CUSTOMER));
-        assertThrows(IllegalArgumentException.class, () -> service.signingUrl(100L, CONTRACTOR));
-        assertThrows(IllegalArgumentException.class, () -> service.signedFiles(100L, CUSTOMER));
-
-        signerStatus(Instant.parse("2026-10-26T15:00:00Z"), Instant.parse("2026-10-26T16:00:00Z"));
-        assertEquals(Contract.SIGNED, service.get(100L, CONTRACTOR).getStatus());
-        assertEquals("https://docuseal.com/file/signed.pdf", service.signedFiles(100L, CUSTOMER).documents().get(0).url());
-    }
-
-    @Test
-    void listShowsTheLatestStatusAndSurvivesDocusealBeingDown() {
-        service.create(CONTRACTOR, request());
-        when(contracts.findByCustomerIdOrderByIdDesc(CUSTOMER)).thenReturn(List.of(saved.get(100L)));
-
-        signerStatus(Instant.parse("2026-10-26T15:00:00Z"), null);
-        assertEquals(Contract.AWAITING_CUSTOMER, service.listFor(CUSTOMER).get(0).getStatus());
-
-        when(docuseal.getSubmission(77L)).thenThrow(new IllegalStateException("Could not reach DocuSeal."));
-        assertEquals(Contract.AWAITING_CUSTOMER, service.listFor(CUSTOMER).get(0).getStatus());
-    }
-
-    @Test
-    void someoneElseCannotOpenTheContractOrItsSigningLink() {
-        service.create(CONTRACTOR, request());
-
+    void validatesBeforeSavingAndUsesAccountName() {
+        ContractResponse created = service.create(CONTRACTOR, request());
+        assertEquals(List.of("Half paid at start.", "Balance on completion."), created.getTerms());
+        assertTrue(created.isYourTurn());
+        assertThrows(IllegalArgumentException.class, () -> service.sign(100L, CONTRACTOR, "Summit Roofing", true));
+        assertThrows(IllegalArgumentException.class, () -> service.sign(100L, CONTRACTOR, " ", true));
+        assertThrows(IllegalArgumentException.class, () -> service.sign(100L, CONTRACTOR, "Taylor Smith", false));
+        assertThrows(ContractService.NotAPartyException.class, () -> service.sign(100L, STRANGER, "Taylor Smith", true));
         assertThrows(ContractService.NotAPartyException.class, () -> service.get(100L, STRANGER));
-        assertThrows(ContractService.NotAPartyException.class, () -> service.signingUrl(100L, STRANGER));
-        assertThrows(ContractService.NotAPartyException.class, () -> service.signedFiles(100L, STRANGER));
+        assertNull(service.get(100L, CONTRACTOR).getContractorSignedAt());
+        verify(contracts, times(1)).save(any());
+    }
+
+    @Test
+    void savesBothSignaturesOnceInOrder() {
+        service.create(CONTRACTOR, request());
+        assertThrows(IllegalArgumentException.class, () -> service.sign(100L, CUSTOMER, "Dana Reyes", true));
+        ContractResponse first = service.sign(100L, CONTRACTOR, "  TAYLOR Smith  ", true);
+        assertEquals(Contract.AWAITING_CUSTOMER, first.getStatus());
+        assertNotNull(first.getContractorSignedAt());
+        assertThrows(IllegalArgumentException.class, () -> service.sign(100L, CONTRACTOR, "Taylor Smith", true));
+        service.sign(100L, CUSTOMER, "Dana Reyes", true);
+        assertThrows(IllegalArgumentException.class, () -> service.sign(100L, CUSTOMER, "Dana Reyes", true));
+        ContractResponse reopened = service.get(100L, CUSTOMER);
+        assertEquals("TAYLOR Smith", reopened.getContractorSignature());
+        assertEquals(first.getContractorSignedAt(), reopened.getContractorSignedAt());
+        assertEquals("Dana Reyes", reopened.getCustomerSignature());
+        assertNotNull(reopened.getCustomerSignedAt());
+        assertEquals(Contract.SIGNED, reopened.getStatus());
+        assertFalse(reopened.isYourTurn());
+    }
+
+    @Test
+    void declinedContractCannotBeSigned() {
+        service.create(CONTRACTOR, request());
+        service.decline(100L, CONTRACTOR);
+        assertThrows(IllegalArgumentException.class, () -> service.sign(100L, CONTRACTOR, "Taylor Smith", true));
     }
 }

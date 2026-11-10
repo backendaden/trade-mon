@@ -11,13 +11,6 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 
-/**
- * A contract between a contractor and a customer, signed through DocuSeal.
- *
- * The contractor signs first, then the customer. The two signing URLs are
- * secrets: anyone holding one can sign as that party, so they never leave the
- * server except to the party they belong to, and only when it is their turn.
- */
 @Entity
 @Table(name = "contracts")
 public class Contract {
@@ -41,9 +34,8 @@ public class Contract {
     private String terms;
     private String status;
 
-    private Long docusealSubmissionId;
-    private String contractorSigningUrl;
-    private String customerSigningUrl;
+    private String contractorSignature;
+    private String customerSignature;
     private Instant contractorSignedAt;
     private Instant customerSignedAt;
     private Instant createdAt;
@@ -99,14 +91,11 @@ public class Contract {
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }
 
-    public Long getDocusealSubmissionId() { return docusealSubmissionId; }
-    public void setDocusealSubmissionId(Long docusealSubmissionId) { this.docusealSubmissionId = docusealSubmissionId; }
+    public String getContractorSignature() { return contractorSignature; }
+    public void setContractorSignature(String signature) { this.contractorSignature = signature; }
 
-    public String getContractorSigningUrl() { return contractorSigningUrl; }
-    public void setContractorSigningUrl(String contractorSigningUrl) { this.contractorSigningUrl = contractorSigningUrl; }
-
-    public String getCustomerSigningUrl() { return customerSigningUrl; }
-    public void setCustomerSigningUrl(String customerSigningUrl) { this.customerSigningUrl = customerSigningUrl; }
+    public String getCustomerSignature() { return customerSignature; }
+    public void setCustomerSignature(String signature) { this.customerSignature = signature; }
 
     public Instant getContractorSignedAt() { return contractorSignedAt; }
     public void setContractorSignedAt(Instant contractorSignedAt) { this.contractorSignedAt = contractorSignedAt; }

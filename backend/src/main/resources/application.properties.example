@@ -8,8 +8,3 @@ spring.servlet.multipart.max-file-size=5MB
 spring.servlet.multipart.max-request-size=30MB
 # Where uploaded work photos are stored (relative to where the backend runs). Not served directly.
 app.uploads.dir=uploads/work-photos
-# E-signing through DocuSeal. Put the key in the DOCUSEAL_API_KEY environment variable, never in this file.
-# A free test-mode key comes from https://console.docuseal.com/api (test documents are not legally binding).
-docuseal.api-key=${DOCUSEAL_API_KEY:}
-# EU accounts use https://api.docuseal.eu
-docuseal.base-url=${DOCUSEAL_BASE_URL:https://api.docuseal.com}
