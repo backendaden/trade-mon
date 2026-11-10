@@ -1,0 +1,25 @@
+# ZIP code, latitude, longitude (approximate centre of the ZIP area).
+# Used by ZipLocator to turn two ZIP codes into a distance in miles.
+# Add rows here, or replace the file with a full ZIP list (for example the
+# free US Census ZCTA gazetteer) in the same "zip,lat,lon" format.
+# Lines that start with # and blank lines are ignored.
+16001,40.8607,-79.9000
+16002,40.8830,-79.9030
+16023,40.7500,-79.9900
+16033,40.7760,-80.0510
+16046,40.7000,-80.0100
+16055,40.7500,-79.7000
+16056,40.6850,-79.8100
+16057,41.0640,-80.0500
+16059,40.6700,-79.9400
+16066,40.6850,-80.1070
+16127,41.1540,-80.0900
+15090,40.6130,-80.0780
+15101,40.5900,-79.9600
+15143,40.5400,-80.1700
+15201,40.4700,-79.9600
+15222,40.4500,-80.0000
+15237,40.5600,-80.0100
+15601,40.3100,-79.5400
+16101,40.9900,-80.3500
+16801,40.7900,-77.8600

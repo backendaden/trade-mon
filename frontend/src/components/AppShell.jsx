@@ -17,6 +17,7 @@ const NAV = {
     { to: '/contracts', label: 'Contracts', icon: 'contract' },
     { to: '/projects', label: 'My projects', icon: 'folder' },
     { to: '/find-matches', label: 'Matches', icon: 'people' },
+    { to: '/match-history', label: 'Match history', icon: 'clock' },
     { to: '/favorites', label: 'Saved', icon: 'bookmark', count: 'favorites' },
     { to: '/quotes', label: 'Quotes', icon: 'receipt', count: 'quotes' },
     { to: '/schedule', label: 'Schedule', icon: 'calendar' },

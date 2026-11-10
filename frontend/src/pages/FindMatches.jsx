@@ -4,16 +4,39 @@ import AppShell from '../components/AppShell';
 import MatchScore from '../components/MatchScore';
 import ContractorComparison from '../components/ContractorComparison';
 import MatchBreakdown from '../components/MatchBreakdown';
+import MatchControls from '../components/MatchControls';
+import MatchPipeline from '../components/MatchPipeline';
 import { hasNumber, matchCriteria, textValue } from '../components/matchDetails';
+import { DEFAULT_WEIGHTS, normalizeWeights, rescore, sameWeights } from '../js/matchMath';
 import './FindMatches.css';
 
 const TRADES = ['General Carpentry', 'Electrical', 'Plumbing', 'HVAC', 'Tiling/Flooring'];
 
 const CUSTOMER_TABS = [
   { to: '/find-matches', label: 'Matches' },
+  { to: '/match-history', label: 'Match history' },
   { to: '/favorites', label: 'Saved', count: 'favorites' },
   { to: '/quotes', label: 'Quotes', count: 'quotes' },
 ];
+
+/** Runs the matching process on the server. Sends the login cookie so the run can be saved to the user's history. */
+async function requestRun({ trade, zip, description, radius, sort, weights }) {
+  const params = new URLSearchParams({
+    trade, zip, sort,
+    wDistance: weights.distance, wSkills: weights.skills, wExperience: weights.experience,
+    wRating: weights.rating, wTrack: weights.trackRecord,
+  });
+  if (description && description.trim()) params.set('description', description.trim());
+  if (radius) params.set('radius', radius);
+
+  const response = await fetch(`http://localhost:8080/api/match/run?${params}`, {
+    credentials: 'include',
+    headers: { 'X-Requested-With': 'TradeMon' },
+  });
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(body.message || 'That search could not be run. Check the ZIP code and try again.');
+  return body;
+}
 
 function FindMatches() {
   const { state } = useLocation();
@@ -24,7 +47,11 @@ function FindMatches() {
 
   const [trade, setTrade] = useState(TRADES[0]);
   const [zip, setZip] = useState('');
-  const [results, setResults] = useState([]);
+  const [description, setDescription] = useState('');
+  const [radius, setRadius] = useState('');
+  const [sort, setSort] = useState('score');
+  const [weights, setWeights] = useState({ ...DEFAULT_WEIGHTS });
+  const [run, setRun] = useState(null);
   const [error, setError] = useState('');
   const [searched, setSearched] = useState(false);
   const [searching, setSearching] = useState(false);
@@ -37,6 +64,12 @@ function FindMatches() {
   const [selectedIds, setSelectedIds] = useState([]);
   const [comparing, setComparing] = useState(false);
   const compareButton = useRef(null);
+  // The server's scores are re-weighted in the browser as the sliders move, so the ranking updates instantly.
+  const skillsUsed = run ? run.skillsUsed : Boolean(description.trim());
+  const results = run
+    ? rescore(run.results, weights, run.skillsUsed, sort)
+    : [];
+  const weightsChanged = run ? !sameWeights(normalizeWeights(weights, run.skillsUsed), run.appliedWeights) : false;
   const selectedContractors = results.filter((r) => selectedIds.includes(r.contractorId));
 
   const toggleSelection = (id) => {
@@ -79,33 +112,40 @@ function FindMatches() {
       setSearching(true);
       setSelectedIds([]);
       setComparing(false);
-      setResults([]);
+      setRun(null);
       setSearched(false);
+      setError('');
       try {
-        const [projectResponse, matchResponse] = await Promise.all([
-          fetch(`http://localhost:8080/api/project-requests/${projectId}`),
-          fetch(`http://localhost:8080/api/project-requests/${projectId}/matches`),
-        ]);
+        const projectResponse = await fetch(`http://localhost:8080/api/project-requests/${projectId}`);
         const projectBody = await projectResponse.json();
-        const matchBody = await matchResponse.json();
         if (!active) return;
 
-        if (projectResponse.ok) {
-          setProject(projectBody);
-          setTrade(projectBody.trade);
-          setZip(projectBody.location);
-        } else {
+        if (!projectResponse.ok) {
           setError(projectBody.message || 'That project could not be loaded.');
+          return;
         }
 
-        if (matchResponse.ok) {
-          setResults(matchBody);
-          setSearched(true);
-        } else {
-          setError(matchBody.message || 'Matching could not run for that project.');
-        }
-      } catch {
-        if (active) setError('Could not reach the server. Make sure the backend is running on port 8080.');
+        setProject(projectBody);
+        setTrade(projectBody.trade);
+        setZip(projectBody.location);
+        setDescription(projectBody.description || '');
+
+        // The saved request supplies the trade, location and description; the ranking comes from the server.
+        const result = await requestRun({
+          trade: projectBody.trade,
+          zip: projectBody.location,
+          description: projectBody.description,
+          radius: '',
+          sort: 'score',
+          weights: DEFAULT_WEIGHTS,
+        });
+        if (!active) return;
+        setRun(result);
+        setSearched(true);
+      } catch (err) {
+        if (active) setError(err.message && err.message !== 'Failed to fetch'
+          ? err.message
+          : 'Could not reach the server. Make sure the backend is running on port 8080.');
       } finally {
         if (active) setSearching(false);
       }
@@ -133,24 +173,18 @@ function FindMatches() {
     setSearching(true);
     setSelectedIds([]);
     setComparing(false);
-    setResults([]);
+    setRun(null);
     setSearched(false);
 
     try {
-      const response = await fetch(
-        `http://localhost:8080/api/match?trade=${encodeURIComponent(trade)}&zip=${encodeURIComponent(zip)}`
-      );
-
-      if (response.ok) {
-        const data = await response.json();
-        setResults(data);
-        setSearched(true);
-        setSubmittedIds([]);
-      } else {
-        setError('That search could not be run. Check the ZIP code and try again.');
-      }
-    } catch {
-      setError('Could not reach the server. Make sure the backend is running on port 8080.');
+      const result = await requestRun({ trade, zip, description, radius, sort, weights });
+      setRun(result);
+      setSearched(true);
+      setSubmittedIds([]);
+    } catch (err) {
+      setError(err.message && err.message !== 'Failed to fetch'
+        ? err.message
+        : 'Could not reach the server. Make sure the backend is running on port 8080.');
     } finally {
       setSearching(false);
     }
@@ -183,18 +217,15 @@ function FindMatches() {
   };
 
   const handleRate = async (contractorId, stars) => {
-    // Use the logged-in customer when the page was reached from the sidebar.
-    // Opened directly there is no user in router state, so this falls back to
-    // the placeholder id the page shipped with. Both go away once auth exists.
-    const ratingCustomerId = user?.id ?? 5;
-
+    setSaveError('');
     try {
+      // The server takes the customer from the login session, so only the contractor, stars and comment are sent.
       const response = await fetch('http://localhost:8080/api/ratings', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'TradeMon' },
         body: JSON.stringify({
           contractorId,
-          customerId: ratingCustomerId,
           stars,
           comment: reviews[contractorId]?.trim() || null,
         }),
@@ -202,9 +233,12 @@ function FindMatches() {
 
       if (response.ok) {
         setSubmittedIds((prev) => [...prev, contractorId]);
+      } else {
+        const body = await response.json().catch(() => ({}));
+        setSaveError(body.message || 'Your rating could not be saved. Try again.');
       }
-    } catch (err) {
-      console.error('Rating failed', err);
+    } catch {
+      setSaveError('Could not reach the server. Make sure the backend is running on port 8080.');
     }
   };
 
@@ -265,6 +299,31 @@ function FindMatches() {
             </div>
           </div>
 
+          <div className="field">
+            <label htmlFor="description">Describe the job (optional)</label>
+            <textarea
+              id="description"
+              rows="3"
+              maxLength="1000"
+              placeholder="For example: the roof leaks over the kitchen and some shingles are missing"
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              readOnly={Boolean(project)}
+            />
+            <p className="field-hint">
+              {project
+                ? 'This comes from your saved project.'
+                : 'Skills and bios are compared with these words. Leave it blank to rank on the other criteria only.'}
+            </p>
+          </div>
+
+          <MatchControls
+            weights={weights} onWeights={setWeights}
+            radius={radius} onRadius={setRadius}
+            sort={sort} onSort={setSort}
+            skillsUsed={skillsUsed}
+          />
+
           {error && <p className="form-error" role="alert">{error}</p>}
 
           <button type="submit" className="btn btn-primary" disabled={searching}>
@@ -275,9 +334,15 @@ function FindMatches() {
 
       {saveError && <p className="form-error" role="alert">{saveError}</p>}
 
+      {run && <MatchPipeline run={{ ...run, results }} />}
+
       {searched && results.length === 0 && (
         <div className="card">
-          <p className="empty">No contractors found for that trade.</p>
+          <p className="empty">
+            {run && run.candidates > 0
+              ? 'No contractors are inside that radius. Try a wider one.'
+              : 'No contractors found for that trade.'}
+          </p>
         </div>
       )}
 
@@ -316,7 +381,12 @@ function FindMatches() {
             }} />
           )}
 
-          <p className="field-hint">Results and overall scores come from the matching service. Ratings may include its neutral default when no reviews exist; review counts are not supplied.</p>
+          {weightsChanged && (
+            <p className="match-preview" role="status">
+              Preview with your weights. Press Find matches to run this ranking again and save it.
+            </p>
+          )}
+          <p className="field-hint">Results and scores come from the matching service. Reviews are smoothed so one review cannot swing a score, and credentials are shown but never scored.</p>
           <div className="card-list">
             {results.map((r) => (
               <article className="card" key={r.contractorId}>
@@ -333,7 +403,13 @@ function FindMatches() {
                     <div className="match-head">
                       <span className="avatar" aria-hidden="true">{textValue(r.username).charAt(0).toUpperCase()}</span>
                       <h2>{textValue(r.username)}</h2>
+                      <span className="rank-badge">Rank {r.rank}</span>
                     </div>
+                    <p className="match-explanation">
+                      {weightsChanged
+                        ? `With your weights: rank ${r.rank}, ${r.matchScore} out of 100.`
+                        : r.explanation}
+                    </p>
 
                     <dl className="match-meta">
                       <div><dt>Trade</dt><dd>{textValue(r.trade)}</dd></div>
@@ -342,7 +418,7 @@ function FindMatches() {
                         <div key={criterion.key}><dt>{criterion.label}</dt><dd>{criterion.value}</dd></div>
                       ))}
                     </dl>
-                    <MatchBreakdown contractor={r} />
+                    <MatchBreakdown contractor={r} weights={normalizeWeights(weights, run.skillsUsed)} />
 
                     {r.skills?.length > 0 && (
                       <div className="match-skills">

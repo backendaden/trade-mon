@@ -1,6 +1,7 @@
 package com.homeimprove.backend.model;
 
 import java.util.List;
+import java.util.Map;
 
 public class MatchResult {
 
@@ -9,6 +10,7 @@ public class MatchResult {
     private String trade;
     private String serviceArea;
     private Integer experienceYears;
+    /** The plain average of this contractor's stars, or null when there are no reviews yet. */
     private Double averageRating;
     private Double matchScore;
 
@@ -22,6 +24,23 @@ public class MatchResult {
     // What the contractor says they are good at, and which of those the project's description mentions.
     private List<String> skills;
     private List<String> matchedSkills;
+
+    // How the score was made. All of these come from MatchingService.
+    /** Position in the results the customer is looking at (1 = best). */
+    private Integer rank;
+    /** Miles between the customer's ZIP and the contractor's service area, when both ZIPs are known. */
+    private Double distanceMiles;
+    /** True when a ZIP had no known location and distance was estimated from the ZIP numbers. */
+    private boolean distanceEstimated;
+    private Integer reviewCount;
+    /** Quotes this contractor has had accepted on TRADE-MON. */
+    private Integer acceptedJobs;
+    /** Each criterion's own score, 0 to 100, before weighting. */
+    private Map<String, Double> criterionScores;
+    /** Each criterion's weighted points. They add up to matchScore (give or take rounding). */
+    private Map<String, Double> scoreContributions;
+    /** One plain-English sentence on why this contractor ranked where they did. */
+    private String explanation;
 
     public Long getContractorId() { return contractorId; }
     public void setContractorId(Long contractorId) { this.contractorId = contractorId; }
@@ -61,4 +80,28 @@ public class MatchResult {
 
     public List<String> getMatchedSkills() { return matchedSkills; }
     public void setMatchedSkills(List<String> matchedSkills) { this.matchedSkills = matchedSkills; }
+
+    public Integer getRank() { return rank; }
+    public void setRank(Integer rank) { this.rank = rank; }
+
+    public Double getDistanceMiles() { return distanceMiles; }
+    public void setDistanceMiles(Double distanceMiles) { this.distanceMiles = distanceMiles; }
+
+    public boolean isDistanceEstimated() { return distanceEstimated; }
+    public void setDistanceEstimated(boolean distanceEstimated) { this.distanceEstimated = distanceEstimated; }
+
+    public Integer getReviewCount() { return reviewCount; }
+    public void setReviewCount(Integer reviewCount) { this.reviewCount = reviewCount; }
+
+    public Integer getAcceptedJobs() { return acceptedJobs; }
+    public void setAcceptedJobs(Integer acceptedJobs) { this.acceptedJobs = acceptedJobs; }
+
+    public Map<String, Double> getCriterionScores() { return criterionScores; }
+    public void setCriterionScores(Map<String, Double> criterionScores) { this.criterionScores = criterionScores; }
+
+    public Map<String, Double> getScoreContributions() { return scoreContributions; }
+    public void setScoreContributions(Map<String, Double> scoreContributions) { this.scoreContributions = scoreContributions; }
+
+    public String getExplanation() { return explanation; }
+    public void setExplanation(String explanation) { this.explanation = explanation; }
 }

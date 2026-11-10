@@ -1,0 +1,48 @@
+package com.homeimprove.backend.model;
+
+import com.homeimprove.backend.service.MatchWeights;
+import com.homeimprove.backend.service.ProjectRequestService;
+
+import java.util.List;
+import java.util.regex.Pattern;
+
+/**
+ * What a customer asks the matching process for. {@link #validated()} is the
+ * single place every input is checked and cleaned, so nothing odd reaches the
+ * database or the report files.
+ */
+public record MatchQuery(String trade, String zip, String description, MatchWeights weights,
+                         Integer radiusMiles, String sort) {
+
+    public static final List<String> SORTS = List.of("score", "distance", "rating", "experience");
+    public static final int MAX_DESCRIPTION = 1000;
+    public static final int MAX_RADIUS_MILES = 500;
+    private static final Pattern ZIP = Pattern.compile("\\d{5}");
+
+    public MatchQuery validated() {
+        String cleanTrade = trade == null ? "" : trade.trim();
+        if (!ProjectRequestService.TRADES.contains(cleanTrade)) {
+            throw new IllegalArgumentException("Choose one of these trades: " + String.join(", ", ProjectRequestService.TRADES) + ".");
+        }
+        String cleanZip = zip == null ? "" : zip.trim();
+        if (!ZIP.matcher(cleanZip).matches()) {
+            throw new IllegalArgumentException("Enter a 5-digit ZIP code.");
+        }
+        String cleanDescription = description == null ? null : description.replaceAll("[\\p{Cntrl}&&[^\\n\\r\\t]]", "").trim();
+        if (cleanDescription != null && cleanDescription.length() > MAX_DESCRIPTION) {
+            throw new IllegalArgumentException("Keep the project description to " + MAX_DESCRIPTION + " characters or fewer.");
+        }
+        if (cleanDescription != null && cleanDescription.isEmpty()) {
+            cleanDescription = null;
+        }
+        if (radiusMiles != null && (radiusMiles < 1 || radiusMiles > MAX_RADIUS_MILES)) {
+            throw new IllegalArgumentException("The search radius must be from 1 to " + MAX_RADIUS_MILES + " miles.");
+        }
+        String cleanSort = sort == null || sort.isBlank() ? "score" : sort.trim().toLowerCase();
+        if (!SORTS.contains(cleanSort)) {
+            throw new IllegalArgumentException("Sort by one of: " + String.join(", ", SORTS) + ".");
+        }
+        MatchWeights cleanWeights = (weights == null ? MatchWeights.defaults() : weights).validated();
+        return new MatchQuery(cleanTrade, cleanZip, cleanDescription, cleanWeights, radiusMiles, cleanSort);
+    }
+}

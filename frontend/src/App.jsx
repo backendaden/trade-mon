@@ -6,6 +6,7 @@ import Signup from './pages/Signup';
 import Login from './pages/Login';
 import Welcome from './pages/Welcome';
 import FindMatches from './pages/FindMatches';
+import MatchHistory from './pages/MatchHistory';
 import MaterialEstimate from './pages/MaterialEstimate';
 import MaterialEstimateView from './pages/MaterialEstimateView';
 import ContractReview from './pages/ContractReview';
@@ -32,6 +33,7 @@ function App() {
       <Route path="/login/:role" element={<Login />} />
       <Route path="/welcome" element={<Welcome />} />
       <Route path="/find-matches" element={<FindMatches />} />
+      <Route path="/match-history" element={<MatchHistory />} />
       <Route path="/material-estimate" element={<MaterialEstimate />} />
       <Route path="/material-estimates" element={<MaterialEstimateView />} />
       <Route path="/contracts" element={<Contracts />} />

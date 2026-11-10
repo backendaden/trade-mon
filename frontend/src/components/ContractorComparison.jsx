@@ -5,17 +5,18 @@ export default function ContractorComparison({ contractors, onClose }) {
   const heading = useRef(null);
   useEffect(() => { heading.current?.focus(); }, []);
 
-  const rows = [
-    { label: 'Trade', value: (c) => textValue(c.trade) },
-    { label: 'Service area', value: (c) => textValue(c.serviceArea) },
-    ...['Distance', 'Experience', 'Rating'].map((label, index) => ({
-      label, value: (c) => matchCriteria(c)[index].value,
-    })),
-    { label: 'Overall match score', value: (c) => numberValue(c.matchScore, ' out of 100') },
-    ...['Distance', 'Experience', 'Rating'].map((label, index) => ({
-      label: `${label} contribution`, value: (c) => matchCriteria(c)[index].contribution,
-    })),
-  ];
+  const criteria = contractors.map((c) => matchCriteria(c));
+  const labels = criteria[0].map((criterion) => criterion.label);
+
+  // The contractor with the most points on a row gets a text marker, so the best one is clear without colour.
+  const bestIndex = (rowIndex) => {
+    const points = criteria.map((list) => list[rowIndex].points ?? -1);
+    const best = Math.max(...points);
+    return best > 0 && points.filter((p) => p === best).length === 1 ? points.indexOf(best) : -1;
+  };
+
+  const overall = contractors.map((c) => c.matchScore ?? -1);
+  const bestOverall = Math.max(...overall);
 
   return (
     <section className="card contractor-comparison" aria-labelledby="comparison-heading">
@@ -30,15 +31,37 @@ export default function ContractorComparison({ contractors, onClose }) {
             <th scope="col">Matching information</th>
             {contractors.map((c) => <th scope="col" key={c.contractorId}>{textValue(c.username)}</th>)}
           </tr></thead>
-          <tbody>{rows.map((row) => (
-            <tr key={row.label}>
-              <th scope="row">{row.label}</th>
-              {contractors.map((c) => <td key={c.contractorId}>{row.value(c)}</td>)}
+          <tbody>
+            <tr><th scope="row">Trade</th>{contractors.map((c) => <td key={c.contractorId}>{textValue(c.trade)}</td>)}</tr>
+            <tr><th scope="row">Service area</th>{contractors.map((c) => <td key={c.contractorId}>{textValue(c.serviceArea)}</td>)}</tr>
+            <tr><th scope="row">Rank in these results</th>{contractors.map((c) => <td key={c.contractorId}>{numberValue(c.rank, '')}</td>)}</tr>
+            <tr>
+              <th scope="row">Overall match score</th>
+              {contractors.map((c, i) => (
+                <td key={c.contractorId}>
+                  {numberValue(c.matchScore, ' out of 100')}
+                  {overall[i] === bestOverall && contractors.length > 1 ? ' (highest)' : ''}
+                </td>
+              ))}
             </tr>
-          ))}</tbody>
+            {labels.map((label, rowIndex) => (
+              <tr key={label}>
+                <th scope="row">{label}</th>
+                {criteria.map((list, i) => (
+                  <td key={contractors[i].contractorId}>
+                    <span>{list[rowIndex].value}</span>
+                    <br />
+                    <span className="field-hint">
+                      {list[rowIndex].contribution}{bestIndex(rowIndex) === i ? ' (most on this row)' : ''}
+                    </span>
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
         </table>
       </div>
-      <p className="field-hint">Contributions are weighted points toward the overall score. Not available means the matching service did not supply that detail; it does not mean zero. Service area is not a measured distance.</p>
+      <p className="field-hint">Points are the weighted share each part adds to the overall score. Not available means the matching service did not supply that detail; it does not mean zero.</p>
     </section>
   );
 }

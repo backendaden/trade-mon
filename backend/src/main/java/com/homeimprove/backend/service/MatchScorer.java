@@ -1,0 +1,110 @@
+package com.homeimprove.backend.service;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+/**
+ * The scoring rules for one contractor, as small pure functions.
+ *
+ * Every rule turns a fact about a contractor into a score from 0 to 100.
+ * {@link #combine} then multiplies each score by its weight (a percentage)
+ * and adds them up, so a contractor's final score is also out of 100 and each
+ * criterion's "points" are exactly what it added to that total.
+ *
+ *   distance     100 at 0 miles, falling in a straight line to 0 at 50 miles
+ *   experience   years of experience, capped at 20 years = 100
+ *   rating       average stars, pulled toward 3.0 until there are several reviews
+ *   track record accepted quotes (jobs won) on TRADE-MON, capped at 10 jobs = 100
+ *   skills       see SkillMatcher
+ */
+public final class MatchScorer {
+
+    /** A contractor this far away or farther scores 0 for distance. */
+    public static final double SCORING_MILES = 50;
+    public static final int EXPERIENCE_CAP_YEARS = 20;
+    public static final int TRACK_RECORD_CAP_JOBS = 10;
+
+    /** The rating prior: with no reviews a contractor counts as 3.0 stars, worth 3 reviews of weight. */
+    public static final double RATING_PRIOR_STARS = 3.0;
+    public static final double RATING_PRIOR_WEIGHT = 3;
+
+    private MatchScorer() {
+    }
+
+    /** 100 at the customer's door, 0 at {@link #SCORING_MILES} or more. */
+    public static double distanceScore(double miles) {
+        if (miles < 0 || Double.isNaN(miles)) {
+            return 0;
+        }
+        return Math.max(0, 100 * (1 - miles / SCORING_MILES));
+    }
+
+    /**
+     * Used only when a ZIP has no known location: the older estimate based on
+     * how close the two ZIP numbers are (100 minus the difference). Not a real distance.
+     */
+    public static double estimatedDistanceScore(String customerZip, String contractorZip) {
+        try {
+            int difference = Math.abs(Integer.parseInt(customerZip.trim()) - Integer.parseInt(contractorZip.trim()));
+            return Math.max(100 - difference, 0);
+        } catch (RuntimeException e) {
+            return 0;
+        }
+    }
+
+    public static double experienceScore(Integer years) {
+        if (years == null || years < 0) {
+            return 0;
+        }
+        return Math.min(years, EXPERIENCE_CAP_YEARS) / (double) EXPERIENCE_CAP_YEARS * 100;
+    }
+
+    /**
+     * Average stars, but a single review cannot swing the score: the contractor
+     * starts at the prior (3.0 stars, as if they already had 3 reviews) and real
+     * reviews move it from there. Five 5-star reviews beat one 5-star review.
+     */
+    public static double smoothedStars(double starSum, int reviewCount) {
+        return (RATING_PRIOR_STARS * RATING_PRIOR_WEIGHT + starSum) / (RATING_PRIOR_WEIGHT + reviewCount);
+    }
+
+    public static double ratingScore(double starSum, int reviewCount) {
+        return smoothedStars(starSum, reviewCount) / 5.0 * 100;
+    }
+
+    public static double trackRecordScore(int acceptedJobs) {
+        if (acceptedJobs <= 0) {
+            return 0;
+        }
+        return Math.min(acceptedJobs, TRACK_RECORD_CAP_JOBS) / (double) TRACK_RECORD_CAP_JOBS * 100;
+    }
+
+    /**
+     * Weighted points for each criterion (score x weight / 100), keyed by
+     * criterion name. The weights are scaled to add up to 100 first, so the
+     * points add up to the final score.
+     */
+    public static Map<String, Double> combine(MatchWeights weights, Map<String, Double> criterionScores) {
+        MatchWeights w = weights.normalized();
+        double[] values = w.toArray();
+        Map<String, Double> points = new LinkedHashMap<>();
+        for (int i = 0; i < MatchWeights.KEYS.size(); i++) {
+            String key = MatchWeights.KEYS.get(i);
+            double score = criterionScores.getOrDefault(key, 0.0);
+            points.put(key, score * values[i] / 100.0);
+        }
+        return points;
+    }
+
+    public static double sum(Map<String, Double> points) {
+        double total = 0;
+        for (double value : points.values()) {
+            total += value;
+        }
+        return total;
+    }
+
+    public static double round1(double value) {
+        return Math.round(value * 10.0) / 10.0;
+    }
+}
