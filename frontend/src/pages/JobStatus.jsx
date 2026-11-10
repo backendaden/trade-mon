@@ -4,56 +4,67 @@ import AppShell from '../components/AppShell';
 import {
   STATUSES,
   STEPS,
-  addSampleJobs,
   formatDate,
   formatStamp,
-  formatTime,
-  jobsForUser,
   statusInfo,
-  syncAcceptedQuotes,
 } from '../js/jobs';
 import './Scheduling.css';
 
 function JobStatus() {
   const { state } = useLocation();
-  const user = state?.user;
-  const isContractor = user?.role === 'contractor';
-
-  const [jobs, setJobs] = useState([]);
-  const [loaded, setLoaded] = useState(false);
+  const [view, setView] = useState(null);
+  const [error, setError] = useState('');
+  const [attempt, setAttempt] = useState(0);
   const [filter, setFilter] = useState('all');
   const [openId, setOpenId] = useState(state?.jobId || '');
 
   useEffect(() => {
-    if (!user) return;
-    syncAcceptedQuotes(user).then(() => {
-      setJobs(jobsForUser(user));
-      setLoaded(true);
-    });
-  }, [user]);
+    const controller = new AbortController();
+    async function load() {
+      try {
+        const response = await fetch('http://localhost:8080/api/job-status/view', {
+          credentials: 'include', signal: controller.signal,
+        });
+        const data = await response.json().catch(() => null);
+        if (!response.ok || !data?.user || !Array.isArray(data.jobs)) {
+          throw new Error(data?.message || 'Could not load job status.');
+        }
+        if (!controller.signal.aborted) setView(data);
+      } catch (failure) {
+        if (!controller.signal.aborted) setError(failure.message || 'Could not reach the server.');
+      }
+    }
+    load();
+    return () => controller.abort();
+  }, [attempt]);
 
-  if (!user) {
+  if (!view) {
     return (
       <main className="page">
         <div className="card">
-          <h1>Log in to see job status</h1>
-          <Link to="/">Back to start</Link>
+          <h1>Job status</h1>
+          {error ? (
+            <>
+              <p role="alert">{error}</p>
+              <div className="actions actions-inline">
+                <button className="btn btn-secondary" onClick={() => { setError(''); setAttempt(a => a + 1); }}>Try again</button>
+                <Link to="/">Back to start</Link>
+              </div>
+            </>
+          ) : <p role="status">Loading jobs...</p>}
         </div>
       </main>
     );
   }
 
+  const { user, jobs } = view;
+  const isContractor = user.role === 'contractor';
   const counts = STATUSES.reduce((all, status) => ({
     ...all,
     [status.value]: jobs.filter((job) => job.status === status.value).length,
   }), {});
 
   const shown = jobs.filter((job) => filter === 'all' || job.status === filter);
-
-  const loadSamples = () => {
-    addSampleJobs(user);
-    setJobs(jobsForUser(user));
-  };
 
   const toggleHistory = (id) => setOpenId((current) => (current === id ? '' : id));
 
@@ -65,18 +76,14 @@ function JobStatus() {
         ? 'Where each of your jobs stands. Customers see exactly this.'
         : 'Follow each job from booking to finished work.'}
     >
-      {loaded && jobs.length === 0 ? (
+      {jobs.length === 0 ? (
         <div className="card empty">
           <h2>No jobs yet</h2>
           <p className="muted">
             {isContractor
               ? 'Jobs appear here once a customer accepts one of your quotes.'
               : 'Jobs appear here once you accept a contractor\'s quote.'}
-            {' '}To try the page now, add a few sample jobs.
           </p>
-          <div className="actions actions-inline">
-            <button type="button" className="btn btn-primary" onClick={loadSamples}>Add sample jobs</button>
-          </div>
         </div>
       ) : (
         <>
@@ -114,7 +121,7 @@ function JobStatus() {
             <ul className="job-grid" style={{ listStyle: 'none', margin: 0, padding: 0 }}>
               {shown.map((job) => {
                 const info = statusInfo(job.status);
-                const history = [...(job.history || [])].reverse();
+                const history = job.history;
                 const open = openId === job.id;
 
                 return (
@@ -145,13 +152,11 @@ function JobStatus() {
                       <div>
                         <dt>When</dt>
                         <dd>
-                          {job.scheduledDate
-                            ? `${formatDate(job.scheduledDate)}${job.startTime ? ` at ${formatTime(job.startTime)}` : ''}`
-                            : 'Not scheduled yet'}
+                          {job.scheduledDate ? formatDate(job.scheduledDate) : 'Not scheduled yet'}
                         </dd>
                       </div>
-                      <div><dt>Length</dt><dd>{job.durationDays || 1} {(job.durationDays || 1) === 1 ? 'day' : 'days'}</dd></div>
-                      {history.length > 0 && (
+                      <div><dt>Length</dt><dd>{job.durationDays} {job.durationDays === 1 ? 'day' : 'days'}</dd></div>
+                      {history[0]?.note && (
                         <div><dt>Latest</dt><dd>{history[0].note}</dd></div>
                       )}
                     </dl>
@@ -160,8 +165,8 @@ function JobStatus() {
                       <button type="button" className="btn btn-secondary btn-small" onClick={() => toggleHistory(job.id)} aria-expanded={open}>
                         {open ? 'Hide history' : 'Show history'}
                       </button>
-                      {isContractor && job.sourceQuoteId && (
-                        <Link className="btn btn-primary btn-small" to="/jobs/update" state={{ user, quoteId: job.sourceQuoteId }}>
+                      {isContractor && (
+                        <Link className="btn btn-primary btn-small" to="/jobs/update" state={{ user, quoteId: job.id }}>
                           Update status
                         </Link>
                       )}
@@ -173,7 +178,7 @@ function JobStatus() {
                       ) : (
                         <ol className="timeline" aria-label="Job history">
                           {history.map((entry) => (
-                            <li key={entry.at + entry.note}>
+                            <li key={entry.id}>
                               <span>
                                 <span className={`status-badge is-${entry.status}`}>{statusInfo(entry.status).label}</span>
                               </span>

@@ -1,5 +1,6 @@
 package com.homeimprove.backend.service;
 
+import com.homeimprove.backend.model.UserResponse;
 import com.homeimprove.backend.repository.UserRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -8,12 +9,20 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
 @Service
 public class JobStatusService {
     public record Job(long id, String title, String customerUsername, LocalDate scheduledDate, String status) {}
+    public record History(long id, String status, String note, OffsetDateTime at) {}
+    public record ViewedJob(long id, String title, String customerUsername, String contractorUsername, String trade,
+                            LocalDate scheduledDate, int durationDays, List<History> history) {
+        public String getStatus() { return history.isEmpty() ? "scheduled" : history.getFirst().status(); }
+    }
+    public record View(UserResponse user, List<ViewedJob> jobs) {}
     public record Change(String status, String note) {}
 
     private static final Set<String> STATUSES = Set.of("scheduled", "in_progress", "on_hold", "completed");
@@ -27,7 +36,10 @@ public class JobStatusService {
     private final JdbcClient db;
     private final UserRepository users;
 
-    public JobStatusService(JdbcClient db, UserRepository users) {
+    private final WorkPhotoService photos;
+
+    public JobStatusService(JdbcClient db, UserRepository users, WorkPhotoService photos) {
+        this.photos = photos;
         this.db = db;
         this.users = users;
     }
@@ -44,6 +56,46 @@ public class JobStatusService {
     public List<Job> list(Long userId) {
         requireContractor(userId);
         return db.sql(ASSIGNED + " ORDER BY q.start_date, q.id").param(userId).query(Job.class).list();
+    }
+
+    @Transactional(readOnly = true)
+    public View view(Long userId) {
+        if (userId == null) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Log in to see job status.");
+        var user = users.findById(userId).orElseThrow(() ->
+                new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Log in again to see job status."));
+        String ownerColumn = switch (user.getRole()) {
+            case "customer" -> "q.customer_id";
+            case "contractor" -> "q.contractor_id";
+            default -> throw new ResponseStatusException(HttpStatus.FORBIDDEN, "This account cannot view job status.");
+        };
+        var jobs = db.sql("""
+                SELECT q.id, q.job_title, q.start_date, q.estimated_days, customer.username AS customer,
+                       contractor.username AS contractor, contractor.trade,
+                       h.id AS update_id, h.status, h.note, h.created_at
+                FROM quotes q
+                JOIN users customer ON customer.id = q.customer_id
+                JOIN users contractor ON contractor.id = q.contractor_id
+                LEFT JOIN job_status_updates h ON h.quote_id = q.id
+                WHERE q.status = 'accepted' AND %s = ?
+                ORDER BY q.start_date, q.id, h.id DESC
+                """.formatted(ownerColumn)).param(userId).query(rs -> {
+            List<ViewedJob> result = new ArrayList<>();
+            while (rs.next()) {
+                long id = rs.getLong("id");
+                if (result.isEmpty() || result.getLast().id() != id) {
+                    result.add(new ViewedJob(id, rs.getString("job_title"), rs.getString("customer"),
+                            rs.getString("contractor"), rs.getString("trade"), rs.getObject("start_date", LocalDate.class),
+                            rs.getInt("estimated_days"), new ArrayList<>()));
+                }
+                Long updateId = rs.getObject("update_id", Long.class);
+                if (updateId != null) {
+                    result.getLast().history().add(new History(updateId, rs.getString("status"), rs.getString("note"),
+                            rs.getObject("created_at", OffsetDateTime.class)));
+                }
+            }
+            return result;
+        });
+        return new View(UserResponse.from(user, photos.idsFor(userId)), jobs);
     }
 
     @Transactional

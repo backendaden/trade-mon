@@ -103,7 +103,7 @@ function Schedule() {
         <div><dt>Ends</dt><dd>{formatDate(addDays(job.scheduledDate, (job.durationDays || 1) - 1))}</dd></div>
       </dl>
       <div className="actions actions-inline">
-        <Link className="btn btn-secondary btn-small" to="/jobs" state={{ user, jobId: job.id }}>Job status</Link>
+        <Link className="btn btn-secondary btn-small" to="/jobs" state={{ user, jobId: job.sourceQuoteId }}>Job status</Link>
         {isContractor && (
           <Link className="btn btn-secondary btn-small" to="/schedule/new" state={{ user, jobId: job.id }}>Reschedule</Link>
         )}

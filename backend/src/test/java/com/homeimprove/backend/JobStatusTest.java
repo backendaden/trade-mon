@@ -107,6 +107,52 @@ class JobStatusTest {
     }
 
     @Test
+    void viewIsScopedToTheSessionForBothRolesIncludingHistory() throws Exception {
+        long outsider = account("customer");
+        db.sql("UPDATE quotes SET customer_id = ? WHERE contractor_id = ? AND customer_id = ?")
+                .params(outsider, other, customer).update();
+        db.sql("UPDATE quotes SET start_date = DATE '2026-11-10' WHERE id = ?").param(assigned).update();
+        db.sql("""
+                INSERT INTO job_status_updates (quote_id, status, note)
+                SELECT id, 'on_hold', 'Private note' FROM quotes
+                WHERE (customer_id = ? AND contractor_id = ?) OR id = ?
+                """).params(outsider, other, pending).update();
+
+        String url = "/api/job-status/view";
+        mvc.perform(get(url).param("userId", Long.toString(customer))).andExpect(status().isUnauthorized());
+        mvc.perform(get(url).session(session(-1))).andExpect(status().isUnauthorized());
+        mvc.perform(get(url).session(session(account("other")))).andExpect(status().isForbidden());
+        mvc.perform(get(url).session(session(customer)))
+                .andExpect(jsonPath("$.jobs[0].status").value("scheduled"))
+                .andExpect(jsonPath("$.jobs[0].history").isEmpty());
+
+        for (String next : new String[]{"in_progress", "on_hold"}) {
+            mvc.perform(update(assigned, "{\"status\":\"" + next + "\",\"note\":\"Waiting for parts\"}")
+                    .session(session(contractor))).andExpect(status().isOk());
+        }
+        for (long viewer : new long[]{customer, contractor}) {
+            mvc.perform(get(url).session(session(viewer)).param("customerId", Long.toString(outsider))
+                            .param("contractorId", Long.toString(other)).param("role", "contractor"))
+                    .andExpect(status().isOk()).andExpect(header().string("Cache-Control", "no-store"))
+                    .andExpect(jsonPath("$.user.id").value(viewer))
+                    .andExpect(jsonPath("$.jobs.length()").value(1))
+                    .andExpect(jsonPath("$.jobs[0].id").value(assigned))
+                    .andExpect(jsonPath("$.jobs[0].title").value("Repair"))
+                    .andExpect(jsonPath("$.jobs[0].scheduledDate").value("2026-11-10"))
+                    .andExpect(jsonPath("$.jobs[0].customerUsername").value(users.findById(customer).orElseThrow().getUsername()))
+                    .andExpect(jsonPath("$.jobs[0].contractorUsername").value(users.findById(contractor).orElseThrow().getUsername()))
+                    .andExpect(jsonPath("$.jobs[0].status").value("on_hold"))
+                    .andExpect(jsonPath("$.jobs[0].history.length()").value(2))
+                    .andExpect(jsonPath("$.jobs[0].history[0].status").value("on_hold"))
+                    .andExpect(jsonPath("$.jobs[0].history[0].note").value("Waiting for parts"))
+                    .andExpect(jsonPath("$.jobs[0].history[0].at").isNotEmpty())
+                    .andExpect(jsonPath("$.jobs[0].history[1].status").value("in_progress"));
+        }
+        mvc.perform(get(url).session(session(account("customer"))).param("userId", Long.toString(customer)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.jobs").isEmpty());
+    }
+
+    @Test
     void rejectsInvalidInputWithoutWriting() throws Exception {
         for (String json : new String[]{"{", "{}", "{\"status\":\"accepted\"}", "{\"status\":\"on_hold\",\"note\":\" \"}",
                 "{\"status\":\"completed\",\"note\":\"" + "x".repeat(301) + "\"}"}) {

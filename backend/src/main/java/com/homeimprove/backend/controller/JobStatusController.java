@@ -34,6 +34,11 @@ public class JobStatusController {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(service.list(userId(request)));
     }
 
+    @GetMapping("/view")
+    public ResponseEntity<JobStatusService.View> view(HttpServletRequest request) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(service.view(userId(request)));
+    }
+
     @PutMapping(value = "/{id}", consumes = "application/json")
     public ResponseEntity<?> update(@PathVariable long id, @RequestBody JobStatusService.Change change,
                                     @RequestHeader(value = "X-Requested-With", defaultValue = "") String client,
