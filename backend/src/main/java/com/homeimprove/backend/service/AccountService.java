@@ -60,7 +60,7 @@ public class AccountService {
 
         User user = new User();
         user.setRole(role);
-        user.setFullName(requireText(request.getFullName(), 2, 100, "Enter your full name."));
+        user.setFullName(requireFullName(request.getFirstName(), request.getLastName()));
         user.setUsername(requireUsername(request.getUsername()));
         user.setEmail(requireEmail(request.getEmail()));
         user.setPhone(requirePhone(request.getPhone()));
@@ -233,6 +233,17 @@ public class AccountService {
             throw new IllegalArgumentException("Years of experience must be between 0 and 60.");
         }
         return years;
+    }
+
+    /**
+     * First and last name are both required and stored together as the full
+     * name, which contracts use to match a customer. Runs of spaces are
+     * collapsed, so a last name like "De La Cruz" is kept as typed.
+     */
+    private String requireFullName(String firstName, String lastName) {
+        String first = requireText(firstName, 1, 50, "Enter your first name.");
+        String last = requireText(lastName, 1, 50, "Enter your last name.");
+        return (first + " " + last).replaceAll("\\s+", " ");
     }
 
     private String requireText(String value, int min, int max, String missingMessage) {

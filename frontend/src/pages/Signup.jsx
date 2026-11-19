@@ -27,7 +27,8 @@ const COPY = {
 };
 
 const EMPTY_FORM = {
-  fullName: '',
+  firstName: '',
+  lastName: '',
   username: '',
   email: '',
   phone: '',
@@ -117,7 +118,8 @@ function Signup() {
 
   const buildPayload = () => {
     const payload = {
-      fullName: form.fullName,
+      firstName: form.firstName,
+      lastName: form.lastName,
       username: form.username,
       email: form.email,
       phone: form.phone,
@@ -187,17 +189,35 @@ function Signup() {
         <fieldset className="signup-group">
           <legend className="section-label">About you</legend>
 
-          <div className="field">
-            <label htmlFor="fullName" className="field-label">Full name</label>
-            <input
-              id="fullName"
-              name="fullName"
-              className="field-input"
-              autoComplete="name"
-              value={form.fullName}
-              onChange={handleFieldChange}
-            />
+          <div className="signup-pair signup-pair--even">
+            <div className="field">
+              <label htmlFor="firstName" className="field-label">First name</label>
+              <input
+                id="firstName"
+                name="firstName"
+                className="field-input"
+                autoComplete="given-name"
+                aria-describedby="name-hint"
+                value={form.firstName}
+                onChange={handleFieldChange}
+              />
+            </div>
+            <div className="field">
+              <label htmlFor="lastName" className="field-label">Last name</label>
+              <input
+                id="lastName"
+                name="lastName"
+                className="field-input"
+                autoComplete="family-name"
+                aria-describedby="name-hint"
+                value={form.lastName}
+                onChange={handleFieldChange}
+              />
+            </div>
           </div>
+          <p id="name-hint" className="field-hint">
+            As on your ID. Contracts use your full name to confirm they're with you.
+          </p>
 
           <div className="field">
             <label htmlFor="email" className="field-label">Email</label>

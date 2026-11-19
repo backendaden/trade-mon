@@ -5,7 +5,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 
-/** A contract as the two parties see it. */
+/** A contract as the two parties see it. Never carries the DocuSeal signing URLs. */
 public class ContractResponse {
 
     private Long id;
@@ -25,6 +25,8 @@ public class ContractResponse {
     private String status;
     private String contractorSignature;
     private String customerSignature;
+    /** "docuseal" when signed in DocuSeal's form, "typed" when signed by typing a name. */
+    private String signingMethod;
     private Instant contractorSignedAt;
     private Instant customerSignedAt;
     private Instant createdAt;
@@ -50,6 +52,7 @@ public class ContractResponse {
         response.terms = contract.getTerms() == null ? List.of() : contract.getTerms().lines().toList();
         response.contractorSignature = contract.getContractorSignature();
         response.customerSignature = contract.getCustomerSignature();
+        response.signingMethod = contract.usesDocuseal() ? "docuseal" : "typed";
         response.status = contract.getStatus();
         response.contractorSignedAt = contract.getContractorSignedAt();
         response.customerSignedAt = contract.getCustomerSignedAt();
@@ -74,6 +77,7 @@ public class ContractResponse {
     public List<String> getTerms() { return terms; }
     public String getContractorSignature() { return contractorSignature; }
     public String getCustomerSignature() { return customerSignature; }
+    public String getSigningMethod() { return signingMethod; }
     public String getStatus() { return status; }
     public Instant getContractorSignedAt() { return contractorSignedAt; }
     public Instant getCustomerSignedAt() { return customerSignedAt; }

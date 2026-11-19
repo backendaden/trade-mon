@@ -10,3 +10,9 @@ spring.servlet.multipart.max-request-size=30MB
 app.uploads.dir=uploads/work-photos
 # Where each matching run is saved: a history CSV plus a printable report per run (relative to where the backend runs).
 app.matches.dir=uploads/match-reports
+# E-signing through DocuSeal. Put the key in the DOCUSEAL_API_KEY environment variable, never in this file.
+# A free test-mode key comes from https://console.docuseal.com/api (test documents are not legally binding).
+# Leave it unset and contracts are signed by typing the full name on the account instead.
+docuseal.api-key=${DOCUSEAL_API_KEY:}
+# EU accounts use https://api.docuseal.eu
+docuseal.base-url=${DOCUSEAL_BASE_URL:https://api.docuseal.com}

@@ -124,7 +124,8 @@ function CreateContract() {
           {input('projectName', 'Project name')}
           {input('customerUsername', 'Customer username', 'text', { 'aria-describedby': 'customer-help' })}
           <p id="customer-help" className="field-hint">The username the customer logs in with. Only that customer can open and sign the contract.</p>
-          {input('customerName', "Customer's full name")}
+          {input('customerName', "Customer's full name", 'text', { 'aria-describedby': 'customer-name-help' })}
+          <p id="customer-name-help" className="field-hint">Must match the full name on the customer's account. Capital letters don't matter.</p>
           {input('contractorName', 'Your name or business name')}
           <div className="field">
             <label htmlFor="description">Work to be done</label>

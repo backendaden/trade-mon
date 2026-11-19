@@ -1,10 +1,17 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
+import { DocusealForm } from '@docuseal/react';
 import AppShell from '../components/AppShell';
 import { contractFetch } from '../contracts/contractApi';
 import { formatDate, formatDateTime, formatMoney, statusLabel } from '../contracts/contractState';
 import './Contracts.css';
 
+/*
+ * One contract. If the backend has a DocuSeal key, signing happens in
+ * DocuSeal's form shown inside this page; the server hands out the signing
+ * link only to the party whose turn it is. Otherwise each party signs by
+ * typing the full name on their account.
+ */
 function ContractReview() {
   const { state } = useLocation();
   const user = state?.user;
@@ -19,6 +26,11 @@ function ContractReview() {
   const [saving, setSaving] = useState(false);
   const [signingError, setSigningError] = useState('');
   const [justSigned, setJustSigned] = useState(false);
+  const [signingUrl, setSigningUrl] = useState('');
+  const [opening, setOpening] = useState(false);
+  const [files, setFiles] = useState(null);
+  const [filesError, setFilesError] = useState('');
+  const [fetchingFiles, setFetchingFiles] = useState(false);
 
   const userId = user?.id;
 
@@ -86,6 +98,47 @@ function ContractReview() {
     }
   };
 
+  const openSigning = async () => {
+    setOpening(true);
+    setSigningError('');
+    try {
+      const response = await contractFetch(`/${contractId}/signing-link`);
+      const body = await response.json().catch(() => ({}));
+      if (response.ok) setSigningUrl(body.url);
+      else setSigningError(body.message || 'The signing form could not be opened. Try again.');
+    } catch {
+      setSigningError('Could not reach the server. Make sure the backend is running on port 8080.');
+    } finally {
+      setOpening(false);
+    }
+  };
+
+  const handleDocusealSigned = () => {
+    setSigningUrl('');
+    setJustSigned(true);
+    loadContract();
+  };
+
+  const handleDocusealDeclined = () => {
+    setSigningUrl('');
+    loadContract();
+  };
+
+  const getFiles = async () => {
+    setFetchingFiles(true);
+    setFilesError('');
+    try {
+      const response = await contractFetch(`/${contractId}/signed-files`);
+      const body = await response.json().catch(() => ({}));
+      if (response.ok) setFiles(body);
+      else setFilesError(body.message || 'The signed copy could not be fetched. Try again.');
+    } catch {
+      setFilesError('Could not reach the server. Make sure the backend is running on port 8080.');
+    } finally {
+      setFetchingFiles(false);
+    }
+  };
+
   const back = <Link className="btn btn-secondary" to="/contracts" state={{ user }}>Back to contracts</Link>;
 
   if (!contractId || loadError || (!loading && !contract)) {
@@ -110,6 +163,7 @@ function ContractReview() {
   }
 
   const isContractor = user.role === 'contractor';
+  const viaDocuseal = contract.signingMethod === 'docuseal';
   const steps = [
     { who: `${contract.contractorName} (contractor)`, signature: contract.contractorSignature, signedAt: contract.contractorSignedAt, order: 1 },
     { who: `${contract.customerName} (customer)`, signature: contract.customerSignature, signedAt: contract.customerSignedAt, order: 2 },
@@ -181,7 +235,56 @@ function ContractReview() {
 
           {waitingText && <p className="muted">{waitingText}</p>}
 
-          {contract.yourTurn && (
+          {viaDocuseal && contract.yourTurn && !signingUrl && (
+            <div className="actions actions-inline">
+              <button type="button" className="btn btn-primary" disabled={opening} onClick={openSigning}>
+                {opening ? 'Opening the signing form...' : 'Sign this contract'}
+              </button>
+            </div>
+          )}
+
+          {viaDocuseal && signingUrl && (
+            <div className="signing-form">
+              <DocusealForm
+                src={signingUrl}
+                withTitle={false}
+                withDecline
+                sendCopyEmail={false}
+                language="en"
+                onComplete={handleDocusealSigned}
+                onDecline={handleDocusealDeclined}
+              />
+            </div>
+          )}
+
+          {viaDocuseal && contract.status === 'signed' && (
+            <>
+              <div className="actions actions-inline">
+                <button type="button" className="btn btn-primary" disabled={fetchingFiles} onClick={getFiles}>
+                  {fetchingFiles ? 'Getting the signed copy...' : 'Get the signed PDF'}
+                </button>
+              </div>
+              {filesError && <p className="form-error" role="alert">{filesError}</p>}
+              {files && (
+                <ul className="signed-files">
+                  {files.documents.map(document => (
+                    <li key={document.url}>
+                      <a href={document.url} target="_blank" rel="noopener noreferrer">Signed contract (PDF)</a>
+                    </li>
+                  ))}
+                  {files.auditLogUrl && (
+                    <li>
+                      <a href={files.auditLogUrl} target="_blank" rel="noopener noreferrer">
+                        Audit trail: who signed, when, and from where (PDF)
+                      </a>
+                    </li>
+                  )}
+                </ul>
+              )}
+            </>
+          )}
+
+          {!viaDocuseal && contract.yourTurn && (
             <form className="signature-form" onSubmit={event => {
               event.preventDefault();
               submitDecision('sign');
@@ -206,6 +309,13 @@ function ContractReview() {
             </form>
           )}
           {signingError && <p className="form-error" role="alert">{signingError}</p>}
+
+          {viaDocuseal && (
+            <p className="test-mode-note">
+              Signed through DocuSeal. With a test-mode key the PDF and audit trail are real, but they are
+              marked as test documents and are not legally binding.
+            </p>
+          )}
         </section>
       </div>
 

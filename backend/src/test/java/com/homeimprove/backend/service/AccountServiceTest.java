@@ -47,7 +47,8 @@ class AccountServiceTest {
     private SignupRequest customer() {
         SignupRequest request = new SignupRequest();
         request.setRole("customer");
-        request.setFullName("Dana Reyes");
+        request.setFirstName("Dana");
+        request.setLastName("Reyes");
         request.setUsername("dana_r");
         request.setEmail("Dana@Example.com");
         request.setPhone("(412) 555 0134");
@@ -79,6 +80,25 @@ class AccountServiceTest {
         SignupRequest badRole = customer();
         badRole.setRole("admin");
         assertThrows(IllegalArgumentException.class, () -> service.signup(badRole, null));
+
+        SignupRequest noLastName = customer();
+        noLastName.setLastName("  ");
+        assertEquals("Enter your last name.",
+                assertThrows(IllegalArgumentException.class, () -> service.signup(noLastName, null)).getMessage());
+
+        SignupRequest noFirstName = customer();
+        noFirstName.setFirstName(null);
+        assertEquals("Enter your first name.",
+                assertThrows(IllegalArgumentException.class, () -> service.signup(noFirstName, null)).getMessage());
+    }
+
+    @Test
+    void signupJoinsFirstAndLastIntoFullName() {
+        SignupRequest spaced = customer();
+        spaced.setFirstName("  Maria ");
+        spaced.setLastName("De   La Cruz");
+        service.signup(spaced, null);
+        verify(users).saveAndFlush(argThat(u -> "Maria De La Cruz".equals(u.getFullName())));
     }
 
     @Test

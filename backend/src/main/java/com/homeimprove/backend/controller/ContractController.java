@@ -50,6 +50,18 @@ public class ContractController {
         return respond(request, userId -> contractService.get(id, userId));
     }
 
+    /** The DocuSeal signing link, only for the party whose turn it is. */
+    @GetMapping("/{id}/signing-link")
+    public ResponseEntity<?> signingLink(@PathVariable Long id, HttpServletRequest request) {
+        return respond(request, userId -> Map.of("url", contractService.signingUrl(id, userId)));
+    }
+
+    /** DocuSeal's signed PDF and audit trail, once both have signed. */
+    @GetMapping("/{id}/signed-files")
+    public ResponseEntity<?> signedFiles(@PathVariable Long id, HttpServletRequest request) {
+        return respond(request, userId -> contractService.signedFiles(id, userId));
+    }
+
     public record SigningRequest(String fullName, boolean agreed) {}
 
     @PostMapping(value = "/{id}/sign", consumes = "application/json", headers = "X-Requested-With=TradeMon")
@@ -92,6 +104,9 @@ public class ContractController {
             return ResponseEntity.status(403).body(Map.of("message", e.getMessage()));
         } catch (NoSuchElementException e) {
             return ResponseEntity.status(404).body(Map.of("message", e.getMessage()));
+        } catch (IllegalStateException e) {
+            // DocusealClient turns every DocuSeal failure into one of these, with a message ready to show.
+            return ResponseEntity.status(502).body(Map.of("message", e.getMessage()));
         }
     }
 }

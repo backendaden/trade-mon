@@ -135,6 +135,11 @@ CREATE TABLE contracts (
         CHECK (status IN ('awaiting_contractor', 'awaiting_customer', 'signed', 'declined')),
     contractor_signature VARCHAR(100),
     customer_signature VARCHAR(100),
+    -- DocuSeal signing (only when the backend has DOCUSEAL_API_KEY). Anyone holding a
+    -- signing link can sign as that party, so the API never returns them in lists.
+    docuseal_submission_id BIGINT,
+    contractor_signing_url VARCHAR(500),
+    customer_signing_url VARCHAR(500),
     contractor_signed_at TIMESTAMPTZ,
     customer_signed_at TIMESTAMPTZ,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
