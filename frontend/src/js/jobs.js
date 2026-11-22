@@ -1,13 +1,6 @@
-/**
- * Scheduling and job status data.
- *
- * The backend has no jobs or availability tables yet, so this file keeps them
- * in this browser (localStorage) and works the same with the backend on or off.
- * When the backend is on, accepted quotes become jobs automatically.
- */
-
-const JOBS_KEY = 'trademon-jobs-v1';
-const availabilityKey = (contractorId) => `trademon-availability-${contractorId}`;
+/** Real jobs and availability use the authenticated API. Demo jobs are in-memory only. */
+const SCHEDULE_API = 'http://localhost:8080/api/contractor-schedule';
+const JOB_API = 'http://localhost:8080/api/scheduled-jobs';
 
 /* ------------------------------------------------------------------ */
 /* Statuses                                                            */
@@ -104,28 +97,6 @@ export function jobDates(job) {
 }
 
 /* ------------------------------------------------------------------ */
-/* Storage                                                             */
-/* ------------------------------------------------------------------ */
-
-function readJson(key, fallback) {
-  try {
-    const raw = window.localStorage.getItem(key);
-    return raw ? JSON.parse(raw) : fallback;
-  } catch {
-    return fallback;
-  }
-}
-
-function writeJson(key, value) {
-  try {
-    window.localStorage.setItem(key, JSON.stringify(value));
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-/* ------------------------------------------------------------------ */
 /* Availability                                                        */
 /* ------------------------------------------------------------------ */
 
@@ -137,24 +108,95 @@ export function defaultAvailability() {
   return { days, timeOff: [], isSet: false };
 }
 
-export function loadAvailability(contractorId) {
-  const base = defaultAvailability();
-  const saved = readJson(availabilityKey(contractorId), null);
-  if (!saved || typeof saved !== 'object') return base;
-
-  WEEK.forEach(({ key }) => {
-    if (saved.days && saved.days[key]) base.days[key] = { ...base.days[key], ...saved.days[key] };
-  });
-  base.timeOff = Array.isArray(saved.timeOff) ? saved.timeOff : [];
-  base.isSet = true;
-  return base;
+async function scheduleRequest(path, { method = 'GET', body, signal } = {}, base = SCHEDULE_API) {
+  let response;
+  try {
+    response = await fetch(`${base}${path}`, {
+      method, credentials: 'include', signal,
+      headers: { 'X-Requested-With': 'TradeMon', ...(body ? { 'Content-Type': 'application/json' } : {}) },
+      ...(body ? { body: JSON.stringify(body) } : {}),
+    });
+  } catch (error) {
+    if (error.name === 'AbortError') throw error;
+    throw new Error('Could not reach the server. Check your connection and try again.', { cause: error });
+  }
+  if (!response.ok) {
+    const body = await response.json().catch(() => ({}));
+    const message = response.status === 401 ? 'Your session has expired. Log in again to access your schedule.'
+      : body.message || 'Could not load or save your schedule. Please try again.';
+    const error = new Error(message);
+    error.status = response.status;
+    throw error;
+  }
+  return response.status === 204 ? null : response.json();
 }
 
-export function saveAvailability(contractorId, availability) {
-  return writeJson(availabilityKey(contractorId), {
-    days: availability.days,
-    timeOff: availability.timeOff,
-  });
+/** No identity parameter: the backend uses the existing login session cookie. */
+export async function loadAvailability({ signal } = {}) {
+  const [slots, daysOff] = await Promise.all([
+    scheduleRequest('/availability', { signal }),
+    scheduleRequest('/time-off', { signal }),
+  ]);
+  if (!Array.isArray(slots) || !Array.isArray(daysOff)) throw new Error('The server returned invalid availability data.');
+  const result = defaultAvailability();
+  // With a partially saved week, missing rows are unset, not assumed working.
+  if (slots.length) WEEK.forEach(({ key }) => { result.days[key].on = false; });
+  for (const slot of slots) {
+    if (!result.days[slot.dayOfWeek]) throw new Error('The server returned an invalid weekday.');
+    result.days[slot.dayOfWeek] = {
+      on: slot.isAvailable,
+      // Keep seconds/fractions when present, but normalize whole minutes for the existing time inputs.
+      start: slot.startTime?.replace(/^(\d{2}:\d{2}):00$/, '$1') || '08:00',
+      end: slot.endTime?.replace(/^(\d{2}:\d{2}):00$/, '$1') || '17:00',
+    };
+  }
+  result.timeOff = daysOff.map((day) => day.offDate).sort();
+  result.isSet = slots.length > 0;
+  result.storedDays = slots.map((slot) => slot.dayOfWeek);
+  return result;
+}
+
+const sameHours = (a, b) => a.on === b.on && (!a.on || (a.start === b.start && a.end === b.end));
+
+/**
+ * The API saves individual records, not a whole-week transaction. Re-read before
+ * each attempt so a retry after partial success converges without duplicates.
+ * Compare with the original draft baseline to avoid deleting another tab's days off.
+ */
+export async function saveAvailability(availability, original) {
+  const current = await loadAvailability();
+  for (const { key } of WEEK) {
+    const desired = availability.days[key];
+    const changed = !original.storedDays?.includes(key) || !sameHours(desired, original.days[key]);
+    if (!changed || (current.storedDays.includes(key) && sameHours(desired, current.days[key]))) continue;
+    const exists = current.storedDays.includes(key);
+    await scheduleRequest(exists ? `/availability/${key}` : '/availability', {
+      method: exists ? 'PUT' : 'POST',
+      body: { dayOfWeek: key, isAvailable: desired.on,
+        startTime: desired.on ? desired.start : null, endTime: desired.on ? desired.end : null },
+    });
+  }
+  for (const offDate of availability.timeOff) {
+    if (original.timeOff.includes(offDate) || current.timeOff.includes(offDate)) continue;
+    try {
+      await scheduleRequest('/time-off', { method: 'POST', body: { offDate } });
+    } catch (error) {
+      if (error.status !== 409) throw error;
+      // 409 can now mean a booked-job conflict, not just a duplicate day off.
+      // Only accept a duplicate retry after confirming that the date really exists.
+      const latest = await loadAvailability().catch(() => null);
+      if (!latest?.timeOff.includes(offDate)) throw error;
+    }
+  }
+  for (const offDate of original.timeOff) {
+    if (availability.timeOff.includes(offDate) || !current.timeOff.includes(offDate)) continue;
+    try {
+      await scheduleRequest(`/time-off/${offDate}`, { method: 'DELETE' });
+    } catch (error) {
+      if (error.status !== 404) throw error; // Already removed.
+    }
+  }
+  return loadAvailability();
 }
 
 /** "Mon-Fri 8:00 AM-5:00 PM" style text for the days that are on. */
@@ -187,125 +229,52 @@ export function availabilitySummary(availability) {
 /* Jobs                                                                */
 /* ------------------------------------------------------------------ */
 
-const newId = () => `job-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
-
-export function loadJobs() {
-  const jobs = readJson(JOBS_KEY, []);
-  return Array.isArray(jobs) ? jobs : [];
+export async function loadJobs({ signal } = {}) {
+  const data = await scheduleRequest('', { signal }, JOB_API);
+  if (!Array.isArray(data) || data.some(job => !Number.isSafeInteger(job.id))) {
+    throw new Error('The server returned invalid jobs. Please retry.');
+  }
+  return data.map(job => ({ ...job, source: 'quote', sourceQuoteId: job.id }));
 }
 
-export const saveJobs = (jobs) => writeJson(JOBS_KEY, jobs);
-
-function byDate(a, b) {
-  const first = a.scheduledDate || '9999-12-31';
-  const second = b.scheduledDate || '9999-12-31';
-  return first.localeCompare(second) || String(a.id).localeCompare(String(b.id));
+export async function saveJob(job, values) {
+  if (job.source === 'sample' || !Number.isSafeInteger(job.id)) throw new Error('Demo jobs cannot be saved as customer projects.');
+  // Deliberately whitelist fields. Ownership and status come from the server.
+  const body = { scheduledDate: values.date, startTime: values.startTime, endTime: values.endTime,
+    durationDays: Number(values.durationDays), version: job.version };
+  const saved = await scheduleRequest(`/${job.id}`, { method: 'PUT', body }, JOB_API);
+  if (saved?.id !== job.id || !saved.scheduledDate || !saved.endTime || !(saved.version > 0)) {
+    throw new Error('The server did not confirm the saved schedule. Reload jobs to check before retrying.');
+  }
+  return { ...saved, source: 'quote', sourceQuoteId: saved.id };
 }
 
-export function jobsForUser(user) {
-  if (!user) return [];
-  const field = user.role === 'contractor' ? 'contractorId' : 'customerId';
-  return loadJobs().filter((job) => job[field] === user.id).sort(byDate);
-}
-
-/** Merge changes into one job and append an optional history entry. */
-export function updateJob(jobId, changes, entry) {
-  const jobs = loadJobs();
-  const index = jobs.findIndex((job) => job.id === jobId);
-  if (index < 0) return null;
-
-  const history = entry
-    ? [...(jobs[index].history || []), { at: new Date().toISOString(), ...entry }]
-    : jobs[index].history || [];
-
-  jobs[index] = { ...jobs[index], ...changes, history };
-  saveJobs(jobs);
-  return jobs[index];
-}
-
-/**
- * Warnings for a proposed schedule: days or hours the contractor marked off,
- * days off, and overlaps with their other jobs. Warnings do not block saving.
- */
-export function checkSchedule(availability, jobs, job, { date, startTime, durationDays }) {
+/** Preview only: the transaction on the server always performs the final checks. */
+export function checkSchedule(availability, jobs, job, { date, startTime, endTime, durationDays }) {
   const warnings = [];
+  const seconds = time => {
+    const [h, m, s = 0] = String(time).split(':').map(Number);
+    return h * 3600 + m * 60 + s;
+  };
   const days = Array.from({ length: durationDays || 1 }, (_, index) => addDays(date, index));
-
-  days.forEach((iso, index) => {
+  if (availability && !availability.isSet) warnings.push('Save your weekly availability before scheduling.');
+  days.forEach(iso => {
+    if (!availability) return;
     const weekday = WEEK.find(({ key }) => key === KEY_BY_WEEKDAY[parseISO(iso).getDay()]);
     const hours = availability.days[weekday.key];
-
-    if (availability.timeOff.includes(iso)) {
-      warnings.push(`${formatDate(iso)} is marked as a day off.`);
-    } else if (!hours.on) {
-      warnings.push(`${weekday.label} (${formatDate(iso, { month: 'short', day: 'numeric' })}) is not one of your working days.`);
-    } else if (index === 0 && startTime && (startTime < hours.start || startTime >= hours.end)) {
-      warnings.push(`${formatTime(startTime)} is outside your ${weekday.label} hours (${formatTime(hours.start)}-${formatTime(hours.end)}).`);
+    if (availability.timeOff.includes(iso)) warnings.push(`${formatDate(iso)} is marked as a day off.`);
+    else if (!hours.on) warnings.push(`${formatDate(iso)} is not one of your working days.`);
+    else if (startTime && endTime && (seconds(startTime) < seconds(hours.start) || seconds(endTime) > seconds(hours.end))) {
+      warnings.push(`${formatDate(iso)} is outside your working hours (${formatTime(hours.start)}–${formatTime(hours.end)}).`);
     }
   });
-
-  jobs
-    .filter((other) => other.contractorId === job.contractorId
-      && other.id !== job.id
-      && other.scheduledDate
-      && other.status !== 'completed')
-    .forEach((other) => {
-      const taken = jobDates(other);
-      if (days.some((iso) => taken.includes(iso))) {
+  jobs.filter(other => other.contractorId === job.contractorId && other.id !== job.id && other.scheduledDate)
+    .forEach(other => {
+      if (days.some(iso => jobDates(other).includes(iso)) && seconds(startTime) < seconds(other.endTime) && seconds(endTime) > seconds(other.startTime)) {
         warnings.push(`Overlaps with "${other.title}" for ${other.customerUsername}.`);
       }
     });
-
-  if (warnings.length > 4) {
-    const extra = warnings.length - 3;
-    return [...warnings.slice(0, 3), `...and ${extra} more.`];
-  }
   return warnings;
-}
-
-/** When the backend is on, every accepted quote becomes a job (once). */
-export async function syncAcceptedQuotes(user) {
-  if (!user) return 0;
-  const query = user.role === 'contractor' ? `contractorId=${user.id}` : `customerId=${user.id}`;
-
-  try {
-    const response = await fetch(`http://localhost:8080/api/quotes?${query}`);
-    if (!response.ok) return 0;
-    const quotes = await response.json();
-    if (!Array.isArray(quotes)) return 0;
-
-    const jobs = loadJobs();
-    const known = new Set(jobs.map((job) => job.sourceQuoteId).filter(Boolean));
-    let added = 0;
-
-    quotes
-      .filter((quote) => quote.status === 'accepted' && !known.has(quote.id))
-      .forEach((quote) => {
-        jobs.push({
-          id: newId(),
-          source: 'quote',
-          sourceQuoteId: quote.id,
-          title: quote.jobTitle,
-          trade: quote.contractorTrade || '',
-          customerId: quote.customerId,
-          customerUsername: quote.customerUsername,
-          contractorId: quote.contractorId,
-          contractorUsername: quote.contractorUsername,
-          location: quote.projectTitle || '',
-          scheduledDate: quote.startDate || '',
-          startTime: '',
-          durationDays: quote.estimatedDays || 1,
-          status: 'scheduled',
-          history: [{ at: new Date().toISOString(), status: 'scheduled', note: 'Quote accepted' }],
-        });
-        added += 1;
-      });
-
-    if (added > 0) saveJobs(jobs);
-    return added;
-  } catch {
-    return 0;
-  }
 }
 
 /* ------------------------------------------------------------------ */
@@ -339,7 +308,7 @@ export function addSampleJobs(user) {
       { id: 6, username: 'tile_tom', trade: 'Tiling/Flooring' },
     ];
 
-  const jobs = loadJobs();
+  const jobs = [];
 
   SAMPLE_PLAN.forEach((plan, index) => {
     const partner = partners[index];
@@ -347,7 +316,7 @@ export function addSampleJobs(user) {
     const statuses = ['scheduled', 'in_progress', 'completed'];
 
     jobs.push({
-      id: newId(),
+      id: `demo-${index}`,
       source: 'sample',
       title: (SAMPLE_TITLES[partner.trade] || SAMPLE_TITLES.Electrical)[index],
       trade: partner.trade,
@@ -358,6 +327,7 @@ export function addSampleJobs(user) {
       location: user.serviceArea || '16057',
       scheduledDate: date,
       startTime: '09:00',
+      endTime: '12:00',
       durationDays: plan.days,
       status: plan.status,
       history: plan.notes.map((note, step) => ({
@@ -368,6 +338,5 @@ export function addSampleJobs(user) {
     });
   });
 
-  saveJobs(jobs);
-  return SAMPLE_PLAN.length;
+  return jobs;
 }

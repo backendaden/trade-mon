@@ -1,6 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
+import useScheduledJobs from '../hooks/useScheduledJobs';
 import AppShell from '../components/AppShell';
+import useContractorAvailability from '../hooks/useContractorAvailability';
 import {
   STATUSES,
   addDays,
@@ -8,11 +10,8 @@ import {
   formatDate,
   formatTime,
   jobDates,
-  jobsForUser,
-  loadAvailability,
   monthMatrix,
   statusInfo,
-  syncAcceptedQuotes,
   todayISO,
 } from '../js/jobs';
 import './Scheduling.css';
@@ -24,18 +23,16 @@ function Schedule() {
   const { state } = useLocation();
   const user = state?.user;
   const isContractor = user?.role === 'contractor';
+  const { availability, loading: availabilityLoading, error: availabilityError, reload } = useContractorAvailability(user);
 
   const now = new Date();
   const [cursor, setCursor] = useState({ year: now.getFullYear(), month: now.getMonth() });
   const [view, setView] = useState('calendar');
   const [filter, setFilter] = useState('all');
-  const [jobs, setJobs] = useState([]);
+  const { jobs: realJobs, loading, error, reload: reloadJobs } = useScheduledJobs(user);
+  const [demo, setDemo] = useState(false);
+  const jobs = demo ? addSampleJobs(user) : realJobs;
   const [selectedDay, setSelectedDay] = useState('');
-
-  useEffect(() => {
-    if (!user) return;
-    syncAcceptedQuotes(user).then(() => setJobs(jobsForUser(user)));
-  }, [user]);
 
   if (!user) {
     return (
@@ -48,7 +45,6 @@ function Schedule() {
     );
   }
 
-  const availability = isContractor ? loadAvailability(user.id) : null;
   const today = todayISO();
   const visible = jobs.filter((job) => job.scheduledDate && (filter === 'all' || job.status === filter));
   const unscheduled = jobs.filter((job) => !job.scheduledDate && job.status !== 'completed');
@@ -79,18 +75,13 @@ function Schedule() {
     setSelectedDay(today);
   };
 
-  const loadSamples = () => {
-    addSampleJobs(user);
-    setJobs(jobsForUser(user));
-  };
-
   const dayJobs = selectedDay ? jobsOn(selectedDay) : [];
 
   const renderJob = (job) => (
     <li className="job-card" key={job.id}>
       <div className="job-card-top">
         <div>
-          <h2>{job.title}</h2>
+          <h2>{demo ? 'Demo: ' : ''}{job.title}</h2>
           <p className="muted">
             {isContractor ? `for ${job.customerUsername}` : `with ${job.contractorUsername}`}
             {job.trade ? ` - ${job.trade}` : ''}
@@ -100,11 +91,11 @@ function Schedule() {
       </div>
       <dl className="job-facts">
         <div><dt>Starts</dt><dd>{formatDate(job.scheduledDate)}{job.startTime ? ` at ${formatTime(job.startTime)}` : ''}</dd></div>
-        <div><dt>Ends</dt><dd>{formatDate(addDays(job.scheduledDate, (job.durationDays || 1) - 1))}</dd></div>
+        <div><dt>Ends</dt><dd>{formatDate(addDays(job.scheduledDate, (job.durationDays || 1) - 1))}{job.endTime ? ` at ${formatTime(job.endTime)}` : ''}</dd></div>
       </dl>
       <div className="actions actions-inline">
-        <Link className="btn btn-secondary btn-small" to="/jobs" state={{ user, jobId: job.sourceQuoteId }}>Job status</Link>
-        {isContractor && (
+        {!demo && <Link className="btn btn-secondary btn-small" to="/jobs" state={{ user, jobId: job.sourceQuoteId }}>Job status</Link>}
+        {isContractor && !demo && job.status !== 'completed' && (
           <Link className="btn btn-secondary btn-small" to="/schedule/new" state={{ user, jobId: job.id }}>Reschedule</Link>
         )}
       </div>
@@ -117,7 +108,24 @@ function Schedule() {
       title="Schedule"
       lede={isContractor ? 'Your booked jobs and days off in one calendar.' : 'When your contractors are coming and how long they will be there.'}
     >
-      {jobs.length === 0 ? (
+      <div className="actions actions-inline">
+        <button type="button" className="btn btn-secondary btn-small" onClick={() => setDemo(value => !value)}>
+          {demo ? 'Show my projects' : 'Preview sample jobs'}
+        </button>
+        {!demo && <button type="button" className="btn btn-secondary btn-small" onClick={reloadJobs}>Refresh jobs</button>}
+      </div>
+      {demo && <p className="notice" role="status">Demo preview only. These sample jobs are not saved or shared with customers.</p>}
+      {!demo && loading && <p role="status">Loading jobs...</p>}
+      {!demo && error && <div className="notice" role="alert"><p>{error}</p>
+        <button type="button" onClick={reloadJobs}>Retry jobs</button></div>}
+      {availabilityLoading && <p className="notice" role="status">Loading availability...</p>}
+      {availabilityError && (
+        <div className="notice" role="alert">
+          <p>{availabilityError} Days off cannot be shown until availability loads.</p>
+          <button type="button" className="btn btn-secondary btn-small" onClick={reload}>Retry availability</button>
+        </div>
+      )}
+      {!demo && (loading || error) ? null : jobs.length === 0 ? (
         <div className="card empty">
           <h2>Nothing scheduled yet</h2>
           <p className="muted">
@@ -126,7 +134,7 @@ function Schedule() {
               : 'Jobs show up here once you accept a contractor\'s quote. To try the calendar now, add a few sample jobs.'}
           </p>
           <div className="actions actions-inline">
-            <button type="button" className="btn btn-primary" onClick={loadSamples}>Add sample jobs</button>
+            <button type="button" className="btn btn-primary" onClick={() => setDemo(true)}>Add sample jobs</button>
             {isContractor && (
               <Link className="btn btn-secondary" to="/availability" state={{ user }}>Set availability</Link>
             )}
@@ -200,7 +208,7 @@ function Schedule() {
                             title={job.title}
                             onClick={(e) => { e.stopPropagation(); setSelectedDay(cell.iso); }}
                           >
-                            {job.title}
+                            {job.startTime ? `${formatTime(job.startTime)} ` : ''}{job.title}
                           </button>
                         ))}
                         {items.length > 2 && <span className="muted">+{items.length - 2} more</span>}

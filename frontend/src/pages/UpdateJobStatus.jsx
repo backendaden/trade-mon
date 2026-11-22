@@ -5,9 +5,7 @@ import {
   STATUSES,
   STEPS,
   formatDate,
-  jobsForUser,
   statusInfo,
-  updateJob,
 } from '../js/jobs';
 import './Scheduling.css';
 
@@ -143,11 +141,6 @@ function UpdateJobStatus() {
     try {
       const updated = await requestJobs(`/${job.id}`, { status, note: note.trim() });
       setJobs(previous => previous.map(item => item.id === updated.id ? updated : item));
-      // Keep the existing scheduling and history screens in sync in this browser.
-      const cached = jobsForUser(user).find(item => item.sourceQuoteId === updated.id);
-      if (cached) updateJob(cached.id, { status: updated.status }, {
-        status: updated.status, note: note.trim() || `Marked ${statusInfo(updated.status).label.toLowerCase()}`,
-      });
       setDone(updated);
     } catch (error) {
       setFormError(error.message || 'Could not save job status. Try again.');

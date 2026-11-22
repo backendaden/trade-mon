@@ -1,13 +1,13 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import AppShell from '../components/AppShell';
+import useContractorAvailability from '../hooks/useContractorAvailability';
 import {
   WEEK,
   availabilitySummary,
   defaultAvailability,
   formatDate,
   isValidISO,
-  loadAvailability,
   saveAvailability,
   todayISO,
 } from '../js/jobs';
@@ -28,12 +28,7 @@ function Availability() {
   const { state } = useLocation();
   const user = state?.user;
 
-  const [availability, setAvailability] = useState(() => (user ? loadAvailability(user.id) : defaultAvailability()));
-  const [problems, setProblems] = useState({});
-  const [offDate, setOffDate] = useState('');
-  const [offError, setOffError] = useState('');
-  const [saved, setSaved] = useState('');
-  const [formError, setFormError] = useState('');
+  const { availability, loading, error, reload } = useContractorAvailability(user);
 
   if (!user || user.role !== 'contractor') {
     return (
@@ -46,6 +41,34 @@ function Availability() {
       </main>
     );
   }
+
+  if (loading || error) {
+    return (
+      <AppShell user={user} title="Availability" lede="Set the days and hours you work, and block out days off.">
+        <div className="card">
+          {loading ? <p role="status">Loading availability...</p> : <>
+            <p className="form-error" role="alert">{error}</p>
+            <button type="button" className="btn btn-secondary" onClick={reload}>Retry</button>
+            <Link className="btn btn-secondary" to="/login/contractor">Log in again</Link>
+          </>}
+        </div>
+      </AppShell>
+    );
+  }
+  return <AvailabilityForm key={user.id} user={user} initialAvailability={availability} />;
+}
+
+function AvailabilityForm({ user, initialAvailability }) {
+  const [availability, setAvailability] = useState(initialAvailability);
+  const [problems, setProblems] = useState({});
+  const [offDate, setOffDate] = useState('');
+  const [offError, setOffError] = useState('');
+  const [saved, setSaved] = useState('');
+  const [formError, setFormError] = useState('');
+
+  const [baseline, setBaseline] = useState(initialAvailability);
+  const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
 
   const changeDay = (key, changes) => {
     setAvailability((previous) => ({
@@ -92,8 +115,9 @@ function Availability() {
     setSaved('');
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
+    if (savingRef.current) return;
     setFormError('');
     setSaved('');
 
@@ -108,11 +132,18 @@ function Availability() {
       return;
     }
 
-    if (saveAvailability(user.id, availability)) {
-      setAvailability((previous) => ({ ...previous, isSet: true }));
+    savingRef.current = true;
+    setSaving(true);
+    try {
+      const savedAvailability = await saveAvailability(availability, baseline);
+      setAvailability(savedAvailability);
+      setBaseline(savedAvailability);
       setSaved('Availability saved. New jobs will be checked against these hours.');
-    } else {
-      setFormError('This browser could not save your availability. Check that storage is not blocked.');
+    } catch (error) {
+      setFormError(`${error.message} Some changes may already have saved. Your edits are kept; retry Save availability to finish.`);
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
     }
   };
 
@@ -120,9 +151,10 @@ function Availability() {
     <AppShell
       user={user}
       title="Availability"
-      lede="Set the days and hours you work, and block out days off. Scheduling warns you when a job falls outside them."
+      lede="Set your working hours and days off. Changes must leave every scheduled job within your availability."
     >
-      <form className="card form" onSubmit={handleSubmit} noValidate>
+      <form className="card form" onSubmit={handleSubmit} noValidate aria-busy={saving}>
+        <fieldset disabled={saving} style={{ border: 0, padding: 0, margin: 0, minWidth: 0, display: 'contents' }}>
         <div className="card-head">
           <div>
             <h2>Weekly hours</h2>
@@ -215,9 +247,10 @@ function Availability() {
         {saved && <p className="form-success" role="status">{saved}</p>}
 
         <div className="actions actions-inline">
-          <button type="submit" className="btn btn-primary">Save availability</button>
+          <button type="submit" className="btn btn-primary">{saving ? 'Saving...' : 'Save availability'}</button>
           <Link className="btn btn-secondary" to="/schedule" state={{ user }}>View schedule</Link>
         </div>
+        </fieldset>
       </form>
     </AppShell>
   );

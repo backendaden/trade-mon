@@ -149,6 +149,92 @@ CREATE INDEX idx_contracts_contractor ON contracts (contractor_id);
 CREATE INDEX idx_contracts_customer ON contracts (customer_id);
 
 -- ---------------------------------------------------------------------------
+-- Material estimates
+-- ---------------------------------------------------------------------------
+
+CREATE TABLE IF NOT EXISTS material_estimates (
+    id BIGSERIAL PRIMARY KEY,
+    contractor_id INT NOT NULL REFERENCES users(id),
+    project_request_id INT NOT NULL REFERENCES project_requests(id),
+    total_cost NUMERIC(14,2) NOT NULL CHECK (total_cost >= 0),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS material_estimate_items (
+    estimate_id BIGINT NOT NULL
+        REFERENCES material_estimates(id) ON DELETE CASCADE,
+    item_index INT NOT NULL,
+    name VARCHAR(100) NOT NULL
+        CHECK (length(trim(name)) > 0),
+    quantity NUMERIC(10,3) NOT NULL
+        CHECK (quantity > 0 AND quantity <= 1000000),
+    unit_cost NUMERIC(10,2) NOT NULL
+        CHECK (unit_cost >= 0 AND unit_cost <= 1000000),
+    description VARCHAR(1000),
+    PRIMARY KEY (estimate_id, item_index)
+);
+
+CREATE INDEX IF NOT EXISTS idx_material_estimates_contractor
+    ON material_estimates(contractor_id);
+
+CREATE INDEX IF NOT EXISTS idx_material_estimates_project
+    ON material_estimates(project_request_id);
+
+-- ---------------------------------------------------------------------------
+-- Contractor availability
+-- ---------------------------------------------------------------------------
+
+CREATE TABLE contractor_availability (
+    contractor_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    day_of_week VARCHAR(3) NOT NULL
+        CHECK (day_of_week IN ('mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun')),
+    is_available BOOLEAN NOT NULL DEFAULT FALSE,
+    start_time TIME,
+    end_time TIME,
+    PRIMARY KEY (contractor_id, day_of_week),
+    CHECK (
+        NOT is_available OR
+        (start_time IS NOT NULL AND end_time IS NOT NULL
+         AND end_time > start_time)
+    )
+);
+
+-- ---------------------------------------------------------------------------
+-- Contractor days off
+-- ---------------------------------------------------------------------------
+
+CREATE TABLE contractor_time_off (
+    contractor_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    off_date DATE NOT NULL,
+    PRIMARY KEY (contractor_id, off_date)
+);
+
+-- Scheduled jobs
+-- One daily window repeated on every consecutive calendar day, inclusive.
+-- No existing quotes, jobs, availability, or status history are changed.
+CREATE TABLE IF NOT EXISTS scheduled_jobs (
+    quote_id INTEGER PRIMARY KEY REFERENCES quotes(id),
+    contractor_id INTEGER NOT NULL REFERENCES users(id),
+    customer_id INTEGER NOT NULL REFERENCES users(id),
+    scheduled_date DATE NOT NULL CHECK (scheduled_date BETWEEN DATE '0001-01-01' AND DATE '9999-12-31'),
+    duration_days INTEGER NOT NULL CHECK (duration_days BETWEEN 1 AND 365),
+    end_date DATE GENERATED ALWAYS AS (scheduled_date + duration_days - 1) STORED,
+    start_time TIME NOT NULL,
+    end_time TIME NOT NULL,
+    duration_minutes INTEGER GENERATED ALWAYS AS
+        ((EXTRACT(EPOCH FROM (end_time - start_time)) / 60)::integer * duration_days) STORED,
+    version BIGINT NOT NULL DEFAULT 1 CHECK (version > 0),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    CHECK (end_date <= DATE '9999-12-31'),
+    CHECK (end_time > start_time AND end_time < TIME '24:00'),
+    CHECK (EXTRACT(SECOND FROM start_time) = 0 AND EXTRACT(SECOND FROM end_time) = 0)
+);
+CREATE INDEX IF NOT EXISTS idx_scheduled_jobs_contractor_dates
+    ON scheduled_jobs (contractor_id, scheduled_date, end_date);
+CREATE INDEX IF NOT EXISTS idx_scheduled_jobs_customer ON scheduled_jobs (customer_id);
+
+-- ---------------------------------------------------------------------------
 -- Demo data. Remove before any real deployment: these accounts all use the
 -- known password "testpass". It is stored as plaintext here and becomes a
 -- BCrypt hash the first time each account logs in.
