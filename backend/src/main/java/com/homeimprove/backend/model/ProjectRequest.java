@@ -1,6 +1,10 @@
 package com.homeimprove.backend.model;
 
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
+
 import jakarta.persistence.Entity;
+import jakarta.persistence.Column;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -19,13 +23,22 @@ public class ProjectRequest {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @JdbcTypeCode(SqlTypes.INTEGER)
+    @Column(name = "id", nullable = false)
     private Long id;
 
+    @JdbcTypeCode(SqlTypes.INTEGER)
+    @Column(name = "customer_id", nullable = false)
     private Long customerId;
+    @Column(name = "trade", nullable = false, length = 30)
     private String trade;
+    @Column(name = "description", nullable = false, length = 1000)
     private String description;
+    @Column(name = "location", nullable = false, length = 10)
     private String location;
+    @Column(name = "status", nullable = false, length = 20)
     private String status;
+    @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
     @PrePersist

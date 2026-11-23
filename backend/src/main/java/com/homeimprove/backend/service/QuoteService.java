@@ -11,6 +11,8 @@ import com.homeimprove.backend.repository.QuoteRepository;
 import com.homeimprove.backend.repository.RatingRepository;
 import com.homeimprove.backend.repository.UserRepository;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.annotation.Isolation;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -38,20 +40,18 @@ public class QuoteService {
     private final UserRepository userRepository;
     private final RatingRepository ratingRepository;
     private final ProjectRequestRepository projectRequestRepository;
-    private final ProjectRequestService projectRequestService;
 
     public QuoteService(QuoteRepository quoteRepository,
                         UserRepository userRepository,
                         RatingRepository ratingRepository,
-                        ProjectRequestRepository projectRequestRepository,
-                        ProjectRequestService projectRequestService) {
+                        ProjectRequestRepository projectRequestRepository) {
         this.quoteRepository = quoteRepository;
         this.userRepository = userRepository;
         this.ratingRepository = ratingRepository;
         this.projectRequestRepository = projectRequestRepository;
-        this.projectRequestService = projectRequestService;
     }
 
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public QuoteResponse submit(QuoteRequest request) {
         User contractor = requireContractor(request.getContractorId());
         User customer;
@@ -60,7 +60,7 @@ public class QuoteService {
         if (request.getProjectRequestId() != null) {
             // Quoting an open project request: the customer comes from the
             // project, not from anything the contractor typed.
-            project = projectRequestService.requireOpenProject(request.getProjectRequestId());
+            project = lockOpenProject(request.getProjectRequestId());
             customer = userRepository.findById(project.getCustomerId())
                     .orElseThrow(() -> new IllegalArgumentException("The customer who opened that project no longer exists."));
 
@@ -82,9 +82,9 @@ public class QuoteService {
     }
 
     /** A contractor editing a quote they already sent, while it is still open. */
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public QuoteResponse update(Long quoteId, QuoteRequest request) {
-        Quote quote = quoteRepository.findById(quoteId)
-                .orElseThrow(() -> new IllegalArgumentException("That quote no longer exists."));
+        Quote quote = lockQuote(quoteId);
 
         User contractor = requireContractor(request.getContractorId());
         if (!quote.getContractorId().equals(contractor.getId())) {
@@ -105,19 +105,19 @@ public class QuoteService {
      * The customer accepts one quote. Everything else on the same project is
      * declined in the same pass, and the project stops taking quotes.
      */
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public QuoteResponse accept(Long quoteId, Long customerId) {
         if (customerId == null) {
             throw new IllegalArgumentException("Log in as a customer before accepting a quote.");
         }
 
-        Quote quote = quoteRepository.findById(quoteId)
-                .orElseThrow(() -> new IllegalArgumentException("That quote no longer exists."));
+        Quote quote = lockQuote(quoteId);
 
         if (!quote.getCustomerId().equals(customerId)) {
             throw new IllegalArgumentException("You can only accept a quote that was sent to you.");
         }
-        if (Quote.ACCEPTED.equals(quote.getStatus())) {
-            throw new IllegalArgumentException("You already accepted that quote.");
+        if (!Quote.SENT.equals(quote.getStatus())) {
+            throw new IllegalArgumentException("Only a sent quote can be accepted. Accepted or declined quotes cannot be accepted again.");
         }
 
         quote.setStatus(Quote.ACCEPTED);
@@ -125,15 +125,37 @@ public class QuoteService {
 
         if (quote.getProjectRequestId() != null) {
             for (Quote other : quoteRepository.findByProjectRequestIdOrderByIdDesc(quote.getProjectRequestId())) {
-                if (!other.getId().equals(quote.getId()) && !Quote.DECLINED.equals(other.getStatus())) {
+                if (!other.getId().equals(quote.getId()) && Quote.SENT.equals(other.getStatus())) {
                     other.setStatus(Quote.DECLINED);
                     quoteRepository.save(other);
                 }
             }
-            projectRequestService.markAwarded(quote.getProjectRequestId());
+            // This project was locked and checked by lockQuote, in this same transaction.
+            ProjectRequest project = projectRequestRepository.findById(quote.getProjectRequestId()).orElseThrow();
+            project.setStatus(ProjectRequest.AWARDED);
+            projectRequestRepository.save(project);
         }
 
         return toResponse(quote);
+    }
+
+    private ProjectRequest lockOpenProject(Long id) {
+        ProjectRequest project = projectRequestRepository.findForUpdate(id)
+                .orElseThrow(() -> new IllegalArgumentException("That project request no longer exists."));
+        if (!ProjectRequest.OPEN.equals(project.getStatus())
+                || quoteRepository.existsByProjectRequestIdAndStatus(id, Quote.ACCEPTED)) {
+            throw new IllegalArgumentException("That project has already been awarded, so its quotes cannot be submitted, edited or accepted.");
+        }
+        return project;
+    }
+
+    private Quote lockQuote(Long id) {
+        QuoteRepository.Reference reference = quoteRepository.findReference(id)
+                .orElseThrow(() -> new IllegalArgumentException("That quote no longer exists."));
+        // All project quote writers lock project first, then quote. Direct quotes lock only the quote.
+        if (reference.getProjectRequestId() != null) lockOpenProject(reference.getProjectRequestId());
+        return quoteRepository.findForUpdate(id)
+                .orElseThrow(() -> new IllegalArgumentException("That quote no longer exists."));
     }
 
     public List<QuoteResponse> findForCustomer(Long customerId) {

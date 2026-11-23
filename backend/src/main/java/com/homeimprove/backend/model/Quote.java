@@ -1,6 +1,10 @@
 package com.homeimprove.backend.model;
 
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
+
 import jakarta.persistence.Entity;
+import jakarta.persistence.Column;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -17,19 +21,35 @@ public class Quote {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @JdbcTypeCode(SqlTypes.INTEGER)
+    @Column(name = "id", nullable = false)
     private Long id;
 
+    @JdbcTypeCode(SqlTypes.INTEGER)
+    @Column(name = "contractor_id", nullable = false)
     private Long contractorId;
+    @JdbcTypeCode(SqlTypes.INTEGER)
+    @Column(name = "customer_id", nullable = false)
     private Long customerId;
     /** Null for quotes sent straight to a customer, before project requests existed. */
+    @JdbcTypeCode(SqlTypes.INTEGER)
+    @Column(name = "project_request_id", nullable = true)
     private Long projectRequestId;
+    @Column(name = "job_title", nullable = false, length = 100)
     private String jobTitle;
+    @Column(name = "description", nullable = false, length = 1000)
     private String description;
+    @Column(name = "price", nullable = false, precision = 10, scale = 2)
     private BigDecimal price;
+    @Column(name = "estimated_days", nullable = false)
     private Integer estimatedDays;
+    @Column(name = "hours", nullable = true)
     private Integer hours;
+    @Column(name = "start_date", nullable = true)
     private LocalDate startDate;
+    @Column(name = "status", nullable = false, length = 20)
     private String status;
+    @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
     /** Where the quote stands with the customer. */

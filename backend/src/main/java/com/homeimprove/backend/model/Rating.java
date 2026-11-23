@@ -1,6 +1,10 @@
 package com.homeimprove.backend.model;
 
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
+
 import jakarta.persistence.Entity;
+import jakarta.persistence.Column;
 import jakarta.persistence.Id;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -12,11 +16,19 @@ public class Rating {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @JdbcTypeCode(SqlTypes.INTEGER)
+    @Column(name = "id", nullable = false)
     private Long id;
 
+    @JdbcTypeCode(SqlTypes.INTEGER)
+    @Column(name = "contractor_id", nullable = false)
     private Long contractorId;
+    @JdbcTypeCode(SqlTypes.INTEGER)
+    @Column(name = "customer_id", nullable = false)
     private Long customerId;
+    @Column(name = "stars", nullable = false)
     private Integer stars;
+    @Column(name = "comment", nullable = true, length = 1000)
     private String comment;
 
     public Long getId() { return id; }

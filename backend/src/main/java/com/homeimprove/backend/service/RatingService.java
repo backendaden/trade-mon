@@ -5,6 +5,8 @@ import com.homeimprove.backend.model.User;
 import com.homeimprove.backend.repository.RatingRepository;
 import com.homeimprove.backend.repository.UserRepository;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.annotation.Isolation;
 
 import java.util.Optional;
 
@@ -32,6 +34,7 @@ public class RatingService {
         this.users = users;
     }
 
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public Rating submit(Long customerId, Long contractorId, Integer stars, String comment) {
         if (customerId == null) {
             throw new SecurityException("Log in as a customer to leave a rating.");
@@ -51,12 +54,14 @@ public class RatingService {
             throw new IllegalArgumentException("Choose a rating from 1 to 5 stars.");
         }
 
+        String cleanedComment = cleanComment(comment);
+        ratings.lockCustomer(customerId);
         Rating rating = ratings.findFirstByContractorIdAndCustomerIdOrderByIdDesc(contractorId, customerId)
                 .orElseGet(Rating::new);
         rating.setContractorId(contractorId);
         rating.setCustomerId(customerId);
         rating.setStars(stars);
-        rating.setComment(cleanComment(comment));
+        rating.setComment(cleanedComment);
         return ratings.save(rating);
     }
 
