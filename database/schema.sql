@@ -94,6 +94,12 @@ CREATE INDEX idx_quotes_customer ON quotes (customer_id);
 CREATE INDEX idx_quotes_contractor ON quotes (contractor_id);
 CREATE INDEX idx_quotes_project ON quotes (project_request_id);
 
+CREATE UNIQUE INDEX uq_quotes_project_contractor
+    ON quotes (project_request_id, contractor_id) WHERE project_request_id IS NOT NULL;
+CREATE UNIQUE INDEX uq_quotes_project_accepted
+    ON quotes (project_request_id) WHERE project_request_id IS NOT NULL AND status = 'accepted';
+
+
 CREATE TABLE IF NOT EXISTS job_status_updates (
     id BIGSERIAL PRIMARY KEY,
     quote_id INTEGER NOT NULL REFERENCES quotes(id) ON DELETE CASCADE,
@@ -234,6 +240,45 @@ CREATE INDEX IF NOT EXISTS idx_scheduled_jobs_contractor_dates
     ON scheduled_jobs (contractor_id, scheduled_date, end_date);
 CREATE INDEX IF NOT EXISTS idx_scheduled_jobs_customer ON scheduled_jobs (customer_id);
 
+-- V4 record integrity (same rules as the additive upgrade).
+DO $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM ratings GROUP BY customer_id, contractor_id HAVING count(*) > 1) THEN
+        RAISE EXCEPTION 'Duplicate rating pairs exist. Review them before upgrading; no rows have been changed.';
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'project_requests'::regclass AND conname = 'ck_project_requests_status') THEN
+        ALTER TABLE project_requests ADD CONSTRAINT ck_project_requests_status CHECK (status IN ('open', 'awarded'));
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'quotes'::regclass AND conname = 'ck_quotes_status') THEN
+        ALTER TABLE quotes ADD CONSTRAINT ck_quotes_status CHECK (status IN ('sent', 'accepted', 'declined'));
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'quotes'::regclass AND conname = 'ck_quotes_hours') THEN
+        ALTER TABLE quotes ADD CONSTRAINT ck_quotes_hours CHECK (hours IS NULL OR hours BETWEEN 1 AND 2000);
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'ratings'::regclass AND conname = 'uq_ratings_customer_contractor') THEN
+        ALTER TABLE ratings ADD CONSTRAINT uq_ratings_customer_contractor UNIQUE (customer_id, contractor_id);
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'ratings'::regclass AND conname = 'ck_ratings_distinct_parties') THEN
+        ALTER TABLE ratings ADD CONSTRAINT ck_ratings_distinct_parties CHECK (customer_id <> contractor_id);
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'project_requests'::regclass AND conname = 'uq_project_requests_id_customer') THEN
+        ALTER TABLE project_requests ADD CONSTRAINT uq_project_requests_id_customer UNIQUE (id, customer_id);
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'quotes'::regclass AND conname = 'uq_quotes_id_parties') THEN
+        ALTER TABLE quotes ADD CONSTRAINT uq_quotes_id_parties UNIQUE (id, customer_id, contractor_id);
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'quotes'::regclass AND conname = 'fk_quotes_project_customer') THEN
+        ALTER TABLE quotes ADD CONSTRAINT fk_quotes_project_customer FOREIGN KEY (project_request_id, customer_id) REFERENCES project_requests(id, customer_id) ON DELETE CASCADE;
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'contracts'::regclass AND conname = 'fk_contracts_quote_parties') THEN
+        ALTER TABLE contracts ADD CONSTRAINT fk_contracts_quote_parties FOREIGN KEY (quote_id, customer_id, contractor_id) REFERENCES quotes(id, customer_id, contractor_id) ON DELETE SET NULL (quote_id);
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'scheduled_jobs'::regclass AND conname = 'fk_scheduled_jobs_quote_parties') THEN
+        ALTER TABLE scheduled_jobs ADD CONSTRAINT fk_scheduled_jobs_quote_parties FOREIGN KEY (quote_id, customer_id, contractor_id) REFERENCES quotes(id, customer_id, contractor_id);
+    END IF;
+END $$;
+CREATE INDEX IF NOT EXISTS idx_contracts_quote ON contracts(quote_id);
+
 -- ---------------------------------------------------------------------------
 -- Demo data. Remove before any real deployment: these accounts all use the
 -- known password "testpass". It is stored as plaintext here and becomes a
@@ -266,7 +311,7 @@ INSERT INTO ratings (contractor_id, customer_id, stars)
 SELECT c.id, cust.id, r.stars
 FROM (VALUES
     ('dave_plumbing',  5),
-    ('dave_plumbing',  4),
+    ('summit_roofing', 4),
     ('bergen_pipes',   3),
     ('kellerelectric', 5)
 ) AS r(contractor_username, stars)
