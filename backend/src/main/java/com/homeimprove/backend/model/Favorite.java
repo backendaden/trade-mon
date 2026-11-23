@@ -1,6 +1,10 @@
 package com.homeimprove.backend.model;
 
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
+
 import jakarta.persistence.Entity;
+import jakarta.persistence.Column;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -15,10 +19,17 @@ public class Favorite {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @JdbcTypeCode(SqlTypes.INTEGER)
+    @Column(name = "id", nullable = false)
     private Long id;
 
+    @JdbcTypeCode(SqlTypes.INTEGER)
+    @Column(name = "customer_id", nullable = false)
     private Long customerId;
+    @JdbcTypeCode(SqlTypes.INTEGER)
+    @Column(name = "contractor_id", nullable = false)
     private Long contractorId;
+    @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
     @PrePersist

@@ -1,5 +1,8 @@
 package com.homeimprove.backend.model;
 
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
+
 import jakarta.persistence.*;
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -11,16 +14,22 @@ import java.util.List;
 public class MaterialEstimate {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "id", nullable = false)
     private Long id;
+    @JdbcTypeCode(SqlTypes.INTEGER)
+    @Column(name = "contractor_id", nullable = false)
     private Long contractorId;
+    @JdbcTypeCode(SqlTypes.INTEGER)
+    @Column(name = "project_request_id", nullable = false)
     private Long projectRequestId;
-    @Column(precision = 14, scale = 2)
+    @Column(name = "total_cost", nullable = false, precision = 14, scale = 2)
     private BigDecimal totalCost;
+    @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
     @ElementCollection
-    @CollectionTable(name = "material_estimate_items", joinColumns = @JoinColumn(name = "estimate_id"))
-    @OrderColumn(name = "item_index")
+    @CollectionTable(name = "material_estimate_items", joinColumns = @JoinColumn(name = "estimate_id", nullable = false))
+    @OrderColumn(name = "item_index", nullable = false)
     private List<MaterialEstimateItem> materials = new ArrayList<>();
 
     @PrePersist
