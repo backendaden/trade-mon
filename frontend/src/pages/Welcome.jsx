@@ -18,6 +18,7 @@ function Welcome() {
   const [quotes, setQuotes] = useState([]);
   const [saved, setSaved] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
   const userId = user?.id;
   const role = user?.role;
@@ -28,6 +29,7 @@ function Welcome() {
     let active = true;
 
     const load = async () => {
+      setError('');
       const quoteUrl = role === 'contractor'
         ? `http://localhost:8080/api/quotes?contractorId=${userId}`
         : `http://localhost:8080/api/quotes?customerId=${userId}`;
@@ -42,11 +44,20 @@ function Welcome() {
 
         if (!active) return;
 
-        if (quoteResponse.ok) setQuotes(await quoteResponse.json());
-        if (savedResponse && savedResponse.ok) setSaved(await savedResponse.json());
+        const quoteData = await quoteResponse.json();
+        if (!quoteResponse.ok || !Array.isArray(quoteData)) {
+          throw new Error(quoteData?.message || 'Your quotes could not be loaded.');
+        }
+        if (active) setQuotes(quoteData);
+        if (savedResponse) {
+          const savedData = await savedResponse.json();
+          if (!savedResponse.ok || !Array.isArray(savedData)) {
+            throw new Error(savedData?.message || 'Your saved contractors could not be loaded.');
+          }
+          if (active) setSaved(savedData);
+        }
       } catch {
-        // The dashboard degrades to its empty state; the pages themselves
-        // report their own errors when you open them.
+        if (active) setError('Dashboard data could not be loaded. Please try again later.');
       } finally {
         if (active) setLoading(false);
       }
@@ -79,6 +90,7 @@ function Welcome() {
 
     return (
       <AppShell user={user} title={`Welcome, ${user.username}`} lede="Your work at a glance.">
+        {error && <p role="alert">{error}</p>}
         <section className="take-action">
           <h2>Take action</h2>
           <div className="action-grid">
@@ -203,6 +215,7 @@ function Welcome() {
       lede="Find someone for the job, then compare what they quote."
       tabs={CUSTOMER_TABS}
     >
+      {error && <p role="alert">{error}</p>}
       <div className="action-grid">
         <article className="card">
           <h2>Find a contractor</h2>

@@ -16,3 +16,9 @@ app.matches.dir=uploads/match-reports
 docuseal.api-key=${DOCUSEAL_API_KEY:}
 # EU accounts use https://api.docuseal.eu
 docuseal.base-url=${DOCUSEAL_BASE_URL:https://api.docuseal.com}
+
+# Keep HTTP error handling available when PostgreSQL is temporarily offline.
+spring.jpa.database-platform=org.hibernate.dialect.PostgreSQLDialect
+spring.jpa.properties.hibernate.boot.allow_jdbc_metadata_access=false
+spring.datasource.hikari.initialization-fail-timeout=-1
+spring.datasource.hikari.connection-timeout=5000

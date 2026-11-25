@@ -160,6 +160,12 @@ public class MatchController {
     static class TooManyMatchRequests extends RuntimeException {
     }
 
+    /** Keep malformed numeric inputs out of the generic runtime-error handler. */
+    @ExceptionHandler(org.springframework.web.method.annotation.MethodArgumentTypeMismatchException.class)
+    ResponseEntity<?> malformed() {
+        return ResponseEntity.badRequest().body(Map.of("message", "Invalid search value. Check the radius and weights."));
+    }
+
     @ExceptionHandler(IllegalArgumentException.class)
     ResponseEntity<?> invalid(IllegalArgumentException e) {
         return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));

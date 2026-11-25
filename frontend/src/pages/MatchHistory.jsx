@@ -37,8 +37,8 @@ function MatchHistory() {
         const response = await fetch(`${API}/history`, { credentials: 'include', headers: HEADERS });
         const body = await response.json().catch(() => ({}));
         if (!active) return;
-        if (response.ok) setRuns(body);
-        else setError(body.message || 'Your match history could not be loaded.');
+        if (response.ok && Array.isArray(body)) setRuns(body);
+        else setError(body?.message || 'Your match history could not be loaded.');
       } catch {
         if (active) setError('Could not reach the server. Make sure the backend is running on port 8080.');
       } finally {
