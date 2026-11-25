@@ -84,12 +84,17 @@ public class ContractService {
         Contract contract = new Contract();
         contract.setContractorId(contractor.getId());
         contract.setCustomerId(customer.getId());
-        contract.setQuoteId(checkQuote(request.getQuoteId(), contractor, customer));
+        Quote linkedQuote = checkQuote(request.getQuoteId(), contractor, customer);
+        contract.setQuoteId(linkedQuote == null ? null : linkedQuote.getId());
         contract.setProjectName(requireText(request.getProjectName(), 100, "Project name"));
         contract.setContractorName(requireText(request.getContractorName(), 100, "Contractor name"));
         contract.setCustomerName(requireCustomerName(request.getCustomerName(), customer));
         contract.setDescription(requireText(request.getDescription(), 2000, "Work description"));
-        contract.setCost(requireCost(request.getCost()));
+        BigDecimal cost = requireCost(request.getCost());
+        if (linkedQuote != null && cost.compareTo(linkedQuote.getPrice()) != 0) {
+            throw new IllegalArgumentException("The contract total must match the selected quote, which already includes labor and materials. Reload and select the quote again.");
+        }
+        contract.setCost(linkedQuote == null ? cost : linkedQuote.getPrice());
 
         LocalDate start = requireDate(request.getStartDate(), "start date");
         LocalDate end = requireDate(request.getEndDate(), "completion date");
@@ -299,7 +304,7 @@ public class ContractService {
     }
 
     /** A quote is optional, but if one is named it must be between these two people. */
-    private Long checkQuote(Long quoteId, User contractor, User customer) {
+    private Quote checkQuote(Long quoteId, User contractor, User customer) {
         if (quoteId == null) {
             return null;
         }
@@ -309,7 +314,7 @@ public class ContractService {
                 || !Objects.equals(quote.getCustomerId(), customer.getId())) {
             throw new IllegalArgumentException("That quote is not between you and this customer. Pick another or leave it blank.");
         }
-        return quote.getId();
+        return quote;
     }
 
     private static String requireText(String value, int max, String label) {

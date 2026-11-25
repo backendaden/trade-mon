@@ -1,3 +1,4 @@
+import { API_BASE } from '../js/api';
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate, Link } from 'react-router-dom';
 import AppShell from '../components/AppShell';
@@ -24,7 +25,7 @@ function QuotesSent() {
 
     const load = async () => {
       try {
-        const response = await fetch(`http://localhost:8080/api/quotes?contractorId=${contractorId}`);
+        const response = await fetch(`${API_BASE}/api/quotes?contractorId=${contractorId}`);
         const body = await response.json();
         if (!active) return;
         if (response.ok) {
@@ -33,7 +34,7 @@ function QuotesSent() {
           setError(body.message || 'Your sent quotes could not be loaded.');
         }
       } catch {
-        if (active) setError('Could not reach the server. Make sure the backend is running on port 8080.');
+        if (active) setError('Could not reach the server. Check the backend connection and try again.');
       } finally {
         if (active) setLoading(false);
       }

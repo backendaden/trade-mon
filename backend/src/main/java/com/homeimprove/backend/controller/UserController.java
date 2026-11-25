@@ -138,6 +138,23 @@ public class UserController {
             user.setExperienceYears(years);
         }
 
+        try {
+            if (changes.getBio() != null) user.setBio(SkillMatcher.cleanBio(changes.getBio()));
+            // Preserve existing contact details; older accounts can fill missing fields.
+            if ((user.getEmail() == null || user.getEmail().isBlank()) && changes.getEmail() != null && !changes.getEmail().isBlank()) {
+                String email = changes.getEmail().trim().toLowerCase(java.util.Locale.ROOT);
+                if (email.length() > 254 || !email.matches("[^\\s@]+@[^\\s@]+\\.[^\\s@]+"))
+                    throw new IllegalArgumentException("Enter a valid email address.");
+                user.setEmail(email);
+            }
+            if ((user.getPhone() == null || user.getPhone().isBlank()) && changes.getPhone() != null && !changes.getPhone().isBlank()) {
+                String phone = changes.getPhone().replaceAll("\\D", "");
+                if (phone.length() != 10) throw new IllegalArgumentException("Enter a 10 digit phone number.");
+                user.setPhone(phone);
+            }
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+        }
         user.setServiceArea(zip);
         User saved = userRepository.save(user);
         return ResponseEntity.ok(UserResponse.from(saved, workPhotoService.idsFor(saved.getId())));

@@ -1,3 +1,4 @@
+import { API_BASE } from '../js/api';
 import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import AppShell from '../components/AppShell';
@@ -7,13 +8,7 @@ import './Profile.css';
 const TRADES = ['General Carpentry', 'Electrical', 'Plumbing', 'HVAC', 'Tiling/Flooring'];
 const ABOUT_LIMIT = 500;
 
-/* Name, email, phone and credentials come from the account (set at signup) and
-   are shown read-only. The account fields you can edit (ZIP, and for
-   contractors trade, experience, kinds of work and "about") go to the API,
-   because matching reads them. A customer's "about" text has no database
-   column, so it is kept per account in this browser. Accounts without an email
-   (older or demo accounts) can still add email and phone here, also kept in
-   this browser. */
+// Read legacy browser drafts without deleting them; Save persists through the API.
 const extrasKey = (id) => `trademon-profile-${id}`;
 
 function loadExtras(id) {
@@ -22,14 +17,6 @@ function loadExtras(id) {
     return { ...empty, ...JSON.parse(window.localStorage.getItem(extrasKey(id)) || '{}') };
   } catch {
     return empty;
-  }
-}
-
-function saveExtras(id, extras) {
-  try {
-    window.localStorage.setItem(extrasKey(id), JSON.stringify(extras));
-  } catch {
-    // Storage blocked: the details still show until the page is left.
   }
 }
 
@@ -70,7 +57,7 @@ function Profile() {
   const navigate = useNavigate();
   const user = state?.user;
 
-  const [extras, setExtras] = useState(() => (user ? loadExtras(user.id) : null));
+  const [extras] = useState(() => (user ? loadExtras(user.id) : null));
   const [editing, setEditing] = useState(false);
   const [values, setValues] = useState({});
   const [errors, setErrors] = useState({});
@@ -96,16 +83,16 @@ function Profile() {
     ? ['serviceArea', 'trade', 'experienceYears', 'skills', 'email', 'phone', 'about']
     : ['serviceArea', 'email', 'phone', 'about'];
   // Email and phone are only editable here when the account has none of its own.
-  const fieldNames = accountHasContact
-    ? shownFields.filter((name) => name !== 'email' && name !== 'phone')
-    : shownFields;
+  const fieldNames = shownFields.filter(name => (name !== 'email' || !user.email) && (name !== 'phone' || !user.phone));
 
   const current = {
     serviceArea: user.serviceArea || '',
     trade: user.trade || '',
     experienceYears: user.experienceYears ?? '',
     ...extras,
-    ...(accountHasContact ? { email: user.email, phone: user.phone || '' } : {}),
+    email: user.email || extras?.email || '',
+    phone: user.phone || extras?.phone || '',
+    about: user.bio ?? extras?.about ?? '',
     ...(isContractor ? { skills: user.skills || [], about: user.bio || '' } : {}),
   };
 
@@ -158,7 +145,7 @@ function Profile() {
       return;
     }
 
-    const payload = { serviceArea: values.serviceArea.trim() };
+    const payload = { serviceArea: values.serviceArea.trim(), bio: values.about.trim(), email: values.email.trim(), phone: values.phone.trim() };
     if (isContractor) {
       payload.trade = values.trade;
       payload.experienceYears = parseInt(values.experienceYears, 10);
@@ -168,7 +155,7 @@ function Profile() {
 
     setSaving(true);
     try {
-      const response = await fetch(`http://localhost:8080/api/users/${user.id}`, {
+      const response = await fetch(`${API_BASE}/api/users/${user.id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
@@ -180,19 +167,12 @@ function Profile() {
         return;
       }
 
-      const nextExtras = {
-        email: accountHasContact ? '' : values.email.trim(),
-        phone: accountHasContact ? '' : values.phone.trim(),
-        about: isContractor ? '' : values.about.trim(),
-      };
-      saveExtras(user.id, nextExtras);
-      setExtras(nextExtras);
       setEditing(false);
       setMessage('Your profile was saved.');
       // Carry the updated account into every page that reads it from router state.
       navigate('/profile', { replace: true, state: { user: body } });
     } catch {
-      setFormError('Could not reach the server. Make sure the backend is running on port 8080.');
+      setFormError('Could not reach the server. Check the backend connection and try again.');
     } finally {
       setSaving(false);
     }
@@ -326,7 +306,7 @@ function Profile() {
               />
             )}
 
-            {accountHasContact ? (
+            {user.email && user.phone ? (
               <p className="muted">
                 Your name, email and phone come from your account ({user.email}) and cannot be changed here.
               </p>
@@ -334,13 +314,13 @@ function Profile() {
               <div className="filter-row">
                 <div className="field">
                   <label htmlFor="profile-email">Email</label>
-                  <input {...fieldProps('email')} type="email" autoComplete="email" />
+                  <input {...fieldProps('email')} type="email" autoComplete="email" readOnly={Boolean(user.email)} />
                   {fieldError('email')}
                 </div>
 
                 <div className="field">
                   <label htmlFor="profile-phone">Phone</label>
-                  <input {...fieldProps('phone')} type="tel" autoComplete="tel" />
+                  <input {...fieldProps('phone')} type="tel" autoComplete="tel" readOnly={Boolean(user.phone)} />
                   {fieldError('phone')}
                 </div>
               </div>

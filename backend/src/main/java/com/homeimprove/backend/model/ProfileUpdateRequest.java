@@ -3,14 +3,20 @@ package com.homeimprove.backend.model;
 import java.util.List;
 
 /**
- * What a client may send to edit a profile. Username, password, email and role
- * are not here, so they cannot be changed through this request.
+ * What a client may send to edit a profile. Username, password and role cannot be changed here. Existing email and phone
+ * are preserved; older accounts can fill their missing contact fields.
  */
 public class ProfileUpdateRequest {
 
     private String serviceArea;
+    private String email;
+    private String phone;
+    public String getEmail() { return email; }
+    public void setEmail(String email) { this.email = email; }
+    public String getPhone() { return phone; }
+    public void setPhone(String phone) { this.phone = phone; }
 
-    // Contractors only
+    // Trade, experience and skills are contractor-only; bio is available to all.
     private String trade;
     private Integer experienceYears;
     private List<String> skills;

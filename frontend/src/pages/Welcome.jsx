@@ -1,3 +1,4 @@
+import { API_BASE } from '../js/api';
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import AppShell from '../components/AppShell';
@@ -31,14 +32,14 @@ function Welcome() {
     const load = async () => {
       setError('');
       const quoteUrl = role === 'contractor'
-        ? `http://localhost:8080/api/quotes?contractorId=${userId}`
-        : `http://localhost:8080/api/quotes?customerId=${userId}`;
+        ? `${API_BASE}/api/quotes?contractorId=${userId}`
+        : `${API_BASE}/api/quotes?customerId=${userId}`;
 
       try {
         const [quoteResponse, savedResponse] = await Promise.all([
           fetch(quoteUrl),
           role === 'customer'
-            ? fetch(`http://localhost:8080/api/favorites?customerId=${userId}`)
+            ? fetch(`${API_BASE}/api/favorites?customerId=${userId}`)
             : Promise.resolve(null),
         ]);
 

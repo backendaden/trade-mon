@@ -1,6 +1,7 @@
+import { API_BASE } from './api';
 /** Real jobs and availability use the authenticated API. Demo jobs are in-memory only. */
-const SCHEDULE_API = 'http://localhost:8080/api/contractor-schedule';
-const JOB_API = 'http://localhost:8080/api/scheduled-jobs';
+const SCHEDULE_API = `${API_BASE}/api/contractor-schedule`;
+const JOB_API = `${API_BASE}/api/scheduled-jobs`;
 
 /* ------------------------------------------------------------------ */
 /* Statuses                                                            */

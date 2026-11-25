@@ -1,9 +1,10 @@
+import { API_BASE } from '../js/api';
 import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import AppShell from '../components/AppShell';
 import './FindMatches.css';
 
-const API = 'http://localhost:8080/api/match';
+const API = `${API_BASE}/api/match`;
 const HEADERS = { 'X-Requested-With': 'TradeMon' };
 
 function formatWhen(iso) {
@@ -40,7 +41,7 @@ function MatchHistory() {
         if (response.ok && Array.isArray(body)) setRuns(body);
         else setError(body?.message || 'Your match history could not be loaded.');
       } catch {
-        if (active) setError('Could not reach the server. Make sure the backend is running on port 8080.');
+        if (active) setError('Could not reach the server. Check the backend connection and try again.');
       } finally {
         if (active) setLoading(false);
       }

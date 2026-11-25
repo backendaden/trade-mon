@@ -1,3 +1,4 @@
+import { API_BASE } from '../js/api';
 import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import './MaterialEstimateView.css';
@@ -14,7 +15,7 @@ function MaterialEstimateView() {
     const controller = new AbortController();
     async function load() {
       try {
-        const response = await fetch('http://localhost:8080/api/material-estimates', {
+        const response = await fetch(`${API_BASE}/api/material-estimates`, {
           credentials: 'include', signal: controller.signal,
         });
         if (!response.ok) {
@@ -46,7 +47,7 @@ function MaterialEstimateView() {
             const materials = estimate.materials ?? [];
             return (
               <section className="estimate-view-card" key={estimate.id} aria-labelledby={`estimate-view-${index}`}>
-                <h2 id={`estimate-view-${index}`}>Estimate #{estimate.id} · Project #{estimate.projectRequestId}</h2>
+                <h2 id={`estimate-view-${index}`}>Estimate #{estimate.id} · Project #{estimate.projectRequestId} · Contractor #{estimate.contractorId}</h2>
                 {materials.length === 0 ? <p>No materials provided for this estimate.</p> : (
                   <ul className="estimate-view-materials">
                     {materials.map((material, materialIndex) => (

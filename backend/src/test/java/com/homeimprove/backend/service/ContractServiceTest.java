@@ -29,6 +29,7 @@ class ContractServiceTest {
 
     private ContractRepository contracts;
     private ContractService service;
+    private QuoteRepository quotes;
     private final Map<Long, Contract> saved = new HashMap<>();
 
     @BeforeEach
@@ -54,7 +55,8 @@ class ContractServiceTest {
         when(contracts.findForSigning(anyLong())).thenAnswer(call -> Optional.ofNullable(saved.get(call.<Long>getArgument(0))));
         docuseal = mock(DocusealClient.class);
         when(docuseal.isConfigured()).thenReturn(false);
-        service = new ContractService(contracts, users, mock(QuoteRepository.class), docuseal);
+        quotes = mock(QuoteRepository.class);
+        service = new ContractService(contracts, users, quotes, docuseal);
     }
 
     private DocusealClient docuseal;
@@ -96,6 +98,21 @@ class ContractServiceTest {
         request.setEndDate("2026-11-06");
         request.setTerms("Half paid at start.\n\n  Balance on completion.  ");
         return request;
+    }
+
+    @Test
+    void linkedContractKeepsQuoteTotalAndRejectsAddedMaterials() {
+        var quote = new com.homeimprove.backend.model.Quote();quote.setId(7L);
+        quote.setContractorId(CONTRACTOR);quote.setCustomerId(CUSTOMER);
+        quote.setPrice(new java.math.BigDecimal("4500.50"));
+        when(quotes.findById(7L)).thenReturn(Optional.of(quote));
+        var request = request();request.setQuoteId(7L);request.setCost("4600.50");
+        var error=assertThrows(IllegalArgumentException.class,()->service.create(CONTRACTOR,request));
+        assertTrue(error.getMessage().contains("already includes labor and materials"));
+        verify(contracts,never()).save(any());
+        request.setCost("4500.50");
+        assertEquals(quote.getPrice(),service.create(CONTRACTOR,request).getCost());
+        assertEquals(quote.getPrice(),saved.get(100L).getCost());
     }
 
     @Test

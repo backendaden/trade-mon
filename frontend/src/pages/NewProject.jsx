@@ -1,3 +1,4 @@
+import { API_BASE } from '../js/api';
 import { useState } from 'react';
 import { useLocation, useNavigate, Link } from 'react-router-dom';
 import AppShell from '../components/AppShell';
@@ -5,7 +6,6 @@ import {
   MAX_PHOTOS,
   checkPhotoFile,
   shrinkPhoto,
-  savePhotos,
 } from '../js/projectPhotos';
 import './NewProject.css';
 
@@ -156,7 +156,7 @@ function NewProject() {
 
     setSaving(true);
     try {
-      const response = await fetch('http://localhost:8080/api/project-requests', {
+      const response = await fetch(`${API_BASE}/api/project-requests`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -164,6 +164,7 @@ function NewProject() {
           trade,
           description: description.trim(),
           location: location.trim(),
+          photos: photos.map(photo => photo.src),
         }),
       });
       const body = await response.json();
@@ -173,10 +174,10 @@ function NewProject() {
         return;
       }
 
-      const photosSaved = photos.length === 0 || savePhotos(body.id, photos.map((photo) => photo.src));
+      const photosSaved = true; // The project and photos commit together in PostgreSQL.
       setCreated({ project: body, photos, photosSaved });
     } catch {
-      setFormError('Could not reach the server. Make sure the backend is running on port 8080.');
+      setFormError('Could not reach the server. Check the backend connection and try again.');
     } finally {
       setSaving(false);
     }

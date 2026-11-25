@@ -2,6 +2,10 @@ package com.homeimprove.backend.model;
 
 /** What a client may send when opening a project request. */
 public class ProjectRequestRequest {
+    private java.util.List<String> photos = new java.util.ArrayList<>();
+    public java.util.List<String> getPhotos() { return photos; }
+    public void setPhotos(java.util.List<String> photos) { this.photos = photos; }
+
 
     private Long customerId;
     private String trade;

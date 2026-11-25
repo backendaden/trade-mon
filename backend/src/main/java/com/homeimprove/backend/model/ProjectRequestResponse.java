@@ -4,6 +4,10 @@ import java.time.Instant;
 
 /** A project request as the API returns it, with the counts a list view needs. */
 public class ProjectRequestResponse {
+    private java.util.List<String> photos = new java.util.ArrayList<>();
+    public java.util.List<String> getPhotos() { return photos; }
+    public void setPhotos(java.util.List<String> photos) { this.photos = photos; }
+
 
     private Long id;
     private Long customerId;

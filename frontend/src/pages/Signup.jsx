@@ -1,3 +1,4 @@
+import { API_BASE } from '../js/api';
 import { useEffect, useRef, useState } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import AuthLayout from '../components/AuthLayout';
@@ -153,7 +154,7 @@ function Signup() {
 
     setSubmitting(true);
     try {
-      const response = await fetch('http://localhost:8080/api/users/signup', {
+      const response = await fetch(`${API_BASE}/api/users/signup`, {
         method: 'POST',
         credentials: 'include',
         headers: { 'X-Requested-With': 'TradeMon' },
@@ -168,7 +169,7 @@ function Signup() {
         setError(result.message || 'Your account could not be created. Check the form and try again.');
       }
     } catch {
-      setError('Could not reach the server. Make sure the backend is running on port 8080.');
+      setError('Could not reach the server. Check the backend connection and try again.');
     } finally {
       setSubmitting(false);
     }

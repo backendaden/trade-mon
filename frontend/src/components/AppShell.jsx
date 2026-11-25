@@ -1,3 +1,4 @@
+import { API_BASE } from '../js/api';
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import NavIcon from './NavIcon';
@@ -48,7 +49,7 @@ function AppShell({ user, title, lede, tabs, children }) {
 
   const logout = async () => {
     try {
-      const response = await fetch('http://localhost:8080/api/users/logout', {
+      const response = await fetch(`${API_BASE}/api/users/logout`, {
         method: 'POST', credentials: 'include', headers: { 'X-Requested-With': 'TradeMon' },
       });
       if (!response.ok) throw new Error('Logout failed');
@@ -69,10 +70,10 @@ function AppShell({ user, title, lede, tabs, children }) {
     const loadCounts = async () => {
       const urls = role === 'customer'
         ? {
-          favorites: `http://localhost:8080/api/favorites?customerId=${userId}`,
-          quotes: `http://localhost:8080/api/quotes?customerId=${userId}`,
+          favorites: `${API_BASE}/api/favorites?customerId=${userId}`,
+          quotes: `${API_BASE}/api/quotes?customerId=${userId}`,
         }
-        : { quotesSent: `http://localhost:8080/api/quotes?contractorId=${userId}` };
+        : { quotesSent: `${API_BASE}/api/quotes?contractorId=${userId}` };
 
       const next = {};
       await Promise.all(Object.entries(urls).map(async ([key, url]) => {

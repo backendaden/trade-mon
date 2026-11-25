@@ -1,3 +1,4 @@
+import { API_BASE } from '../js/api';
 import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import AppShell from '../components/AppShell';
@@ -22,7 +23,7 @@ function JobStatus() {
     const controller = new AbortController();
     async function load() {
       try {
-        const response = await fetch('http://localhost:8080/api/job-status/view', {
+        const response = await fetch(`${API_BASE}/api/job-status/view`, {
           credentials: 'include', signal: controller.signal,
         });
         const data = await response.json().catch(() => null);

@@ -21,6 +21,7 @@ import java.util.Optional;
  * rather than quietly returning no contractors.
  */
 @Service
+@org.springframework.transaction.annotation.Transactional
 public class ProjectRequestService {
 
     /** The five supported trades. Must match the TRADES list in the React pages. */
@@ -50,6 +51,7 @@ public class ProjectRequestService {
         project.setDescription(requireDescription(request.getDescription()));
         project.setLocation(requireLocation(request.getLocation()));
         project.setStatus(ProjectRequest.OPEN);
+        project.setPhotos(validatePhotos(request.getPhotos()));
 
         return toResponse(projectRequestRepository.save(project), customer);
     }
@@ -95,12 +97,21 @@ public class ProjectRequestService {
     }
 
     public ProjectRequest requireOpenProject(Long id) {
-        ProjectRequest project = projectRequestRepository.findById(id)
+        ProjectRequest project = projectRequestRepository.findForUpdate(id)
                 .orElseThrow(() -> new IllegalArgumentException("That project request no longer exists."));
         if (!ProjectRequest.OPEN.equals(project.getStatus())) {
             throw new IllegalArgumentException("That project has already been awarded, so it is not taking quotes.");
         }
         return project;
+    }
+
+    public ProjectRequestResponse importPhotos(Long id, Long customerId, List<String> photos) {
+        if (customerId == null) throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.UNAUTHORIZED, "Log in to import project photos.");
+        var project = projectRequestRepository.findForUpdate(id).orElseThrow(() -> new IllegalArgumentException("That project no longer exists."));
+        if (!project.getCustomerId().equals(customerId)) throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.FORBIDDEN, "Only the project owner can import its photos.");
+        if (!project.getPhotos().isEmpty()) throw new IllegalArgumentException("This project already has saved photos. Existing photos were preserved.");
+        project.setPhotos(validatePhotos(photos));
+        return toResponse(projectRequestRepository.save(project));
     }
 
     public void markAwarded(Long projectRequestId) {
@@ -117,6 +128,7 @@ public class ProjectRequestService {
     private ProjectRequestResponse toResponse(ProjectRequest project, User customer) {
         ProjectRequestResponse response = new ProjectRequestResponse();
         response.setId(project.getId());
+        response.setPhotos(new ArrayList<>(project.getPhotos()));
         response.setCustomerId(project.getCustomerId());
         response.setCustomerUsername(customer == null ? "Unknown customer" : customer.getUsername());
         response.setTrade(project.getTrade());
@@ -138,6 +150,23 @@ public class ProjectRequestService {
             throw new IllegalArgumentException("Only customer accounts can open project requests.");
         }
         return customer;
+    }
+
+    static List<String> validatePhotos(List<String> photos) {
+        if (photos == null) return new ArrayList<>();
+        if (photos.size() > 4) throw new IllegalArgumentException("Include at most four project photos.");
+        for (String photo : photos) {
+            if (photo == null || photo.length() > 2_000_000 || !photo.startsWith("data:image/jpeg;base64,"))
+                throw new IllegalArgumentException("Each project photo must be a JPEG of at most 2 MB after resizing.");
+            try {
+                byte[] bytes = java.util.Base64.getDecoder().decode(photo.substring(23));
+                if (bytes.length < 3 || bytes[0] != (byte) 0xff || bytes[1] != (byte) 0xd8 || bytes[2] != (byte) 0xff)
+                    throw new IllegalArgumentException();
+            } catch (IllegalArgumentException e) {
+                throw new IllegalArgumentException("A project photo is invalid. Remove it and choose the image again.");
+            }
+        }
+        return new ArrayList<>(photos);
     }
 
     private String requireTrade(String trade) {

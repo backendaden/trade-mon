@@ -1,3 +1,4 @@
+import { API_BASE } from '../js/api';
 import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import AppShell from '../components/AppShell';
@@ -37,7 +38,7 @@ function validateField(name, value, context) {
 }
 
 async function requestJobs(path = '', change) {
-  const response = await fetch(`http://localhost:8080/api/job-status${path}`, {
+  const response = await fetch(`${API_BASE}/api/job-status${path}`, {
     credentials: 'include',
     ...(change && {
       method: 'PUT',

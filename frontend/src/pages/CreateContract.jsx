@@ -1,3 +1,4 @@
+import { API_BASE } from '../js/api';
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import AppShell from '../components/AppShell';
@@ -26,7 +27,7 @@ function CreateContract() {
     let active = true;
     async function loadQuotes() {
       try {
-        const response = await fetch(`http://localhost:8080/api/quotes?contractorId=${contractorId}`);
+        const response = await fetch(`${API_BASE}/api/quotes?contractorId=${contractorId}`);
         if (!response.ok) throw new Error();
         const body = await response.json();
         if (!Array.isArray(body)) throw new Error();
@@ -84,7 +85,7 @@ function CreateContract() {
       // The contractor signs first, so go straight to signing.
       navigate(`/contract-review?id=${body.id}`, { state: { user, created: true } });
     } catch {
-      setError('Could not reach the server. Make sure the backend is running on port 8080.');
+      setError('Could not reach the server. Check the backend connection and try again.');
     } finally {
       setSaving(false);
     }
@@ -132,7 +133,8 @@ function CreateContract() {
             <textarea id="description" required rows="4" value={fields.description}
               onChange={event => setFields({ ...fields, description: event.target.value })} />
           </div>
-          {input('cost', 'Total price (USD)', 'number', { min: '0.01', step: '0.01', inputMode: 'decimal' })}
+          {input('cost', 'Total price (USD)', 'number', { min: '0.01', step: '0.01', inputMode: 'decimal', readOnly: quoteId != null })}
+          <p className="field-hint">The total includes labor and materials. When a quote is selected, its total is used unchanged.</p>
           <div className="filter-row">
             {input('startDate', 'Start date', 'date')}
             {input('endDate', 'Estimated completion date', 'date', { min: fields.startDate || undefined })}

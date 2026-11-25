@@ -26,7 +26,7 @@ function Contracts() {
         if (response.ok && Array.isArray(body)) setContracts(body);
         else setError(body.message || 'Your contracts could not be loaded. Refresh the page to try again.');
       } catch {
-        if (active) setError('Could not reach the server. Make sure the backend is running on port 8080.');
+        if (active) setError('Could not reach the server. Check the backend connection and try again.');
       } finally {
         if (active) setLoading(false);
       }

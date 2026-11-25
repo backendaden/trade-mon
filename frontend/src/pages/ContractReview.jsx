@@ -42,7 +42,7 @@ function ContractReview() {
       if (response.ok) return { contract: body, error: '' };
       return { error: body.message || 'This contract could not be loaded. Go back to Contracts and open it again.' };
     } catch {
-      return { error: 'Could not reach the server. Make sure the backend is running on port 8080.' };
+      return { error: 'Could not reach the server. Check the backend connection and try again.' };
     }
   }, [contractId]);
 
@@ -107,7 +107,7 @@ function ContractReview() {
       if (response.ok) setSigningUrl(body.url);
       else setSigningError(body.message || 'The signing form could not be opened. Try again.');
     } catch {
-      setSigningError('Could not reach the server. Make sure the backend is running on port 8080.');
+      setSigningError('Could not reach the server. Check the backend connection and try again.');
     } finally {
       setOpening(false);
     }
@@ -133,7 +133,7 @@ function ContractReview() {
       if (response.ok) setFiles(body);
       else setFilesError(body.message || 'The signed copy could not be fetched. Try again.');
     } catch {
-      setFilesError('Could not reach the server. Make sure the backend is running on port 8080.');
+      setFilesError('Could not reach the server. Check the backend connection and try again.');
     } finally {
       setFetchingFiles(false);
     }

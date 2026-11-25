@@ -1,3 +1,5 @@
+import QuoteCosts from '../components/QuoteCosts';
+import { API_BASE } from '../js/api';
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate, Link } from 'react-router-dom';
 import AppShell from '../components/AppShell';
@@ -9,7 +11,7 @@ const CUSTOMER_TABS = [
 ];
 
 const SORTS = {
-  price: { label: 'Lowest price', compare: (a, b) => Number(a.price) - Number(b.price) },
+  price: { label: 'Lowest total price', compare: (a, b) => Number(a.price) - Number(b.price) },
   days: { label: 'Fastest', compare: (a, b) => a.estimatedDays - b.estimatedDays },
   rating: {
     label: 'Best rated',
@@ -34,9 +36,10 @@ function Quotes() {
   const [acceptingId, setAcceptingId] = useState(null);
 
   const customerId = user?.role === 'customer' ? user.id : null;
+  const visible = state?.projectId ? quotes.filter(q => q.projectRequestId === state.projectId) : quotes;
 
   const loadQuotes = async (id) => {
-    const response = await fetch(`http://localhost:8080/api/quotes?customerId=${id}`);
+    const response = await fetch(`${API_BASE}/api/quotes?customerId=${id}`);
     const body = await response.json();
     if (!response.ok) throw new Error(body.message || 'Your quotes could not be loaded.');
     return body;
@@ -55,7 +58,7 @@ function Quotes() {
         if (active) setQuotes(body);
       } catch (e) {
         if (active) setError(e.message === 'Failed to fetch'
-          ? 'Could not reach the server. Make sure the backend is running on port 8080.'
+          ? 'Could not reach the server. Check the backend connection and try again.'
           : e.message);
       } finally {
         if (active) setLoading(false);
@@ -84,7 +87,7 @@ function Quotes() {
     setMessage('');
 
     try {
-      const response = await fetch(`http://localhost:8080/api/quotes/${quote.id}/accept`, {
+      const response = await fetch(`${API_BASE}/api/quotes/${quote.id}/accept`, {
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'TradeMon' },
@@ -101,24 +104,24 @@ function Quotes() {
         setError(body.message || 'That quote could not be accepted.');
       }
     } catch {
-      setError('Could not reach the server. Make sure the backend is running on port 8080.');
+      setError('Could not reach the server. Check the backend connection and try again.');
     } finally {
       setAcceptingId(null);
     }
   };
 
-  const sorted = [...quotes].sort(SORTS[sort].compare);
-  const open = quotes.filter((q) => q.status === 'sent');
+  const sorted = [...visible].sort(SORTS[sort].compare);
+  const open = visible.filter((q) => q.status === 'sent');
   const cheapest = open.length ? Math.min(...open.map((q) => Number(q.price))) : null;
   const fastest = open.length ? Math.min(...open.map((q) => q.estimatedDays)) : null;
-  const hasAccepted = quotes.some((q) => q.status === 'accepted');
+  const hasAccepted = visible.some((q) => q.status === 'accepted');
 
   return (
     <AppShell
       user={user}
       title="My quotes"
-      lede={quotes.length > 0
-        ? `${quotes.length} quote${quotes.length === 1 ? '' : 's'} from contractors. Compare them, then accept one.`
+      lede={visible.length > 0
+        ? `${visible.length} quote${visible.length === 1 ? '' : 's'} from contractors. Compare them, then accept one.`
         : 'Quotes contractors send you land here.'}
       tabs={CUSTOMER_TABS}
     >
@@ -126,7 +129,7 @@ function Quotes() {
       {error && <p className="form-error" role="alert">{error}</p>}
       {message && <p className="form-success" role="status">{message}</p>}
 
-      {!loading && !error && quotes.length === 0 && (
+      {!loading && !error && visible.length === 0 && (
         <div className="card">
           <p className="empty">No quotes yet. Open a project request and contractors can quote on it.</p>
           <div className="actions actions-inline">
@@ -141,7 +144,7 @@ function Quotes() {
         </div>
       )}
 
-      {!loading && quotes.length > 0 && (
+      {!loading && visible.length > 0 && (
         <>
           <div className="card">
             <div className="field">
@@ -155,12 +158,12 @@ function Quotes() {
 
             <div className="table-scroll">
               <table className="table">
-                <caption>Side by side</caption>
+                <caption>Side by side. Quote totals include labor and materials; material estimates are not added again.</caption>
                 <thead>
                   <tr>
                     <th>From</th>
                     <th className="col-job">Job</th>
-                    <th>Price</th>
+                    <th>Total quote</th><th>Included materials estimate</th>
                     <th>Days</th>
                     <th>Rating</th>
                   </tr>
@@ -177,13 +180,14 @@ function Quotes() {
                       <td className="col-job">{quote.jobTitle}</td>
                       <td>
                         {money(quote.price)}
-                        {quote.status === 'sent' && Number(quote.price) === cheapest && (
+                        {state?.projectId && quote.status === 'sent' && Number(quote.price) === cheapest && (
                           <span className="best"> lowest</span>
                         )}
                       </td>
+                      <td>{quote.materialEstimate ? money(quote.materialEstimate.totalCost) : 'Breakdown not provided'}</td>
                       <td>
                         {quote.estimatedDays}
-                        {quote.status === 'sent' && quote.estimatedDays === fastest && (
+                        {state?.projectId && quote.status === 'sent' && quote.estimatedDays === fastest && (
                           <span className="best"> fastest</span>
                         )}
                       </td>
@@ -207,18 +211,15 @@ function Quotes() {
                   <dt>From</dt>
                   <dd>
                     {quote.contractorUsername}{quote.contractorTrade ? ` (${quote.contractorTrade})` : ''}
-                    {quote.contractorRating != null && ` · ${quote.contractorRating.toFixed(1)} out of 5`}
+                    {quote.contractorRating != null && ` Â· ${quote.contractorRating.toFixed(1)} out of 5`}
                   </dd>
                 </dl>
-                <dl className="detail-row">
-                  <dt>Price</dt>
-                  <dd>{money(quote.price)}</dd>
-                </dl>
+                <QuoteCosts quote={quote} />
                 <dl className="detail-row">
                   <dt>Time to complete</dt>
                   <dd>
                     {quote.estimatedDays} day{quote.estimatedDays === 1 ? '' : 's'}
-                    {quote.hours ? ` · ${quote.hours} labour hours` : ''}
+                    {quote.hours ? ` Â· ${quote.hours} labour hours` : ''}
                   </dd>
                 </dl>
                 {quote.startDate && (

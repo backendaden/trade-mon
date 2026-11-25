@@ -1,9 +1,8 @@
 /**
  * Optional photos on a project request.
  *
- * The backend has no photo storage yet, so photos are shrunk in the browser
- * and kept per project in localStorage. That is enough for the project page,
- * the confirmation screen and the schedule pages to show them.
+ * New photos are resized here and saved with the project in PostgreSQL.
+ * loadPhotos reads legacy browser photos for explicit import without deleting them.
  */
 
 export const MAX_PHOTOS = 4;
@@ -63,12 +62,3 @@ export function loadPhotos(projectId) {
   }
 }
 
-/** Returns true if the photos were stored, false if the browser refused. */
-export function savePhotos(projectId, photos) {
-  try {
-    window.localStorage.setItem(storageKey(projectId), JSON.stringify(photos));
-    return true;
-  } catch {
-    return false;
-  }
-}

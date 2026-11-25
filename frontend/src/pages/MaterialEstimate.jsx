@@ -1,3 +1,4 @@
+import { API_BASE } from '../js/api';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import './MaterialEstimate.css';
@@ -53,7 +54,7 @@ function MaterialEstimate() {
   useEffect(() => {
     if (!user || user.role !== 'contractor') return;
     const controller = new AbortController();
-    fetch('http://localhost:8080/api/material-estimates/projects', {
+    fetch(`${API_BASE}/api/material-estimates/projects`, {
       credentials: 'include', signal: controller.signal,
     }).then(async (response) => {
       const body = await response.json().catch(() => ({}));
@@ -128,7 +129,7 @@ function MaterialEstimate() {
     inFlight.current = true;
     setSubmitting(true);
     try {
-      const response = await fetch('http://localhost:8080/api/material-estimates', {
+      const response = await fetch(`${API_BASE}/api/material-estimates`, {
         method: 'POST', credentials: 'include',
         headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'TradeMon' },
         body: JSON.stringify({

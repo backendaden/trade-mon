@@ -1,3 +1,4 @@
+import { API_BASE } from '../js/api';
 import { useState } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import AuthLayout from '../components/AuthLayout';
@@ -37,7 +38,7 @@ function Login() {
     setSubmitting(true);
 
     try {
-      const response = await fetch('http://localhost:8080/api/users/login', {
+      const response = await fetch(`${API_BASE}/api/users/login`, {
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'TradeMon' },
@@ -52,7 +53,7 @@ function Login() {
         setError(body.message || "That username or email and password don't match. Check them and try again.");
       }
     } catch {
-      setError('Could not reach the server. Make sure the backend is running on port 8080.');
+      setError('Could not reach the server. Check the backend connection and try again.');
     } finally {
       setSubmitting(false);
     }

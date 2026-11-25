@@ -1,3 +1,4 @@
+import { API_BASE } from '../js/api';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import AppShell from '../components/AppShell';
@@ -29,7 +30,7 @@ async function requestRun({ trade, zip, description, radius, sort, weights }) {
   if (description && description.trim()) params.set('description', description.trim());
   if (radius) params.set('radius', radius);
 
-  const response = await fetch(`http://localhost:8080/api/match/run?${params}`, {
+  const response = await fetch(`${API_BASE}/api/match/run?${params}`, {
     credentials: 'include',
     headers: { 'X-Requested-With': 'TradeMon' },
   });
@@ -88,7 +89,7 @@ function FindMatches() {
 
     const loadSaved = async () => {
       try {
-        const response = await fetch(`http://localhost:8080/api/favorites?customerId=${customerId}`);
+        const response = await fetch(`${API_BASE}/api/favorites?customerId=${customerId}`);
         if (!response.ok) return;
         const data = await response.json();
         if (active) setSavedIds(data.map((item) => item.contractorId));
@@ -116,7 +117,7 @@ function FindMatches() {
       setSearched(false);
       setError('');
       try {
-        const projectResponse = await fetch(`http://localhost:8080/api/project-requests/${projectId}`);
+        const projectResponse = await fetch(`${API_BASE}/api/project-requests/${projectId}`);
         const projectBody = await projectResponse.json();
         if (!active) return;
 
@@ -145,7 +146,7 @@ function FindMatches() {
       } catch (err) {
         if (active) setError(err.message && err.message !== 'Failed to fetch'
           ? err.message
-          : 'Could not reach the server. Make sure the backend is running on port 8080.');
+          : 'Could not reach the server. Check the backend connection and try again.');
       } finally {
         if (active) setSearching(false);
       }
@@ -184,7 +185,7 @@ function FindMatches() {
     } catch (err) {
       setError(err.message && err.message !== 'Failed to fetch'
         ? err.message
-        : 'Could not reach the server. Make sure the backend is running on port 8080.');
+        : 'Could not reach the server. Check the backend connection and try again.');
     } finally {
       setSearching(false);
     }
@@ -196,7 +197,7 @@ function FindMatches() {
     setSaveError('');
 
     try {
-      const response = await fetch('http://localhost:8080/api/favorites', {
+      const response = await fetch(`${API_BASE}/api/favorites`, {
         method: alreadySaved ? 'DELETE' : 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ customerId: user.id, contractorId }),
@@ -210,7 +211,7 @@ function FindMatches() {
         setSaveError(body.message || `${username} could not be saved. Try again.`);
       }
     } catch {
-      setSaveError('Could not reach the server. Make sure the backend is running on port 8080.');
+      setSaveError('Could not reach the server. Check the backend connection and try again.');
     } finally {
       setSavingId(null);
     }
@@ -220,7 +221,7 @@ function FindMatches() {
     setSaveError('');
     try {
       // The server takes the customer from the login session, so only the contractor, stars and comment are sent.
-      const response = await fetch('http://localhost:8080/api/ratings', {
+      const response = await fetch(`${API_BASE}/api/ratings`, {
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'TradeMon' },
@@ -238,7 +239,7 @@ function FindMatches() {
         setSaveError(body.message || 'Your rating could not be saved. Try again.');
       }
     } catch {
-      setSaveError('Could not reach the server. Make sure the backend is running on port 8080.');
+      setSaveError('Could not reach the server. Check the backend connection and try again.');
     }
   };
 
@@ -456,7 +457,7 @@ function FindMatches() {
                           <li key={photoId} className="work-photo">
                             <img
                               className="work-photo-img"
-                              src={`http://localhost:8080/api/work-photos/${photoId}`}
+                              src={`${API_BASE}/api/work-photos/${photoId}`}
                               alt={`Past work by ${r.username}, photo ${index + 1}`}
                               loading="lazy"
                             />

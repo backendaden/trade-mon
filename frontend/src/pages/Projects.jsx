@@ -1,3 +1,5 @@
+import { loadPhotos } from '../js/projectPhotos';
+import { API_BASE } from '../js/api';
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate, Link } from 'react-router-dom';
 import AppShell from '../components/AppShell';
@@ -7,6 +9,7 @@ function Projects() {
   const navigate = useNavigate();
   const user = state?.user;
 
+  const [importing, setImporting] = useState(null);
   const [projects, setProjects] = useState([]);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
@@ -20,7 +23,7 @@ function Projects() {
 
     const load = async () => {
       try {
-        const response = await fetch(`http://localhost:8080/api/project-requests?customerId=${customerId}`);
+        const response = await fetch(`${API_BASE}/api/project-requests?customerId=${customerId}`);
         const body = await response.json();
         if (!active) return;
         if (response.ok) {
@@ -29,7 +32,7 @@ function Projects() {
           setError(body.message || 'Your project requests could not be loaded.');
         }
       } catch {
-        if (active) setError('Could not reach the server. Make sure the backend is running on port 8080.');
+        if (active) setError('Could not reach the server. Check the backend connection and try again.');
       } finally {
         if (active) setLoading(false);
       }
@@ -50,6 +53,20 @@ function Projects() {
       </main>
     );
   }
+
+  const importPhotos = async project => {
+    setImporting(project.id); setError('');
+    try {
+      const response = await fetch(`${API_BASE}/api/project-requests/${project.id}/photos/import`, {
+        method: 'POST', credentials: 'include', headers: {'Content-Type':'application/json','X-Requested-With':'TradeMon'},
+        body: JSON.stringify(loadPhotos(project.id)),
+      });
+      const body = await response.json();
+      if (!response.ok) throw new Error(body.message || 'Photos could not be imported.');
+      setProjects(previous => previous.map(item => item.id === project.id ? body : item));
+    } catch (error) { setError(error.message || 'Could not reach the server. Your browser photos are preserved.'); }
+    finally { setImporting(null); }
+  };
 
   return (
     <AppShell
@@ -78,6 +95,10 @@ function Projects() {
               </div>
 
               <p>{project.description}</p>
+              {!project.photos?.length && loadPhotos(project.id).length > 0 && <button className="btn btn-secondary" disabled={importing === project.id} onClick={() => importPhotos(project)}>
+                {importing === project.id ? 'Importing photos...' : 'Import photos saved in this browser'}
+              </button>}
+              {project.photos?.length > 0 && <ul className="work-photos">{project.photos.map((src, index) => <li className="work-photo" key={index}><img className="work-photo-img" src={src} alt={`Project photo ${index + 1}`} /></li>)}</ul>}
 
               <div className="stat-row">
                 <div className="stat">
@@ -101,7 +122,7 @@ function Projects() {
                 <button
                   type="button"
                   className="btn btn-secondary"
-                  onClick={() => navigate('/quotes', { state: { user } })}
+                  onClick={() => navigate('/quotes', { state: { user, projectId: project.id } })}
                 >
                   See quotes
                 </button>

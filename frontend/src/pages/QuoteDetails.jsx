@@ -1,8 +1,10 @@
+import QuoteCosts from '../components/QuoteCosts';
+import { API_BASE } from '../js/api';
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate, useParams, Link } from 'react-router-dom';
 import AppShell from '../components/AppShell';
 
-const money = (value) => `$${Number(value).toFixed(2)}`;
+
 
 function QuoteDetails() {
   const { id } = useParams();
@@ -19,7 +21,7 @@ function QuoteDetails() {
 
     const load = async () => {
       try {
-        const response = await fetch(`http://localhost:8080/api/quotes/${id}`);
+        const response = await fetch(`${API_BASE}/api/quotes/${id}`);
         const body = await response.json();
         if (!active) return;
         if (response.ok) {
@@ -28,7 +30,7 @@ function QuoteDetails() {
           setError(body.message || 'That quote could not be loaded.');
         }
       } catch {
-        if (active) setError('Could not reach the server. Make sure the backend is running on port 8080.');
+        if (active) setError('Could not reach the server. Check the backend connection and try again.');
       } finally {
         if (active) setLoading(false);
       }
@@ -68,10 +70,7 @@ function QuoteDetails() {
             <dt>For</dt>
             <dd>{quote.customerUsername}</dd>
           </dl>
-          <dl className="detail-row">
-            <dt>Price</dt>
-            <dd>{money(quote.price)}</dd>
-          </dl>
+          <QuoteCosts quote={quote} />
           <dl className="detail-row">
             <dt>Time to complete</dt>
             <dd>{quote.estimatedDays} day{quote.estimatedDays === 1 ? '' : 's'}</dd>

@@ -1,3 +1,4 @@
+import { API_BASE } from '../js/api';
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate, Link } from 'react-router-dom';
 import AppShell from '../components/AppShell';
@@ -30,7 +31,7 @@ function Favorites() {
 
     const load = async () => {
       try {
-        const response = await fetch(`http://localhost:8080/api/favorites?customerId=${customerId}`);
+        const response = await fetch(`${API_BASE}/api/favorites?customerId=${customerId}`);
         const body = await response.json();
         if (!active) return;
         if (response.ok) {
@@ -39,7 +40,7 @@ function Favorites() {
           setError(body.message || 'Your saved contractors could not be loaded.');
         }
       } catch {
-        if (active) setError('Could not reach the server. Make sure the backend is running on port 8080.');
+        if (active) setError('Could not reach the server. Check the backend connection and try again.');
       } finally {
         if (active) setLoading(false);
       }
@@ -66,7 +67,7 @@ function Favorites() {
     setError('');
     setMessage('');
     try {
-      const response = await fetch('http://localhost:8080/api/favorites', {
+      const response = await fetch(`${API_BASE}/api/favorites`, {
         method: 'DELETE',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ customerId: user.id, contractorId }),
@@ -79,7 +80,7 @@ function Favorites() {
         setError(body.message || 'That contractor could not be removed.');
       }
     } catch {
-      setError('Could not reach the server. Make sure the backend is running on port 8080.');
+      setError('Could not reach the server. Check the backend connection and try again.');
     } finally {
       setRemovingId(null);
     }

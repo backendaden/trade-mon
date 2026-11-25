@@ -1,3 +1,4 @@
+import { API_BASE } from '../js/api';
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate, Link } from 'react-router-dom';
 import AppShell from '../components/AppShell';
@@ -22,7 +23,7 @@ function OpenProjects() {
     const load = async () => {
       try {
         const response = await fetch(
-          `http://localhost:8080/api/project-requests?openForContractorId=${contractorId}`
+          `${API_BASE}/api/project-requests?openForContractorId=${contractorId}`
         );
         const body = await response.json();
         if (!active) return;
@@ -32,7 +33,7 @@ function OpenProjects() {
           setError(body.message || 'Open projects could not be loaded.');
         }
       } catch {
-        if (active) setError('Could not reach the server. Make sure the backend is running on port 8080.');
+        if (active) setError('Could not reach the server. Check the backend connection and try again.');
       } finally {
         if (active) setLoading(false);
       }
@@ -83,6 +84,7 @@ function OpenProjects() {
               </div>
 
               <p>{project.description}</p>
+              {project.photos?.length > 0 && <ul className="work-photos">{project.photos.map((src, index) => <li className="work-photo" key={index}><img className="work-photo-img" src={src} alt={`Project photo ${index + 1}`} /></li>)}</ul>}
 
               <div className="stat-row">
                 <div className="stat">

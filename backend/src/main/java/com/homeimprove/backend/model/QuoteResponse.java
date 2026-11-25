@@ -10,6 +10,9 @@ import java.time.LocalDate;
  */
 public class QuoteResponse {
 
+    private MaterialEstimateViewResponse materialEstimate;
+    public MaterialEstimateViewResponse getMaterialEstimate() { return materialEstimate; }
+    public void setMaterialEstimate(MaterialEstimateViewResponse value) { materialEstimate = value; }
     private Long id;
     private Long contractorId;
     private String contractorUsername;

@@ -10,6 +10,9 @@ import java.util.List;
 
 public interface MaterialEstimateRepository extends JpaRepository<MaterialEstimate, Long> {
     @EntityGraph(attributePaths = "materials")
+    java.util.Optional<MaterialEstimate> findFirstByProjectRequestIdAndContractorIdOrderByCreatedAtDescIdDesc(Long projectRequestId, Long contractorId);
+
+    @EntityGraph(attributePaths = "materials")
     List<MaterialEstimate> findByContractorIdOrderByCreatedAtDescIdDesc(Long contractorId);
 
     @EntityGraph(attributePaths = "materials")

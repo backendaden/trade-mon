@@ -1,3 +1,4 @@
+import { API_BASE } from '../js/api';
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams, Link } from 'react-router-dom';
 import AppShell from '../components/AppShell';
@@ -40,7 +41,7 @@ function SubmitQuote() {
     const load = async () => {
       try {
         if (projectId) {
-          const response = await fetch(`http://localhost:8080/api/project-requests/${projectId}`);
+          const response = await fetch(`${API_BASE}/api/project-requests/${projectId}`);
           const body = await response.json();
           if (!active) return;
           if (response.ok) {
@@ -50,7 +51,7 @@ function SubmitQuote() {
             setError(body.message || 'That project could not be loaded.');
           }
         } else {
-          const response = await fetch(`http://localhost:8080/api/quotes/${editId}`);
+          const response = await fetch(`${API_BASE}/api/quotes/${editId}`);
           const body = await response.json();
           if (!active) return;
           if (response.ok) {
@@ -66,7 +67,7 @@ function SubmitQuote() {
           }
         }
       } catch {
-        if (active) setError('Could not reach the server. Make sure the backend is running on port 8080.');
+        if (active) setError('Could not reach the server. Check the backend connection and try again.');
       } finally {
         if (active) setLoading(false);
       }
@@ -142,7 +143,7 @@ function SubmitQuote() {
     setSending(true);
     try {
       const response = await fetch(
-        editId ? `http://localhost:8080/api/quotes/${editId}` : 'http://localhost:8080/api/quotes',
+        editId ? `${API_BASE}/api/quotes/${editId}` : `${API_BASE}/api/quotes`,
         {
           method: editId ? 'PUT' : 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -170,7 +171,7 @@ function SubmitQuote() {
         setError(body.message || 'The quote could not be sent. Check the fields and try again.');
       }
     } catch {
-      setError('Could not reach the server. Make sure the backend is running on port 8080.');
+      setError('Could not reach the server. Check the backend connection and try again.');
     } finally {
       setSending(false);
     }
@@ -232,7 +233,7 @@ function SubmitQuote() {
 
           <div className="filter-row">
             <div className="field">
-              <label htmlFor="price">Price (USD)</label>
+              <label htmlFor="price">Total price including labor and materials (USD)</label>
               <input id="price" inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} />
             </div>
 

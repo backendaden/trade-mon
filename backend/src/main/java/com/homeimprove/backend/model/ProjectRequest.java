@@ -26,6 +26,14 @@ public class ProjectRequest {
     @JdbcTypeCode(SqlTypes.INTEGER)
     @Column(name = "id", nullable = false)
     private Long id;
+    @jakarta.persistence.ElementCollection
+    @jakarta.persistence.CollectionTable(name = "project_photos", joinColumns = @jakarta.persistence.JoinColumn(name = "project_id"))
+    @jakarta.persistence.OrderColumn(name = "position")
+    @Column(name = "data_url", columnDefinition = "text", nullable = false)
+    private java.util.List<String> photos = new java.util.ArrayList<>();
+    public java.util.List<String> getPhotos() { return photos; }
+    public void setPhotos(java.util.List<String> photos) { this.photos = photos; }
+
 
     @JdbcTypeCode(SqlTypes.INTEGER)
     @Column(name = "customer_id", nullable = false)

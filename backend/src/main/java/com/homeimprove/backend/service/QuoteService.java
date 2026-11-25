@@ -28,6 +28,7 @@ import java.util.Optional;
  * are written to be shown to the person who submitted the form.
  */
 @Service
+@Transactional(readOnly = true)
 public class QuoteService {
 
     private static final int MAX_JOB_TITLE = 100;
@@ -36,6 +37,7 @@ public class QuoteService {
     private static final int MAX_ESTIMATED_DAYS = 365;
     private static final int MAX_HOURS = 2000;
 
+    private final com.homeimprove.backend.repository.MaterialEstimateRepository materialEstimates;
     private final QuoteRepository quoteRepository;
     private final UserRepository userRepository;
     private final RatingRepository ratingRepository;
@@ -44,7 +46,9 @@ public class QuoteService {
     public QuoteService(QuoteRepository quoteRepository,
                         UserRepository userRepository,
                         RatingRepository ratingRepository,
-                        ProjectRequestRepository projectRequestRepository) {
+                        ProjectRequestRepository projectRequestRepository,
+                        com.homeimprove.backend.repository.MaterialEstimateRepository materialEstimates) {
+        this.materialEstimates = materialEstimates;
         this.quoteRepository = quoteRepository;
         this.userRepository = userRepository;
         this.ratingRepository = ratingRepository;
@@ -224,6 +228,13 @@ public class QuoteService {
         response.setStatus(quote.getStatus() == null ? Quote.SENT : quote.getStatus());
         response.setProjectRequestId(quote.getProjectRequestId());
         response.setCreatedAt(quote.getCreatedAt());
+        if (quote.getProjectRequestId() != null) {
+            materialEstimates.findFirstByProjectRequestIdAndContractorIdOrderByCreatedAtDescIdDesc(
+                    quote.getProjectRequestId(), quote.getContractorId()).ifPresent(estimate -> {
+                response.setMaterialEstimate(com.homeimprove.backend.model.MaterialEstimateViewResponse.from(estimate));
+                // Quote.price already includes labor and materials; estimates are a breakdown only.
+            });
+        }
 
         if (quote.getProjectRequestId() != null) {
             projectRequestRepository.findById(quote.getProjectRequestId())
