@@ -23,7 +23,8 @@ function OpenProjects() {
     const load = async () => {
       try {
         const response = await fetch(
-          `${API_BASE}/api/project-requests?openForContractorId=${contractorId}`
+          `${API_BASE}/api/project-requests?openForContractorId=${contractorId}`,
+          { credentials: 'include' }
         );
         const body = await response.json();
         if (!active) return;

@@ -78,7 +78,7 @@ function AppShell({ user, title, lede, tabs, children }) {
       const next = {};
       await Promise.all(Object.entries(urls).map(async ([key, url]) => {
         try {
-          const response = await fetch(url);
+          const response = await fetch(url, { credentials: 'include' });
           if (!response.ok) return;
           const body = await response.json();
           if (Array.isArray(body)) next[key] = body.length;

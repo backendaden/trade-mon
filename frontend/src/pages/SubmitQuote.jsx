@@ -51,7 +51,7 @@ function SubmitQuote() {
             setError(body.message || 'That project could not be loaded.');
           }
         } else {
-          const response = await fetch(`${API_BASE}/api/quotes/${editId}`);
+          const response = await fetch(`${API_BASE}/api/quotes/${editId}`, { credentials: 'include' });
           const body = await response.json();
           if (!active) return;
           if (response.ok) {
@@ -146,7 +146,8 @@ function SubmitQuote() {
         editId ? `${API_BASE}/api/quotes/${editId}` : `${API_BASE}/api/quotes`,
         {
           method: editId ? 'PUT' : 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'TradeMon' },
           body: JSON.stringify(payload),
         }
       );

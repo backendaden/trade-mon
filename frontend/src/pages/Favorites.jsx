@@ -31,7 +31,7 @@ function Favorites() {
 
     const load = async () => {
       try {
-        const response = await fetch(`${API_BASE}/api/favorites?customerId=${customerId}`);
+        const response = await fetch(`${API_BASE}/api/favorites?customerId=${customerId}`, { credentials: 'include' });
         const body = await response.json();
         if (!active) return;
         if (response.ok) {
@@ -69,7 +69,8 @@ function Favorites() {
     try {
       const response = await fetch(`${API_BASE}/api/favorites`, {
         method: 'DELETE',
-        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'TradeMon' },
         body: JSON.stringify({ customerId: user.id, contractorId }),
       });
       const body = await response.json();

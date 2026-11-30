@@ -27,7 +27,7 @@ function CreateContract() {
     let active = true;
     async function loadQuotes() {
       try {
-        const response = await fetch(`${API_BASE}/api/quotes?contractorId=${contractorId}`);
+        const response = await fetch(`${API_BASE}/api/quotes?contractorId=${contractorId}`, { credentials: 'include' });
         if (!response.ok) throw new Error();
         const body = await response.json();
         if (!Array.isArray(body)) throw new Error();

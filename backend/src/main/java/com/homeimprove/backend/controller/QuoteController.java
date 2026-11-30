@@ -11,7 +11,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
-@CrossOrigin(origins = "http://localhost:5173")
+@CrossOrigin(origins = "http://localhost:5173", allowCredentials = "true")
 @RestController
 @RequestMapping("/api/quotes")
 public class QuoteController {
@@ -22,8 +22,20 @@ public class QuoteController {
         this.quoteService = quoteService;
     }
 
-    @PostMapping
-    public ResponseEntity<?> submit(@RequestBody QuoteRequest request) {
+    private static Long sessionUserId(HttpServletRequest request) {
+        var session = request.getSession(false);
+        return session == null ? null : (Long) session.getAttribute("userId");
+    }
+
+    @CrossOrigin(origins = "http://localhost:5173", allowCredentials = "true")
+    @PostMapping(headers = "X-Requested-With=TradeMon")
+    public ResponseEntity<?> submit(@RequestBody QuoteRequest request, HttpServletRequest httpRequest) {
+        Long contractorId = sessionUserId(httpRequest);
+        if (contractorId == null) {
+            return ResponseEntity.status(401).body(Map.of("message", "Log in as a contractor to send a quote."));
+        }
+        // The sender is whoever is logged in, never an id from the request body.
+        request.setContractorId(contractorId);
         try {
             return ResponseEntity.ok(quoteService.submit(request));
         } catch (IllegalArgumentException e) {
@@ -31,15 +43,25 @@ public class QuoteController {
         }
     }
 
+    /**
+     * The logged-in person's own quotes. The customerId/contractorId parameter
+     * only selects which list (sent vs received); the id used is always the
+     * session's, so nobody can read another account's quotes.
+     */
     @GetMapping
     public ResponseEntity<?> list(@RequestParam(required = false) Long customerId,
-                                  @RequestParam(required = false) Long contractorId) {
+                                  @RequestParam(required = false) Long contractorId,
+                                  HttpServletRequest request) {
+        Long userId = sessionUserId(request);
+        if (userId == null) {
+            return ResponseEntity.status(401).body(Map.of("message", "Log in to see your quotes."));
+        }
         try {
             if (customerId != null) {
-                return ResponseEntity.ok(quoteService.findForCustomer(customerId));
+                return ResponseEntity.ok(quoteService.findForCustomer(userId));
             }
             if (contractorId != null) {
-                return ResponseEntity.ok(quoteService.findForContractor(contractorId));
+                return ResponseEntity.ok(quoteService.findForContractor(userId));
             }
             return ResponseEntity.badRequest()
                     .body(Map.of("message", "Pass either customerId or contractorId."));
@@ -48,9 +70,17 @@ public class QuoteController {
         }
     }
 
-    /** A contractor editing a quote they already sent. */
-    @PutMapping("/{id}")
-    public ResponseEntity<?> update(@PathVariable Long id, @RequestBody QuoteRequest request) {
+    /** A contractor editing a quote they already sent. Only the sender, from the session. */
+    @CrossOrigin(origins = "http://localhost:5173", allowCredentials = "true")
+    @PutMapping(value = "/{id}", headers = "X-Requested-With=TradeMon")
+    public ResponseEntity<?> update(@PathVariable Long id, @RequestBody QuoteRequest request,
+                                    HttpServletRequest httpRequest) {
+        Long contractorId = sessionUserId(httpRequest);
+        if (contractorId == null) {
+            return ResponseEntity.status(401).body(Map.of("message", "Log in to edit your quote."));
+        }
+        // Ownership is checked against the logged-in contractor, not a body field.
+        request.setContractorId(contractorId);
         try {
             return ResponseEntity.ok(quoteService.update(id, request));
         } catch (IllegalArgumentException e) {
@@ -73,12 +103,21 @@ public class QuoteController {
         }
     }
 
+    /** One quote, visible only to the two parties on it. */
     @GetMapping("/{id}")
-    public ResponseEntity<?> findOne(@PathVariable Long id) {
-        Optional<QuoteResponse> quote = quoteService.findById(id);
-        if (quote.isEmpty()) {
+    public ResponseEntity<?> findOne(@PathVariable Long id, HttpServletRequest request) {
+        Long userId = sessionUserId(request);
+        if (userId == null) {
+            return ResponseEntity.status(401).body(Map.of("message", "Log in to view this quote."));
+        }
+        Optional<QuoteResponse> found = quoteService.findById(id);
+        if (found.isEmpty()) {
             return ResponseEntity.status(404).body(Map.of("message", "That quote no longer exists."));
         }
-        return ResponseEntity.ok(quote.get());
+        QuoteResponse quote = found.get();
+        if (!userId.equals(quote.getCustomerId()) && !userId.equals(quote.getContractorId())) {
+            return ResponseEntity.status(403).body(Map.of("message", "Only the customer and contractor on this quote can view it."));
+        }
+        return ResponseEntity.ok(quote);
     }
 }

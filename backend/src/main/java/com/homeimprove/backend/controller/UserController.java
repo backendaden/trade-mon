@@ -104,7 +104,22 @@ public class UserController {
      * login does, so the password hash never leaves the server.
      */
     @PutMapping("/{id}")
-    public ResponseEntity<?> updateProfile(@PathVariable Long id, @RequestBody ProfileUpdateRequest changes) {
+    public ResponseEntity<?> updateProfile(@PathVariable Long id, @RequestBody ProfileUpdateRequest changes,
+                                           HttpServletRequest httpRequest) {
+        // Only the signed-in owner may edit a profile, and only the real browser
+        // client (which sends this header), so a stray id in the URL changes nothing.
+        if (!"TradeMon".equals(httpRequest.getHeader("X-Requested-With"))) {
+            return ResponseEntity.status(403).body(Map.of("message", "This request could not be verified. Reload the page and try again."));
+        }
+        var session = httpRequest.getSession(false);
+        Long sessionUserId = session == null ? null : (Long) session.getAttribute("userId");
+        if (sessionUserId == null) {
+            return ResponseEntity.status(401).body(Map.of("message", "Your login has expired. Log in again to edit your profile."));
+        }
+        if (!sessionUserId.equals(id)) {
+            return ResponseEntity.status(403).body(Map.of("message", "You can only edit your own profile."));
+        }
+
         Optional<User> found = userRepository.findById(id);
         if (found.isEmpty()) {
             return ResponseEntity.status(404)

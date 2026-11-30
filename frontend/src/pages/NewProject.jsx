@@ -158,7 +158,8 @@ function NewProject() {
     try {
       const response = await fetch(`${API_BASE}/api/project-requests`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'TradeMon' },
         body: JSON.stringify({
           customerId: user.id,
           trade,

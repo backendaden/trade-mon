@@ -11,7 +11,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.Map;
 import java.util.Optional;
 
-@CrossOrigin(origins = "http://localhost:5173")
+@CrossOrigin(origins = "http://localhost:5173", allowCredentials = "true")
 @RestController
 @RequestMapping("/api/project-requests")
 public class ProjectRequestController {
@@ -28,6 +28,11 @@ public class ProjectRequestController {
         this.quoteService = quoteService;
     }
 
+    private static Long sessionUserId(jakarta.servlet.http.HttpServletRequest request) {
+        var session = request.getSession(false);
+        return session == null ? null : (Long) session.getAttribute("userId");
+    }
+
     @CrossOrigin(origins = "http://localhost:5173", allowCredentials = "true")
     @PostMapping(value = "/{id}/photos/import", consumes = "application/json", headers = "X-Requested-With=TradeMon")
     public ResponseEntity<?> importPhotos(@PathVariable Long id, @RequestBody java.util.List<String> photos,
@@ -38,8 +43,15 @@ public class ProjectRequestController {
         catch (IllegalArgumentException e) { return ResponseEntity.badRequest().body(Map.of("message", e.getMessage())); }
     }
 
-    @PostMapping
-    public ResponseEntity<?> open(@RequestBody ProjectRequestRequest request) {
+    @PostMapping(headers = "X-Requested-With=TradeMon")
+    public ResponseEntity<?> open(@RequestBody ProjectRequestRequest request,
+                                  jakarta.servlet.http.HttpServletRequest httpRequest) {
+        Long customerId = sessionUserId(httpRequest);
+        if (customerId == null) {
+            return ResponseEntity.status(401).body(Map.of("message", "Log in to post a project."));
+        }
+        // The owner is whoever is logged in, never an id from the request body.
+        request.setCustomerId(customerId);
         try {
             return ResponseEntity.ok(projectRequestService.open(request));
         } catch (IllegalArgumentException e) {
@@ -47,15 +59,25 @@ public class ProjectRequestController {
         }
     }
 
+    /**
+     * The customerId/openForContractorId parameter selects which list (my
+     * projects vs open projects I can quote); the id used is always the
+     * session's, so nobody can list another account's projects.
+     */
     @GetMapping
     public ResponseEntity<?> list(@RequestParam(required = false) Long customerId,
-                                  @RequestParam(required = false) Long openForContractorId) {
+                                  @RequestParam(required = false) Long openForContractorId,
+                                  jakarta.servlet.http.HttpServletRequest request) {
+        Long userId = sessionUserId(request);
+        if (userId == null) {
+            return ResponseEntity.status(401).body(Map.of("message", "Log in to see your projects."));
+        }
         try {
             if (customerId != null) {
-                return ResponseEntity.ok(projectRequestService.findForCustomer(customerId));
+                return ResponseEntity.ok(projectRequestService.findForCustomer(userId));
             }
             if (openForContractorId != null) {
-                return ResponseEntity.ok(projectRequestService.findOpenForContractor(openForContractorId));
+                return ResponseEntity.ok(projectRequestService.findOpenForContractor(userId));
             }
             return ResponseEntity.badRequest()
                     .body(Map.of("message", "Pass either customerId or openForContractorId."));

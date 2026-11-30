@@ -97,6 +97,46 @@ public class WorkPhotoService {
                 .toList();
     }
 
+    /**
+     * Adds photos to a contractor's existing set, keeping the total at or below
+     * {@link #MAX_PHOTOS}. Validates every file first; on a write failure the
+     * files written so far are removed. Returns the contractor's full id list.
+     */
+    public List<Long> add(Long contractorId, List<MultipartFile> photos) {
+        List<CheckedPhoto> checked = check(photos);
+        if (checked.isEmpty()) {
+            throw new IllegalArgumentException("Choose at least one photo to add.");
+        }
+        int existing = workPhotoRepository.findByContractorIdOrderByIdAsc(contractorId).size();
+        if (existing + checked.size() > MAX_PHOTOS) {
+            throw new IllegalArgumentException("You can have at most " + MAX_PHOTOS + " work photos. You already have "
+                    + existing + ", so you can add " + (MAX_PHOTOS - existing) + " more.");
+        }
+        List<Path> written = new ArrayList<>();
+        try {
+            store(contractorId, checked, written);
+        } catch (IOException e) {
+            deleteQuietly(written);
+            throw new IllegalStateException("The photos could not be saved. Please try again.");
+        }
+        return idsFor(contractorId);
+    }
+
+    /**
+     * Removes one of a contractor's photos (file and record). Only the owner may
+     * remove it. Returns the contractor's remaining id list.
+     */
+    public List<Long> delete(Long contractorId, Long photoId) {
+        WorkPhoto photo = workPhotoRepository.findById(photoId)
+                .orElseThrow(() -> new IllegalArgumentException("That photo no longer exists."));
+        if (!photo.getContractorId().equals(contractorId)) {
+            throw new SecurityException("You can only remove your own photos.");
+        }
+        fileFor(photo).ifPresent(file -> deleteQuietly(List.of(file)));
+        workPhotoRepository.delete(photo);
+        return idsFor(contractorId);
+    }
+
     public Optional<WorkPhoto> find(Long id) {
         return workPhotoRepository.findById(id);
     }

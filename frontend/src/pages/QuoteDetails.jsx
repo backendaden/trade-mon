@@ -21,7 +21,7 @@ function QuoteDetails() {
 
     const load = async () => {
       try {
-        const response = await fetch(`${API_BASE}/api/quotes/${id}`);
+        const response = await fetch(`${API_BASE}/api/quotes/${id}`, { credentials: 'include' });
         const body = await response.json();
         if (!active) return;
         if (response.ok) {

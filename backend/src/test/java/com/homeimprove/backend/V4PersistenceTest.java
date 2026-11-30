@@ -42,6 +42,13 @@ class V4PersistenceTest {
         return estimates.submit(contractor.getId(), new MaterialEstimateRequest(project, List.of(
             new MaterialEstimateRequest.Material("Pipe", new BigDecimal("0.125"), new BigDecimal(cost), null))));
     }
+    // A request from a signed-in owner: the X-Requested-With header plus a session carrying their id.
+    jakarta.servlet.http.HttpServletRequest asUser(Long id) {
+        var req = new org.springframework.mock.web.MockHttpServletRequest();
+        req.addHeader("X-Requested-With", "TradeMon");
+        req.getSession(true).setAttribute("userId", id);
+        return req;
+    }
     @Test void linksOnlyLatestEstimateForSameProjectAndContractorAndRoundsEachLine() {
         var owner=user("customer");var contractor=user("contractor");var competitor=user("contractor");
         var project=projects.open(request(owner));var other=projects.open(request(owner));
@@ -96,13 +103,30 @@ class V4PersistenceTest {
     @Test void customerProfileUsesExistingDatabaseFieldsAndPreservesContact() {
         var owner=user("customer");var r=new ProfileUpdateRequest();r.setServiceArea("16057");
         r.setBio("Customer notes");r.setEmail("first@example.com");r.setPhone("412-555-0134");
-        assertEquals(200,profiles.updateProfile(owner.getId(),r).getStatusCode().value());
+        assertEquals(200,profiles.updateProfile(owner.getId(),r,asUser(owner.getId())).getStatusCode().value());
         em.flush();em.clear();
         var saved=users.findById(owner.getId()).orElseThrow();
         assertEquals("Customer notes",saved.getBio());assertEquals("first@example.com",saved.getEmail());
         assertEquals("4125550134",saved.getPhone());
         r.setEmail("replacement@example.com");r.setPhone("9999999999");
-        profiles.updateProfile(owner.getId(),r);em.flush();em.clear();
+        profiles.updateProfile(owner.getId(),r,asUser(owner.getId()));em.flush();em.clear();
         assertEquals("first@example.com",users.findById(owner.getId()).orElseThrow().getEmail());
+    }
+    @Test void profileEditRejectsOtherOwnersMissingSessionAndMissingHeader() {
+        var owner=user("customer");var other=user("customer");
+        var r=new ProfileUpdateRequest();r.setServiceArea("16057");
+        // Someone else's session -> 403 (no IDOR by changing the id in the URL).
+        assertEquals(403,profiles.updateProfile(owner.getId(),r,asUser(other.getId())).getStatusCode().value());
+        // Signed out -> 401.
+        var noSession=new org.springframework.mock.web.MockHttpServletRequest();
+        noSession.addHeader("X-Requested-With","TradeMon");
+        assertEquals(401,profiles.updateProfile(owner.getId(),r,noSession).getStatusCode().value());
+        // Missing the client header -> 403.
+        var noHeader=new org.springframework.mock.web.MockHttpServletRequest();
+        noHeader.getSession(true).setAttribute("userId",owner.getId());
+        assertEquals(403,profiles.updateProfile(owner.getId(),r,noHeader).getStatusCode().value());
+        // None of the rejected calls wrote anything.
+        em.flush();em.clear();
+        assertNull(users.findById(owner.getId()).orElseThrow().getServiceArea());
     }
 }

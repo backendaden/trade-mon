@@ -23,7 +23,7 @@ function Projects() {
 
     const load = async () => {
       try {
-        const response = await fetch(`${API_BASE}/api/project-requests?customerId=${customerId}`);
+        const response = await fetch(`${API_BASE}/api/project-requests?customerId=${customerId}`, { credentials: 'include' });
         const body = await response.json();
         if (!active) return;
         if (response.ok) {

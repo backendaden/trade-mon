@@ -3,3 +3,4 @@ target/
 .env
 application.properties
 uploads/
+logs/

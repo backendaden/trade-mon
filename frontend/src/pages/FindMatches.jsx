@@ -2,6 +2,7 @@ import { API_BASE } from '../js/api';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import AppShell from '../components/AppShell';
+import Lightbox from '../components/Lightbox';
 import MatchScore from '../components/MatchScore';
 import ContractorComparison from '../components/ContractorComparison';
 import MatchBreakdown from '../components/MatchBreakdown';
@@ -64,6 +65,7 @@ function FindMatches() {
   const [reviews, setReviews] = useState({});
   const [selectedIds, setSelectedIds] = useState([]);
   const [comparing, setComparing] = useState(false);
+  const [lightbox, setLightbox] = useState(null);
   const compareButton = useRef(null);
   // The server's scores are re-weighted in the browser as the sliders move, so the ranking updates instantly.
   const skillsUsed = run ? run.skillsUsed : Boolean(description.trim());
@@ -89,7 +91,7 @@ function FindMatches() {
 
     const loadSaved = async () => {
       try {
-        const response = await fetch(`${API_BASE}/api/favorites?customerId=${customerId}`);
+        const response = await fetch(`${API_BASE}/api/favorites?customerId=${customerId}`, { credentials: 'include' });
         if (!response.ok) return;
         const data = await response.json();
         if (active) setSavedIds(data.map((item) => item.contractorId));
@@ -199,7 +201,8 @@ function FindMatches() {
     try {
       const response = await fetch(`${API_BASE}/api/favorites`, {
         method: alreadySaved ? 'DELETE' : 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'TradeMon' },
         body: JSON.stringify({ customerId: user.id, contractorId }),
       });
       const body = await response.json();
@@ -453,16 +456,22 @@ function FindMatches() {
 
                     {r.workPhotoIds?.length > 0 && (
                       <ul className="work-photos" aria-label={`Photos of ${r.username}'s past work`}>
-                        {r.workPhotoIds.map((photoId, index) => (
-                          <li key={photoId} className="work-photo">
-                            <img
-                              className="work-photo-img"
-                              src={`${API_BASE}/api/work-photos/${photoId}`}
-                              alt={`Past work by ${r.username}, photo ${index + 1}`}
-                              loading="lazy"
-                            />
-                          </li>
-                        ))}
+                        {r.workPhotoIds.map((photoId, index) => {
+                          const src = `${API_BASE}/api/work-photos/${photoId}`;
+                          const alt = `Past work by ${r.username}, photo ${index + 1}`;
+                          return (
+                            <li key={photoId} className="work-photo">
+                              <button
+                                type="button"
+                                className="work-photo-button"
+                                onClick={() => setLightbox({ src, alt })}
+                                aria-label={`Enlarge ${alt}`}
+                              >
+                                <img className="work-photo-img" src={src} alt={alt} loading="lazy" />
+                              </button>
+                            </li>
+                          );
+                        })}
                       </ul>
                     )}
 
@@ -527,6 +536,7 @@ function FindMatches() {
           </div>
         </>
       )}
+      {lightbox && <Lightbox src={lightbox.src} alt={lightbox.alt} onClose={() => setLightbox(null)} />}
     </AppShell>
   );
 }

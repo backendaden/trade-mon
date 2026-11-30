@@ -39,7 +39,7 @@ function Quotes() {
   const visible = state?.projectId ? quotes.filter(q => q.projectRequestId === state.projectId) : quotes;
 
   const loadQuotes = async (id) => {
-    const response = await fetch(`${API_BASE}/api/quotes?customerId=${id}`);
+    const response = await fetch(`${API_BASE}/api/quotes?customerId=${id}`, { credentials: 'include' });
     const body = await response.json();
     if (!response.ok) throw new Error(body.message || 'Your quotes could not be loaded.');
     return body;

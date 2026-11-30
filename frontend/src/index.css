@@ -723,6 +723,88 @@ a.btn { text-decoration: none; }
 
 .work-photo-img { width: 100%; height: 100%; object-fit: cover; display: block; }
 
+/* A work photo that can be clicked to open larger. */
+.work-photo-button {
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: none;
+  background: none;
+  cursor: zoom-in;
+}
+.work-photo-button:hover .work-photo-img { transform: scale(1.04); }
+.work-photo-button .work-photo-img { transition: transform 0.15s ease; }
+
+/* Full-size photo viewer. Solid dark overlay, no blur. */
+.lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-5);
+  background: rgba(25, 32, 27, 0.9);
+  cursor: zoom-out;
+}
+.lightbox-img {
+  max-width: 100%;
+  max-height: 88vh;
+  object-fit: contain;
+  border-radius: var(--radius-control);
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.5);
+  cursor: default;
+}
+.lightbox-close {
+  position: absolute;
+  top: var(--space-4);
+  right: var(--space-4);
+  padding: var(--space-2) var(--space-4);
+  font: inherit;
+  font-weight: 600;
+  color: var(--color-forest);
+  background: var(--color-surface);
+  border: none;
+  border-radius: var(--radius-control);
+  cursor: pointer;
+}
+.lightbox-close:hover { background: var(--color-line); }
+
+/* Contractor's own photos on the profile, with a remove control. */
+.profile-photos {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+  gap: var(--space-3);
+}
+.profile-photo {
+  position: relative;
+  aspect-ratio: 1;
+  border-radius: var(--radius-control);
+  overflow: hidden;
+  background: var(--color-line);
+}
+.profile-photo .work-photo-button { position: absolute; inset: 0; }
+.profile-photo-remove {
+  position: absolute;
+  top: var(--space-1);
+  right: var(--space-1);
+  padding: var(--space-1) var(--space-2);
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--color-surface);
+  background: rgba(25, 32, 27, 0.78);
+  border: none;
+  border-radius: var(--radius-control);
+  cursor: pointer;
+}
+.profile-photo-remove:hover { background: rgba(25, 32, 27, 0.95); }
+.profile-photo-remove:disabled { cursor: default; opacity: 0.6; }
+
 .score {
   flex: 0 0 auto;
   width: 108px;

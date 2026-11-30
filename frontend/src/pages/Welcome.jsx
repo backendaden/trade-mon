@@ -37,9 +37,9 @@ function Welcome() {
 
       try {
         const [quoteResponse, savedResponse] = await Promise.all([
-          fetch(quoteUrl),
+          fetch(quoteUrl, { credentials: 'include' }),
           role === 'customer'
-            ? fetch(`${API_BASE}/api/favorites?customerId=${userId}`)
+            ? fetch(`${API_BASE}/api/favorites?customerId=${userId}`, { credentials: 'include' })
             : Promise.resolve(null),
         ]);
 

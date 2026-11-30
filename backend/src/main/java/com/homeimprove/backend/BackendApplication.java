@@ -40,6 +40,23 @@ public class BackendApplication {
             return super.handleExceptionInternal(error, Map.of("message", message), headers, status, request);
         }
 
+        /**
+         * Surface the specific, developer-written reason on an intentional status
+         * (e.g. "Only the project owner can import its photos."), which the generic
+         * fallback above would otherwise hide. Falls back to the safe generic text
+         * when no reason was given (as framework-thrown ones often are).
+         */
+        @ExceptionHandler(org.springframework.web.server.ResponseStatusException.class)
+        public ResponseEntity<?> status(org.springframework.web.server.ResponseStatusException error) {
+            String reason = error.getReason();
+            String message = (reason != null && !reason.isBlank())
+                    ? reason
+                    : (error.getStatusCode().is5xxServerError()
+                        ? "The request could not be completed. Please try again."
+                        : "Invalid request. Check the submitted fields and try again.");
+            return ResponseEntity.status(error.getStatusCode()).body(Map.of("message", message));
+        }
+
         /** Reject invalid or conflicting data without exposing SQL or database details. */
         @ExceptionHandler({IllegalArgumentException.class, DataIntegrityViolationException.class})
         public ResponseEntity<?> invalid(RuntimeException error) {

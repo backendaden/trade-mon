@@ -1,7 +1,8 @@
 import { API_BASE } from '../js/api';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import AppShell from '../components/AppShell';
+import Lightbox from '../components/Lightbox';
 import SkillInput from '../components/SkillInput';
 import './Profile.css';
 
@@ -64,6 +65,68 @@ function Profile() {
   const [formError, setFormError] = useState('');
   const [message, setMessage] = useState('');
   const [saving, setSaving] = useState(false);
+
+  // Contractor work photos, managed here against the API.
+  const [photoIds, setPhotoIds] = useState(user?.workPhotoIds || []);
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const [photoError, setPhotoError] = useState('');
+  const [photoMessage, setPhotoMessage] = useState('');
+  const [lightbox, setLightbox] = useState(null);
+  const fileInputRef = useRef(null);
+
+  const addPhotos = async (fileList) => {
+    const files = Array.from(fileList || []);
+    if (files.length === 0) return;
+    setPhotoBusy(true);
+    setPhotoError('');
+    setPhotoMessage('');
+    try {
+      const form = new FormData();
+      files.forEach((file) => form.append('photos', file));
+      // No Content-Type header: the browser sets the multipart boundary itself.
+      const response = await fetch(`${API_BASE}/api/work-photos`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'X-Requested-With': 'TradeMon' },
+        body: form,
+      });
+      const body = await response.json().catch(() => ({}));
+      if (response.ok) {
+        setPhotoIds(body.workPhotoIds || []);
+        setPhotoMessage(files.length === 1 ? 'Photo added.' : 'Photos added.');
+      } else {
+        setPhotoError(body.message || 'Your photos could not be added. Try again.');
+      }
+    } catch {
+      setPhotoError('Could not reach the server. Check the backend connection and try again.');
+    } finally {
+      setPhotoBusy(false);
+    }
+  };
+
+  const removePhoto = async (id) => {
+    setPhotoBusy(true);
+    setPhotoError('');
+    setPhotoMessage('');
+    try {
+      const response = await fetch(`${API_BASE}/api/work-photos/${id}`, {
+        method: 'DELETE',
+        credentials: 'include',
+        headers: { 'X-Requested-With': 'TradeMon' },
+      });
+      const body = await response.json().catch(() => ({}));
+      if (response.ok) {
+        setPhotoIds(body.workPhotoIds || []);
+        setPhotoMessage('Photo removed.');
+      } else {
+        setPhotoError(body.message || 'The photo could not be removed. Try again.');
+      }
+    } catch {
+      setPhotoError('Could not reach the server. Check the backend connection and try again.');
+    } finally {
+      setPhotoBusy(false);
+    }
+  };
 
   if (!user) {
     return (
@@ -157,7 +220,8 @@ function Profile() {
     try {
       const response = await fetch(`${API_BASE}/api/users/${user.id}`, {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'TradeMon' },
         body: JSON.stringify(payload),
       });
       const body = await response.json().catch(() => ({}));
@@ -350,6 +414,72 @@ function Profile() {
           </form>
         )}
       </section>
+
+      {isContractor && (
+        <section className="card" aria-labelledby="profile-photos-heading">
+          <h2 id="profile-photos-heading">Photos of your work</h2>
+          <p className="muted">
+            Up to 5. Customers see these on your match card. JPEG, PNG or WebP, 5 MB or smaller each.
+          </p>
+
+          {photoMessage && <p className="form-success" role="status">{photoMessage}</p>}
+          {photoError && <p className="form-error" role="alert">{photoError}</p>}
+
+          {photoIds.length > 0 ? (
+            <ul className="profile-photos">
+              {photoIds.map((id, index) => {
+                const src = `${API_BASE}/api/work-photos/${id}`;
+                const alt = `Your work photo ${index + 1}`;
+                return (
+                  <li className="profile-photo" key={id}>
+                    <button
+                      type="button"
+                      className="work-photo-button"
+                      onClick={() => setLightbox({ src, alt })}
+                      aria-label={`Enlarge ${alt}`}
+                    >
+                      <img className="work-photo-img" src={src} alt={alt} />
+                    </button>
+                    <button
+                      type="button"
+                      className="profile-photo-remove"
+                      disabled={photoBusy}
+                      onClick={() => removePhoto(id)}
+                    >
+                      Remove
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : (
+            <p className="muted">You have not added any work photos yet.</p>
+          )}
+
+          {photoIds.length < 5 && (
+            <div className="actions actions-inline">
+              <button
+                type="button"
+                className="btn btn-secondary btn-small"
+                disabled={photoBusy}
+                onClick={() => fileInputRef.current?.click()}
+              >
+                {photoBusy ? 'Working...' : 'Add photos'}
+              </button>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                multiple
+                hidden
+                onChange={(event) => { addPhotos(event.target.files); event.target.value = ''; }}
+              />
+            </div>
+          )}
+        </section>
+      )}
+
+      {lightbox && <Lightbox src={lightbox.src} alt={lightbox.alt} onClose={() => setLightbox(null)} />}
     </AppShell>
   );
 }
