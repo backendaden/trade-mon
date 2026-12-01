@@ -53,16 +53,20 @@ Every example account uses the password `testpass` (list in `README.md`).
 | Quotes | Customer declines one quote; contractor withdraws an unanswered quote | `POST /api/quotes/{id}/decline`, `DELETE /api/quotes/{id}` |
 | Ratings | List my finished jobs and ratings; list a contractor's reviews; delete my rating | `GET /api/ratings/mine`, `GET /api/ratings?contractorId=`, `DELETE /api/ratings/{id}` |
 | Material estimates | Delete (owner, while the project is open) | `DELETE /api/material-estimates/{id}` |
+| Users | Delete your own account (password required) | `DELETE /api/users/{id}` |
 
 Each has a button in the app: Edit/Delete on **My projects**, Decline on **Quotes**, Withdraw on
-**Quotes sent**, Delete on **Past estimates**, and the rating section on **Job status**.
+**Quotes sent**, Delete on **Past estimates**, the rating section on **Job status**, and Delete
+my account on **Profile**.
 
 Already complete before Version 4 (unchanged): availability and days off (full CRUD), favorites
 (create, list, delete), contracts (create, view, sign, decline), job status (create history
 entries, view), profiles (create, view, update), work photos (create, view, delete).
 
-Not added on purpose: deleting a whole user account. Contracts and job history belong to both
-parties, so removing one side would break the other side's records.
+Account deletion (**Profile → Delete my account**) is refused while the account has accepted
+jobs, schedules or contracts, because those records belong to the other person too. Otherwise
+the account goes with everything that is only its own: open projects and their quotes, quotes
+sent, ratings, estimates, favorites, availability and work photos (`AccountDeletionService`).
 
 ### 5. Security fix found along the way
 
@@ -111,12 +115,19 @@ From the statement of needs and the Milestone 1 increments:
 5. **CRUD:** on **My projects** edit or delete the open tile project; on **Quotes** decline a
    quote; as `floorcraft`, withdraw a quote on **Quotes sent**.
 
+## Code documentation
+
+Every Java class has a comment at the top saying what it is for; controllers list each
+endpoint they serve and repositories explain their queries and locks. `backend/FUNCTIONS.md`
+maps the functions to use cases.
+
 ## Tests
 
-Backend (`.\mvnw.cmd test` in `backend`, needs PostgreSQL running): 179 tests. New or updated
-for Version 4: `AvailabilityServiceTest`, `MatchingServiceTest` (availability filter, sort,
+Backend (`.\mvnw.cmd test` in `backend`, needs PostgreSQL running): 183 tests. New or updated
+for Version 4: `AccountDeletionTest`, `AvailabilityServiceTest`, `MatchingServiceTest` (availability filter, sort,
 unchanged weights, start date), `MatchWeightsTest` (importance), `RatingServiceTest`
 (completed-job rule, delete), `MatchReportServiceTest`.
 
-Frontend (`npm test` in `frontend`): 54 tests, including `match-controls.test.jsx`, which
-checks that moving one slider or importance button leaves every other setting unchanged.
+Frontend (`npm test` in `frontend`): 56 tests, including `match-controls.test.jsx`, which
+checks that moving one slider or importance button leaves every other setting unchanged, and
+`delete-account.test.jsx`.

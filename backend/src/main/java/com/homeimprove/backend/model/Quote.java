@@ -15,6 +15,11 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 
+/**
+ * A contractor's quote (quotes): job title, description, price, estimated days and hours, start
+ * date, and status. "sent" until the customer answers, then "accepted" or "declined". A quote
+ * usually answers a project request but can also be sent straight to a customer.
+ */
 @Entity
 @Table(name = "quotes")
 public class Quote {

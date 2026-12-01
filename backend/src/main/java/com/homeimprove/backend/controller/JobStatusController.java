@@ -15,6 +15,14 @@ import org.springframework.web.server.ResponseStatusException;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * REST endpoints for job status (/api/job-status).
+ * <ul>
+ *   <li>GET: a contractor's assigned jobs</li>
+ *   <li>GET /view: a customer's or contractor's jobs, each with its full status history</li>
+ *   <li>PUT /{id}: the contractor posts a new status (scheduled, in progress, on hold, completed)</li>
+ * </ul>
+ */
 @RestController
 @RequestMapping("/api/job-status")
 @CrossOrigin(origins = "http://localhost:5173", allowCredentials = "true")

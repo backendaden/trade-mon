@@ -13,6 +13,16 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.util.Map;
 
+/**
+ * REST endpoints for material estimates (/api/material-estimates).
+ * <ul>
+ *   <li>GET: the estimates the logged-in user may see</li>
+ *   <li>GET /projects: open projects a contractor can estimate</li>
+ *   <li>POST: a contractor saves an itemized estimate (the server works out the total)</li>
+ *   <li>DELETE /{id}: a contractor deletes their own estimate while the project is open</li>
+ * </ul>
+ * Writes require the X-Requested-With: TradeMon header, which a cross-site form cannot send.
+ */
 @RestController
 @RequestMapping("/api/material-estimates")
 @CrossOrigin(origins = "http://localhost:5173", allowCredentials = "true")

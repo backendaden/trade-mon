@@ -11,6 +11,14 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Objects;
 
+/**
+ * Booking accepted jobs onto a contractor's calendar.
+ *
+ * Before a job is saved it is checked against the contractor's weekly working
+ * hours, days off and their other booked jobs, all under the contractor lock so two
+ * bookings cannot slip in at once. A version number catches edits made in another
+ * browser session, and completed jobs cannot be moved.
+ */
 @Service
 @Transactional(isolation = Isolation.READ_COMMITTED)
 public class ScheduledJobService {

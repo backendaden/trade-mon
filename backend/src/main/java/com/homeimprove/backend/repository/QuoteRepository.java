@@ -10,6 +10,14 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+/**
+ * Database access for quotes.
+ *
+ * {@code findForUpdate} locks a quote row (SELECT ... FOR UPDATE) so that
+ * accepting, declining, editing or withdrawing it cannot race another request.
+ * {@code findReference} reads only the quote's project id first, so the project
+ * can be locked before the quote (always the same order, which prevents deadlocks).
+ */
 public interface QuoteRepository extends JpaRepository<Quote, Long> {
     // Read only the reference before locking; do not cache a stale Quote entity.
     interface Reference {

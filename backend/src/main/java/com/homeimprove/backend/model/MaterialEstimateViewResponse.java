@@ -4,6 +4,10 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.List;
 
+/**
+ * What the Past estimates page receives for one estimate: each material with its line total
+ * (quantity x unit cost, rounded to cents) and the estimate's total.
+ */
 public record MaterialEstimateViewResponse(Long id, Long projectRequestId, Long contractorId, List<Material> materials,
                                            BigDecimal totalCost) {
     public record Material(String name, BigDecimal quantity, BigDecimal unitCost, String description,

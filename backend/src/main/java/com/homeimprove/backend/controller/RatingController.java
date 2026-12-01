@@ -11,6 +11,16 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.Map;
 
+/**
+ * REST endpoints for ratings (/api/ratings).
+ * <ul>
+ *   <li>POST: rate a contractor (only after they completed a job for you; a new rating replaces the old)</li>
+ *   <li>GET /mine: your finished jobs and the rating you gave each</li>
+ *   <li>GET ?contractorId=: a contractor's public reviews</li>
+ *   <li>DELETE /{id}: delete your own rating</li>
+ * </ul>
+ * Error handlers below turn each failure into a JSON message with the right status.
+ */
 @CrossOrigin(origins = "http://localhost:5173", allowCredentials = "true")
 @RestController
 @RequestMapping("/api/ratings")

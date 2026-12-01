@@ -14,6 +14,14 @@ import java.util.List;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
+/**
+ * A contractor's availability: weekly working hours and days off, with full create, read,
+ * update and delete.
+ *
+ * Every change takes the contractor lock first and is refused if it would leave an
+ * already booked job outside working hours or on a day off, so existing schedules
+ * never break. Matching reads the same data (see AvailabilityService).
+ */
 @Service
 @Transactional(isolation = Isolation.READ_COMMITTED)
 public class ContractorScheduleService {

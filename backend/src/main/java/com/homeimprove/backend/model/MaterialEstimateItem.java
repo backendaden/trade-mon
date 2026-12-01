@@ -4,6 +4,10 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Embeddable;
 import java.math.BigDecimal;
 
+/**
+ * One line of a material estimate: material name, quantity, unit cost and an optional
+ * description. Stored in material_estimate_items as part of its estimate.
+ */
 @Embeddable
 public class MaterialEstimateItem {
     @Column(nullable = false, length = 100)

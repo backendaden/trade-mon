@@ -2,6 +2,7 @@ import { API_BASE } from '../js/api';
 import { useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import AppShell from '../components/AppShell';
+import DeleteAccount from '../components/DeleteAccount';
 import Lightbox from '../components/Lightbox';
 import SkillInput from '../components/SkillInput';
 import './Profile.css';
@@ -478,6 +479,8 @@ function Profile() {
           )}
         </section>
       )}
+
+      <DeleteAccount user={user} />
 
       {lightbox && <Lightbox src={lightbox.src} alt={lightbox.alt} onClose={() => setLightbox(null)} />}
     </AppShell>

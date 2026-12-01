@@ -15,6 +15,13 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 import org.springframework.web.server.ResponseStatusException;
 import java.util.Map;
 
+/**
+ * REST endpoints for job scheduling (/api/scheduled-jobs).
+ * <ul>
+ *   <li>GET: the logged-in customer's or contractor's accepted jobs and when they are booked</li>
+ *   <li>PUT /{quoteId}: the contractor books or moves a job (checked against working hours, days off and other jobs)</li>
+ * </ul>
+ */
 @RestController
 @RequestMapping("/api/scheduled-jobs")
 @CrossOrigin(origins = "http://localhost:5173", allowCredentials = "true")

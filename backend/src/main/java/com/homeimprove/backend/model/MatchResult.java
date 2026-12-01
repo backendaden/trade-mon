@@ -3,6 +3,12 @@ package com.homeimprove.backend.model;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * One ranked contractor in a matching run: who they are, what was measured (distance, skills,
+ * experience, reviews, track record, free days), the 0 to 100 score for each criterion, the
+ * weighted points each added, the overall score, their rank and a plain-English explanation.
+ * Sent as JSON to the Matches page and written to the match history files.
+ */
 public class MatchResult {
 
     private Long contractorId;

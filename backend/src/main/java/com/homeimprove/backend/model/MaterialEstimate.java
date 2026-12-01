@@ -9,6 +9,10 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 
+/**
+ * A contractor's itemized material estimate for one project (material_estimates), with its
+ * line items ({@link MaterialEstimateItem}) and the total the server calculated from them.
+ */
 @Entity
 @Table(name = "material_estimates")
 public class MaterialEstimate {

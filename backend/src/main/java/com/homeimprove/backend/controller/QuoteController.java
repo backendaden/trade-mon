@@ -11,6 +11,19 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
+/**
+ * REST endpoints for quotes (/api/quotes).
+ * <ul>
+ *   <li>POST /api/quotes: a contractor sends a quote</li>
+ *   <li>GET /api/quotes?customerId= or ?contractorId=: the logged-in user's received or sent quotes</li>
+ *   <li>GET /api/quotes/{id}: one quote, only for its two parties</li>
+ *   <li>PUT /api/quotes/{id}: the contractor edits an unanswered quote</li>
+ *   <li>POST /api/quotes/{id}/accept: the customer accepts (the others on that project are declined)</li>
+ *   <li>POST /api/quotes/{id}/decline: the customer declines one quote</li>
+ *   <li>DELETE /api/quotes/{id}: the contractor withdraws an unanswered quote</li>
+ * </ul>
+ * The acting user always comes from the login session, never from the request body.
+ */
 @CrossOrigin(origins = "http://localhost:5173", allowCredentials = "true")
 @RestController
 @RequestMapping("/api/quotes")

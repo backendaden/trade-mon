@@ -17,6 +17,16 @@ import org.springframework.web.server.ResponseStatusException;
 import java.time.LocalDate;
 import java.util.Map;
 
+/**
+ * REST endpoints for a contractor's availability (/api/contractor-schedule), full create, read,
+ * update and delete for both:
+ * <ul>
+ *   <li>/availability and /availability/{day}: weekly working days and hours</li>
+ *   <li>/time-off and /time-off/{date}: days off and vacations</li>
+ * </ul>
+ * Changes that would clash with an already booked job are refused with 409. Matching
+ * reads the same data to filter and score contractors by availability.
+ */
 @RestController
 @RequestMapping("/api/contractor-schedule")
 @CrossOrigin(origins = "http://localhost:5173", allowCredentials = "true")

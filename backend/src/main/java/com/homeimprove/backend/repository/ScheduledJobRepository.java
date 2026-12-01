@@ -8,6 +8,16 @@ import java.time.LocalTime;
 import java.util.List;
 import java.util.Optional;
 
+/**
+ * Database access for scheduled jobs (scheduled_jobs plus the accepted quote each one belongs to).
+ *
+ * Written with {@link JdbcClient} and bound parameters because it joins several
+ * tables. {@code VIEW} is the shared query that turns an accepted quote into a
+ * job with its schedule and latest status. {@link #lockContractor} is taken first
+ * by every schedule and availability change, so two changes for the same
+ * contractor can never overlap. {@link #reservations} feeds both the clash checks
+ * and matching's availability count.
+ */
 @Repository
 public class ScheduledJobRepository {
     private final JdbcClient db;

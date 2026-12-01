@@ -8,6 +8,13 @@ import org.springframework.data.repository.query.Param;
 
 import java.util.List;
 
+/**
+ * Database access for material estimates and their line items.
+ *
+ * {@code @EntityGraph} loads the items in the same query as the estimate. Customers
+ * see estimates on their own projects ({@code findForProjectOwner}); contractors see
+ * the ones they wrote ({@code findByContractorId...}).
+ */
 public interface MaterialEstimateRepository extends JpaRepository<MaterialEstimate, Long> {
     @EntityGraph(attributePaths = "materials")
     java.util.Optional<MaterialEstimate> findFirstByProjectRequestIdAndContractorIdOrderByCreatedAtDescIdDesc(Long projectRequestId, Long contractorId);

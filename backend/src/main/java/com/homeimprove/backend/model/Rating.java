@@ -10,6 +10,11 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Table;
 
+/**
+ * A customer's 1 to 5 star rating of a contractor, with an optional comment (ratings). One per
+ * customer and contractor pair, and only allowed after that contractor completed a job for the
+ * customer (enforced in RatingService).
+ */
 @Entity
 @Table(name = "ratings")
 public class Rating {

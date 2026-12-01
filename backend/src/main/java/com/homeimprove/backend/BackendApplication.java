@@ -18,6 +18,15 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExcep
 import java.util.Map;
 import java.util.NoSuchElementException;
 
+/**
+ * Starts the TRADE-MON REST API (Spring Boot, port 8080).
+ *
+ * The nested {@link ApiErrors} class is the application-wide error handler: any
+ * exception a controller does not handle itself is turned into a JSON
+ * {"message": ...} body with a fitting HTTP status (400 bad input, 401/403 not
+ * allowed, 404 not found, 503 database unavailable, 500 anything else), and the
+ * details are logged instead of being sent to the browser.
+ */
 @SpringBootApplication
 public class BackendApplication {
 

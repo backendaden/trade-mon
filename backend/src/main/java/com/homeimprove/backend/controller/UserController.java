@@ -21,6 +21,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
+/**
+ * REST endpoints for accounts (/api/users): sign up (with work photos), log in, log out, view and
+ * edit a profile, and delete an account.
+ *
+ * Logging in starts a server session (30 minute timeout) that the other
+ * controllers read the user from. A user can only change or delete their own
+ * account: the id in the URL must match the session.
+ */
 @CrossOrigin(origins = "http://localhost:5173", allowCredentials = "true")
 @RestController
 @RequestMapping("/api/users")
@@ -94,6 +102,30 @@ public class UserController {
         if (!"TradeMon".equals(client)) return ResponseEntity.status(403).build();
         if (request.getSession(false) != null) request.getSession(false).invalidate();
         return ResponseEntity.noContent().build();
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.homeimprove.backend.service.AccountDeletionService accountDeletion;
+
+    /**
+     * Deletes the logged-in user's own account. The body is {"password": "..."}:
+     * the password is typed again to confirm. Refused (409) while the account has
+     * accepted jobs, schedules or contracts, because those belong to both people.
+     * On success the session ends and the work photo files are removed from disk.
+     */
+    @DeleteMapping("/{id}")
+    public ResponseEntity<?> deleteAccount(@PathVariable Long id, @RequestBody(required = false) Map<String, String> body,
+                                           HttpServletRequest httpRequest) {
+        if (!"TradeMon".equals(httpRequest.getHeader("X-Requested-With"))) {
+            return ResponseEntity.status(403).body(Map.of("message", "This request could not be verified. Reload the page and try again."));
+        }
+        var session = httpRequest.getSession(false);
+        Long sessionUserId = session == null ? null : (Long) session.getAttribute("userId");
+        String password = body == null ? null : body.get("password");
+        var files = accountDeletion.delete(sessionUserId, id, password);
+        workPhotoService.deleteQuietly(files);
+        if (session != null) session.invalidate();
+        return ResponseEntity.ok(Map.of("message", "Your account was deleted."));
     }
 
     /**

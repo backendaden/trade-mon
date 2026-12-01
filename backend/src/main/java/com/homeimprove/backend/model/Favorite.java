@@ -13,6 +13,9 @@ import jakarta.persistence.Table;
 
 import java.time.Instant;
 
+/**
+ * A contractor a customer saved for later (favorites). One row per customer and contractor pair.
+ */
 @Entity
 @Table(name = "favorites")
 public class Favorite {

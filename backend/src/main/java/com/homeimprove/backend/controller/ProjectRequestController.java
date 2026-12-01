@@ -11,6 +11,18 @@ import org.springframework.web.bind.annotation.*;
 import java.util.Map;
 import java.util.Optional;
 
+/**
+ * REST endpoints for project requests (/api/project-requests).
+ * <ul>
+ *   <li>POST: a customer posts a project</li>
+ *   <li>GET ?customerId= / ?openForContractorId=: my projects, or open projects in my trade</li>
+ *   <li>GET /{id}: one project</li>
+ *   <li>PUT /{id} and DELETE /{id}: the owner edits or deletes an open project</li>
+ *   <li>GET /{id}/matches: matching for this project</li>
+ *   <li>GET /{id}/quotes: the project's quotes, owner only</li>
+ *   <li>POST /{id}/photos/import: move photos saved in the browser onto the project</li>
+ * </ul>
+ */
 @CrossOrigin(origins = "http://localhost:5173", allowCredentials = "true")
 @RestController
 @RequestMapping("/api/project-requests")

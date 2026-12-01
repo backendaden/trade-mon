@@ -12,6 +12,14 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.List;
 
+/**
+ * Material estimates: validation, totals, visibility and deletion.
+ *
+ * Each line is checked (name 1 to 100 characters, quantity above 0 with up to three
+ * decimals, unit cost $0 to $1,000,000 with cents) and the server works out every
+ * line total and the overall total itself, so a client cannot send a wrong total.
+ * Customers see estimates on their own projects; contractors see and delete their own.
+ */
 @Service
 public class MaterialEstimateService {
     private final MaterialEstimateRepository estimates;

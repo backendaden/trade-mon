@@ -9,7 +9,7 @@ the React app, so it can be demonstrated live.
 
 | Feature | Endpoints | Main classes |
 |---|---|---|
-| Accounts and login | `POST /api/users/signup`, `/login`, `/logout`, `PUT /api/users/{id}` | `UserController`, `AccountService` |
+| Accounts and login | `POST /api/users/signup`, `/login`, `/logout`, `PUT` and `DELETE /api/users/{id}` | `UserController`, `AccountService`, `AccountDeletionService` |
 | Contractor work photos | `GET /api/work-photos/{id}` | `WorkPhotoController`, `WorkPhotoService` |
 | Project requests | `/api/project-requests` (create, list, view, edit, delete) | `ProjectRequestController`, `ProjectRequestService` |
 | Quotes | `/api/quotes` (send, edit, list, accept, decline, withdraw) | `QuoteController`, `QuoteService` |
@@ -23,7 +23,7 @@ the React app, so it can be demonstrated live.
 
 Tests are in `src/test/java`: `AccountServiceTest`, `ContractServiceTest`, `ContractControllerTest`,
 `MaterialEstimateServiceTest`, `MaterialEstimateControllerTest`, `MaterialEstimateViewTest`,
-`JobStatusTest`, `SkillMatcherTest`, `RatingServiceTest`, `AvailabilityServiceTest` and the matching tests.
+`JobStatusTest`, `SkillMatcherTest`, `RatingServiceTest`, `AvailabilityServiceTest`, `AccountDeletionTest` and the matching tests.
 
 
 ## 1. Core use case functions (user input and database)
@@ -49,6 +49,7 @@ Tests are in `src/test/java`: `AccountServiceTest`, `ContractServiceTest`, `Cont
 | 14c | `delete(userId, estimateId)` | `MaterialEstimateService` | A contractor deletes their own estimate while the project is open |
 | 14d | `rateableJobs(customerId)` / `reviewsOf(contractorId)` / `delete(customerId, ratingId)` | `RatingService` | Finished jobs a customer can rate, a contractor's public reviews, deleting your own rating |
 | 14e | `windowFor(contractorId, startDate)` | `AvailabilityService` | Free working days in the two weeks from a start date (weekly hours, days off, booked jobs) |
+| 14f | `delete(sessionUserId, accountId, password)` | `AccountDeletionService` | A user deletes their own account; refused while they have accepted jobs, schedules or contracts |
 
 ## 2. File operations (contractor work photos)
 

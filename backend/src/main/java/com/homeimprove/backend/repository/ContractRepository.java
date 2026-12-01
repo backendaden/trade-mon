@@ -11,6 +11,10 @@ import org.springframework.data.repository.query.Param;
 import java.util.List;
 import java.util.Optional;
 
+/**
+ * Database access for contracts. {@code findForSigning} locks the contract row while a party
+ * signs, so the two signatures are recorded one after the other, never at once.
+ */
 public interface ContractRepository extends JpaRepository<Contract, Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select c from Contract c where c.id = :id")

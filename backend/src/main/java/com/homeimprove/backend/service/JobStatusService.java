@@ -14,6 +14,15 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
+/**
+ * Job status tracking for accepted quotes.
+ *
+ * A job's history is the list of rows in job_status_updates; the newest one is its
+ * current status. Only the job's contractor can add an update, an on-hold update needs
+ * a reason, and a repeated identical update (for example after a lost response) is
+ * not saved twice. Customers and contractors read the same history, so both see
+ * exactly where a job stands.
+ */
 @Service
 public class JobStatusService {
     public record Job(long id, String title, String customerUsername, LocalDate scheduledDate, String status) {}

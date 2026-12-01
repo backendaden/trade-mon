@@ -13,6 +13,11 @@ import jakarta.persistence.Table;
 
 import java.time.Instant;
 
+/**
+ * A customer's project request (project_requests): the trade needed, a description, the ZIP code,
+ * up to four photos, and a status. It is "open" while it takes quotes and "awarded" once a
+ * quote is accepted.
+ */
 @Entity
 @Table(name = "project_requests")
 public class ProjectRequest {

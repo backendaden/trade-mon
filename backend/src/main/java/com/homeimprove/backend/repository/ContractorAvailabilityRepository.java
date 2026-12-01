@@ -9,6 +9,11 @@ import java.time.LocalTime;
 import java.util.List;
 import java.util.Optional;
 
+/**
+ * Database access for a contractor's weekly working hours (contractor_availability):
+ * one row per contractor per day, with create, read, update and delete.
+ * Inserts use ON CONFLICT so two requests for the same day cannot create a duplicate.
+ */
 @Repository
 public class ContractorAvailabilityRepository {
     private final JdbcClient db;

@@ -6,6 +6,12 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Table;
 
+/**
+ * A TRADE-MON account, mapped to the users table. Role is "customer" or "contractor".
+ * The trade, service area, experience, credentials, skills and bio fields are only used for
+ * contractors. The password field holds a BCrypt hash and is never sent to the browser
+ * (UserResponse leaves it out).
+ */
 @Entity
 @Table(name = "users")
 public class User {

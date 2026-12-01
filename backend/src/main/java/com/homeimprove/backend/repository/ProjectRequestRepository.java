@@ -10,6 +10,11 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+/**
+ * Database access for project requests. {@code findForUpdate} locks a project while a quote is
+ * accepted on it or while it is edited or deleted; {@code findByTradeAndStatus...} is the
+ * contractor's list of open projects in their trade.
+ */
 public interface ProjectRequestRepository extends JpaRepository<ProjectRequest, Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select p from ProjectRequest p where p.id = :id")

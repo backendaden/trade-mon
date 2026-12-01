@@ -26,6 +26,35 @@ Install these first:
 Maven is **not** required separately — the backend ships the Maven Wrapper
 (`mvnw` / `mvnw.cmd`).
 
+### Libraries (installed automatically)
+
+You do not install these by hand: the Maven Wrapper downloads the backend
+libraries on the first `mvnw` run (from `backend/pom.xml`), and `npm install`
+downloads the frontend ones (from `frontend/package.json`).
+
+**Backend** (Java 21, Spring Boot 4.1.1):
+
+| Library | Version | Used for |
+|---|---|---|
+| spring-boot-starter-webmvc | 4.1.1 (Boot) | REST controllers, JSON, sessions, file uploads |
+| spring-boot-starter-data-jpa | 4.1.1 (Boot) | Database access: JPA/Hibernate repositories and `JdbcClient` (parameterized SQL) |
+| postgresql (JDBC driver) | 42.7.x (Boot-managed) | Connecting to PostgreSQL |
+| spring-security-crypto | 7.1.x (Boot-managed) | BCrypt password hashing only (no full Spring Security) |
+| spring-boot-starter-data-jpa-test, spring-boot-starter-webmvc-test | 4.1.1 (Boot) | Tests: JUnit 5, Mockito, MockMvc |
+
+**Frontend** (Node.js 20+):
+
+| Library | Version | Used for |
+|---|---|---|
+| react, react-dom | 19.2 | The user interface |
+| react-router-dom | 7.18 | Page navigation |
+| @docuseal/react | 1.0.75 | Optional DocuSeal e-signing form |
+| vite, @vitejs/plugin-react | 8.3 / 6.1 | Dev server and production build |
+| vitest, @testing-library/react, @testing-library/user-event, jsdom | 5.1 / 16.3 / 14.6 / 31.0 | Frontend tests |
+| eslint (+ react-hooks, react-refresh plugins) | 10.10 | Linting |
+
+**Database:** PostgreSQL 14 or newer. No extensions are needed.
+
 ---
 
 ## Setup
@@ -173,6 +202,8 @@ while it is open, find matches (by trade, ZIP, start date, radius and how
 important each part of the match is to you), save favorites, compare quotes,
 accept or decline them, sign the contract, follow job status, and **rate a
 contractor once they finish a job for you** (update or delete the rating later).
+Either role can delete their account from **Profile** (password required; not
+possible while they have accepted jobs or contracts).
 
 **As a contractor:** sign up (with trade, experience, optional credentials and
 up to 5 work photos), browse open projects in your trade, send, edit and

@@ -8,6 +8,10 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
+/**
+ * Database access for a contractor's days off and vacations (contractor_time_off): one row per
+ * contractor per date, with create, read, update and delete.
+ */
 @Repository
 public class ContractorTimeOffRepository {
     private final JdbcClient db;

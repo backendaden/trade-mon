@@ -8,6 +8,14 @@ import org.springframework.data.repository.query.Param;
 import java.util.List;
 import java.util.Optional;
 
+/**
+ * Database access for ratings, plus the queries behind the "rate only after a completed job" rule.
+ *
+ * {@code LATEST_STATUS} is a job's newest status from job_status_updates.
+ * {@code countCompletedJobs} and {@code findCompletedJobs} use it to find accepted
+ * quotes whose latest status is "completed". {@code lockCustomer} serializes one
+ * customer's rating changes so a rating can never be saved twice.
+ */
 public interface RatingRepository extends JpaRepository<Rating, Long> {
     // Lock an existing parent even when this customer's first rating does not exist yet.
     @Query(value = "SELECT id FROM users WHERE id = :id FOR UPDATE", nativeQuery = true)
