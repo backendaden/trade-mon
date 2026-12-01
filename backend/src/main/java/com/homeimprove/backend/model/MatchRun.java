@@ -18,6 +18,9 @@ public record MatchRun(
         String sort,
         Map<String, Double> requestedWeights,
         Map<String, Double> appliedWeights,
+        Map<String, Integer> importance,
+        String startDate,
+        int removedUnavailable,
         boolean skillsUsed,
         int candidates,
         int withinRadius,
@@ -28,6 +31,6 @@ public record MatchRun(
 
     public MatchRun withSaved(boolean value) {
         return new MatchRun(runId, createdAt, trade, zip, description, radiusMiles, sort, requestedWeights,
-                appliedWeights, skillsUsed, candidates, withinRadius, estimatedDistances, value, steps, results);
+                appliedWeights, importance, startDate, removedUnavailable, skillsUsed, candidates, withinRadius, estimatedDistances, value, steps, results);
     }
 }

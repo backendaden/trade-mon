@@ -12,12 +12,19 @@ export function numberValue(value, suffix = '') {
   return hasNumber(value) ? `${value}${suffix}` : NOT_AVAILABLE;
 }
 
+/** 2026-12-03 -> "Thu, Dec 3", read as a calendar date (no time zone shift). */
+export function formatDay(isoDate) {
+  const [year, month, day] = String(isoDate).split('-').map(Number);
+  if (!year || !month || !day) return String(isoDate);
+  return new Date(year, month - 1, day).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+}
+
 function plural(count, word) {
   return `${count} ${word}${count === 1 ? '' : 's'}`;
 }
 
 /**
- * The five criteria for one contractor, in the order the score is built:
+ * The six criteria for one contractor, in the order the score is built:
  * what the matching service measured (value), the 0-to-100 score it gave
  * (score), and the weighted points it added to the overall score (contribution).
  * Everything here is supplied by the matching service; nothing is calculated here.
@@ -44,6 +51,9 @@ export function matchCriteria(contractor) {
     experience: numberValue(contractor.experienceYears, ' years'),
     rating: reviews,
     trackRecord: hasNumber(contractor.acceptedJobs) ? `${plural(contractor.acceptedJobs, 'accepted job')}` : NOT_AVAILABLE,
+    availability: hasNumber(contractor.freeDays)
+      ? `${plural(contractor.freeDays, 'free day')} in 2 weeks${contractor.nextAvailableDate ? `, first ${formatDay(contractor.nextAvailableDate)}` : ''}${contractor.availabilitySet === false ? ' (hours not set, Mon-Fri assumed)' : ''}`
+      : NOT_AVAILABLE,
   };
 
   return [
@@ -52,6 +62,7 @@ export function matchCriteria(contractor) {
     { key: 'experience', label: 'Experience' },
     { key: 'rating', label: 'Reviews' },
     { key: 'trackRecord', label: 'Track record' },
+    { key: 'availability', label: 'Availability' },
   ].map((criterion) => ({
     ...criterion,
     value: info[criterion.key],

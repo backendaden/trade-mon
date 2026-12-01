@@ -46,7 +46,8 @@ class MatchReportServiceTest {
 
     private MatchRun run(String id) {
         return new MatchRun(id, "2026-11-12T10:00:00Z", "Plumbing", "16001", "Leaking pipe", 25, "score",
-                MatchWeights.defaults().asMap(), MatchWeights.defaults().asMap(), true, 5, 3, 0, false,
+                MatchWeights.defaults().asMap(), MatchWeights.defaults().asMap(), MatchWeights.defaults().importanceMap(),
+                "2026-12-01", 0, true, 5, 3, 0, false,
                 List.of("Found 5 Plumbing contractors on TRADE-MON.", "Ranked 2 contractors by overall match score."),
                 List.of(result(1, "dave_plumbing", 81.5, "Ranked #1, with a comma, and \"quotes\"."),
                         result(2, "=evil()", 60.0, "Ranked #2.")));
@@ -107,7 +108,7 @@ class MatchReportServiceTest {
         MatchReportService service = new MatchReportService(folder.toString());
         MatchRun older = run("aaaa1111");
         MatchRun newer = new MatchRun("bbbb2222", "2026-11-12T11:00:00Z", older.trade(), older.zip(), null, null,
-                "score", older.requestedWeights(), older.appliedWeights(), false, 1, 1, 0, false,
+                "score", older.requestedWeights(), older.appliedWeights(), older.importance(), null, 0, false, 1, 1, 0, false,
                 List.of("Found 1."), List.of(result(1, "kellerelectric", 70, "Ranked #1.")));
         service.save(older, 7L);
         service.save(newer, 7L);

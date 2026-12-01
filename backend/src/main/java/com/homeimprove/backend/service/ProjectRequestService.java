@@ -34,6 +34,10 @@ public class ProjectRequestService {
     private final QuoteRepository quoteRepository;
     private final UserRepository userRepository;
 
+    /** Used only to remove a deleted project's material estimates (that table has no cascade). */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private org.springframework.jdbc.core.simple.JdbcClient jdbc;
+
     public ProjectRequestService(ProjectRequestRepository projectRequestRepository,
                                  QuoteRepository quoteRepository,
                                  UserRepository userRepository) {
@@ -112,6 +116,64 @@ public class ProjectRequestService {
         if (!project.getPhotos().isEmpty()) throw new IllegalArgumentException("This project already has saved photos. Existing photos were preserved.");
         project.setPhotos(validatePhotos(photos));
         return toResponse(projectRequestRepository.save(project));
+    }
+
+    /**
+     * The owner edits an open project. The trade can only change while no
+     * contractor has quoted yet, because those quotes were written for it.
+     */
+    public ProjectRequestResponse update(Long id, Long customerId, ProjectRequestRequest request) {
+        ProjectRequest project = requireOwnOpenProject(id, customerId, "edit");
+        String trade = requireTrade(request.getTrade());
+        if (!trade.equals(project.getTrade())
+                && !quoteRepository.findByProjectRequestIdOrderByIdDesc(id).isEmpty()) {
+            throw new IllegalArgumentException("Contractors have already quoted this project, so its trade cannot change.");
+        }
+        project.setTrade(trade);
+        project.setDescription(requireDescription(request.getDescription()));
+        project.setLocation(requireLocation(request.getLocation()));
+        return toResponse(projectRequestRepository.save(project));
+    }
+
+    /**
+     * The owner deletes an open project. Its unanswered quotes, material
+     * estimates and photos go with it. An awarded project is kept, because a
+     * job, schedule and contract hang off it.
+     */
+    public void delete(Long id, Long customerId) {
+        ProjectRequest project = requireOwnOpenProject(id, customerId, "delete");
+        if (jdbc != null) {
+            jdbc.sql("DELETE FROM material_estimates WHERE project_request_id = ?").param(project.getId()).update();
+        }
+        projectRequestRepository.delete(project);
+    }
+
+    private ProjectRequest requireOwnOpenProject(Long id, Long customerId, String action) {
+        if (customerId == null) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.UNAUTHORIZED, "Log in to " + action + " your project.");
+        }
+        ProjectRequest project = projectRequestRepository.findForUpdate(id)
+                .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(
+                        org.springframework.http.HttpStatus.NOT_FOUND, "That project request no longer exists."));
+        if (!project.getCustomerId().equals(customerId)) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.FORBIDDEN, "Only the customer who posted this project can " + action + " it.");
+        }
+        if (!ProjectRequest.OPEN.equals(project.getStatus())) {
+            throw new IllegalArgumentException("This project has been awarded, so it can no longer be changed or deleted.");
+        }
+        return project;
+    }
+
+    /** Only the project's owner sees all of its quotes; contractors would otherwise see each other's prices. */
+    public boolean canSeeQuotes(Long projectId, Long userId) {
+        if (userId == null) {
+            return false;
+        }
+        return projectRequestRepository.findById(projectId)
+                .map(project -> project.getCustomerId().equals(userId))
+                .orElse(false);
     }
 
     public void markAwarded(Long projectRequestId) {

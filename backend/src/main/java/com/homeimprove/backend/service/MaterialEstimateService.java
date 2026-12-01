@@ -103,4 +103,17 @@ public class MaterialEstimateService {
         estimate.setTotalCost(total);
         return estimates.saveAndFlush(estimate);
     }
+
+    /** The contractor deletes one of their own estimates while the project is still open. */
+    @Transactional
+    public void delete(Long userId, Long estimateId) {
+        User contractor = requireContractor(userId);
+        MaterialEstimate estimate = estimates.findById(estimateId).orElseThrow(() ->
+                new ResponseStatusException(HttpStatus.NOT_FOUND, "That estimate no longer exists."));
+        if (!contractor.getId().equals(estimate.getContractorId())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You can only delete your own estimates.");
+        }
+        projects.requireOpenProject(estimate.getProjectRequestId());
+        estimates.delete(estimate);
+    }
 }

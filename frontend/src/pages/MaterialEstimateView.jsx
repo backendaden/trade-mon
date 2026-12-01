@@ -10,6 +10,23 @@ function MaterialEstimateView() {
   const user = state?.user;
   const [estimates, setEstimates] = useState(null);
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+
+  const remove = async (estimate) => {
+    if (!window.confirm(`Delete estimate #${estimate.id}?`)) return;
+    setNotice('');
+    try {
+      const response = await fetch(`${API_BASE}/api/material-estimates/${estimate.id}`, {
+        method: 'DELETE', credentials: 'include', headers: { 'X-Requested-With': 'TradeMon' },
+      });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(body.message || 'That estimate could not be deleted.');
+      setEstimates((all) => all.filter((item) => item.id !== estimate.id));
+      setNotice(`Estimate #${estimate.id} was deleted.`);
+    } catch (failure) {
+      setNotice(failure.message || 'Could not reach the server.');
+    }
+  };
 
   useEffect(() => {
     const controller = new AbortController();
@@ -37,6 +54,7 @@ function MaterialEstimateView() {
       <h1>Past material estimates</h1>
       <p>Material estimates created before, with each material and its cost. All costs are in USD.</p>
 
+      {notice && <p role="status">{notice}</p>}
       {error ? <p role="alert">{error}</p> : estimates === null ? (
         <p role="status">Loading material estimates…</p>
       ) : estimates.length === 0 ? (
@@ -64,6 +82,11 @@ function MaterialEstimateView() {
                   </ul>
                 )}
                 <p className="estimate-view-total">Total estimated cost (USD): <strong>{money(estimate.totalCost)}</strong></p>
+                {user?.role === 'contractor' && user.id === estimate.contractorId && (
+                  <button type="button" className="btn btn-secondary btn-small" onClick={() => remove(estimate)}>
+                    Delete estimate
+                  </button>
+                )}
               </section>
             );
           })}

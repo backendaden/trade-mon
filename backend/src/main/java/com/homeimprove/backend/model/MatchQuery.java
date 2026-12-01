@@ -3,6 +3,7 @@ package com.homeimprove.backend.model;
 import com.homeimprove.backend.service.MatchWeights;
 import com.homeimprove.backend.service.ProjectRequestService;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.regex.Pattern;
 
@@ -12,9 +13,17 @@ import java.util.regex.Pattern;
  * database or the report files.
  */
 public record MatchQuery(String trade, String zip, String description, MatchWeights weights,
-                         Integer radiusMiles, String sort) {
+                         Integer radiusMiles, String sort, LocalDate startDate) {
 
-    public static final List<String> SORTS = List.of("score", "distance", "rating", "experience");
+    public static final List<String> SORTS = List.of("score", "distance", "rating", "experience", "availability");
+    /** How far ahead a customer may ask a contractor to start. */
+    public static final int MAX_DAYS_AHEAD = 365;
+
+    /** A query with no start date: availability is checked from today. */
+    public MatchQuery(String trade, String zip, String description, MatchWeights weights,
+                      Integer radiusMiles, String sort) {
+        this(trade, zip, description, weights, radiusMiles, sort, null);
+    }
     public static final int MAX_DESCRIPTION = 1000;
     public static final int MAX_RADIUS_MILES = 500;
     private static final Pattern ZIP = Pattern.compile("\\d{5}");
@@ -43,6 +52,11 @@ public record MatchQuery(String trade, String zip, String description, MatchWeig
             throw new IllegalArgumentException("Sort by one of: " + String.join(", ", SORTS) + ".");
         }
         MatchWeights cleanWeights = (weights == null ? MatchWeights.defaults() : weights).validated();
-        return new MatchQuery(cleanTrade, cleanZip, cleanDescription, cleanWeights, radiusMiles, cleanSort);
+        LocalDate today = LocalDate.now();
+        LocalDate cleanStart = startDate == null ? today : startDate;
+        if (cleanStart.isBefore(today) || cleanStart.isAfter(today.plusDays(MAX_DAYS_AHEAD))) {
+            throw new IllegalArgumentException("Choose a start date from today to " + MAX_DAYS_AHEAD + " days ahead.");
+        }
+        return new MatchQuery(cleanTrade, cleanZip, cleanDescription, cleanWeights, radiusMiles, cleanSort, cleanStart);
     }
 }

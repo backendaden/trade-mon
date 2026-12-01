@@ -1,4 +1,4 @@
-# Backend functions and features (Version 3)
+# Backend functions and features (Version 4)
 
 This file sits in the `backend` folder next to the code. It lists what the backend does and
 the Java functions behind each use case, so everything can be found in one place. Class names
@@ -11,18 +11,19 @@ the React app, so it can be demonstrated live.
 |---|---|---|
 | Accounts and login | `POST /api/users/signup`, `/login`, `/logout`, `PUT /api/users/{id}` | `UserController`, `AccountService` |
 | Contractor work photos | `GET /api/work-photos/{id}` | `WorkPhotoController`, `WorkPhotoService` |
-| Project requests | `/api/project-requests` | `ProjectRequestController`, `ProjectRequestService` |
-| Quotes | `/api/quotes` (send, edit, list, accept) | `QuoteController`, `QuoteService` |
+| Project requests | `/api/project-requests` (create, list, view, edit, delete) | `ProjectRequestController`, `ProjectRequestService` |
+| Quotes | `/api/quotes` (send, edit, list, accept, decline, withdraw) | `QuoteController`, `QuoteService` |
 | Contracts and e-signature | `/api/contracts` (create, sign, decline) | `ContractController`, `ContractService`, `DocusealClient`, `ContractDocument` |
 | Job status | `/api/job-status` | `JobStatusController`, `JobStatusService` |
-| Material estimates | `/api/material-estimates` | `MaterialEstimateController`, `MaterialEstimateService` |
+| Material estimates | `/api/material-estimates` (create, list, delete) | `MaterialEstimateController`, `MaterialEstimateService` |
+| Availability and days off | `/api/contractor-schedule` (create, list, view, edit, delete) | `ContractorScheduleController`, `ContractorScheduleService` |
 | Favorites | `/api/favorites` | `FavoriteController`, `FavoriteService` |
-| Ratings | `POST /api/ratings` | `RatingController`, `RatingService` |
-| Matching (extra, see `../docs/MATCHING.md`) | `/api/match/...` | `MatchController`, `MatchingService` and helpers |
+| Ratings | `/api/ratings` (create/replace, list mine, list a contractor's, delete) | `RatingController`, `RatingService` |
+| Matching (see `../docs/MATCHING.md`) | `/api/match/...` | `MatchController`, `MatchingService`, `AvailabilityService` and helpers |
 
 Tests are in `src/test/java`: `AccountServiceTest`, `ContractServiceTest`, `ContractControllerTest`,
 `MaterialEstimateServiceTest`, `MaterialEstimateControllerTest`, `MaterialEstimateViewTest`,
-`JobStatusTest`, `SkillMatcherTest`, `RatingServiceTest` and the matching tests.
+`JobStatusTest`, `SkillMatcherTest`, `RatingServiceTest`, `AvailabilityServiceTest` and the matching tests.
 
 
 ## 1. Core use case functions (user input and database)
@@ -36,13 +37,18 @@ Tests are in `src/test/java`: `AccountServiceTest`, `ContractServiceTest`, `Cont
 | 5 | `submit(request)` | `QuoteService` | A contractor sends a quote on a project |
 | 6 | `accept(quoteId, customerId)` | `QuoteService` | A customer accepts one quote; the others on that project are declined and the project closes |
 | 7 | `save(request)` | `FavoriteService` | A customer saves a contractor |
-| 8 | `submit(customerId, contractorId, stars, comment)` | `RatingService` | A customer rates a contractor (one rating per pair; a new one replaces the old) |
+| 8 | `submit(customerId, contractorId, stars, comment)` | `RatingService` | A customer rates a contractor, **only after that contractor completed a job for them** (one rating per pair; a new one replaces the old) |
 | 9 | `create(contractorId, request)` | `ContractService` | A contractor drafts a contract for an accepted quote |
 | 10 | `sign(contractId, userId, fullName, agreed)` | `ContractService` | Each party signs in turn |
 | 11 | `update(userId, quoteId, change)` | `JobStatusService` | A contractor changes a job's status (scheduled, in progress, on hold, completed); saved in one database transaction |
 | 12 | `view(userId)` | `JobStatusService` | A customer or contractor sees their jobs with each job's status history |
 | 13 | `submit(userId, request)` | `MaterialEstimateService` | A contractor saves a material estimate; each line is checked and the total is calculated |
 | 14 | `visibleEstimates(userId)` | `MaterialEstimateService` | Lists the estimates the user is allowed to see |
+| 14a | `update(id, customerId, request)` / `delete(id, customerId)` | `ProjectRequestService` | The owner edits or deletes an open project (trade locked once quoted; awarded projects are kept) |
+| 14b | `decline(quoteId, customerId)` / `withdraw(quoteId, contractorId)` | `QuoteService` | A customer declines one quote; a contractor withdraws an unanswered quote |
+| 14c | `delete(userId, estimateId)` | `MaterialEstimateService` | A contractor deletes their own estimate while the project is open |
+| 14d | `rateableJobs(customerId)` / `reviewsOf(contractorId)` / `delete(customerId, ratingId)` | `RatingService` | Finished jobs a customer can rate, a contractor's public reviews, deleting your own rating |
+| 14e | `windowFor(contractorId, startDate)` | `AvailabilityService` | Free working days in the two weeks from a start date (weekly hours, days off, booked jobs) |
 
 ## 2. File operations (contractor work photos)
 
@@ -63,7 +69,8 @@ Tests are in `src/test/java`: `AccountServiceTest`, `ContractServiceTest`, `Cont
 | 22 | `requireContractor(userId)` | `JobStatusService` | Only a logged-in contractor can change a job's status |
 | 23 | `checkParty(contract, userId)` | `ContractService` | Only the two people on a contract can open or sign it |
 | 24 | `accept(...)` ownership check | `QuoteService` | A customer can only accept a quote that was sent to them |
-| 25 | `submit(...)` role and range checks | `RatingService` | Only customers rate, only contractors are rated, stars 1 to 5, comment cleaned and limited |
+| 25 | `submit(...)` role and range checks | `RatingService` | Only customers rate, only contractors are rated, only after a completed job, stars 1 to 5, comment cleaned and limited |
+| 25a | `canSeeQuotes(projectId, userId)` | `ProjectRequestService` | Only a project's owner can list all of its quotes (contractors cannot see each other's prices) |
 
 ## 4. Error handling functions
 
@@ -85,11 +92,13 @@ Java has no raw pointers, so object references and the collection classes play t
 
 ---
 
-## Extra feature: contractor matching
+## Contractor matching
 
-Matching was built as an addition on top of the milestone. It has its own functions, tests
-and write-up in `MATCHING.md`:
+Matching has its own functions, tests and write-up in `../docs/MATCHING.md`. In Version 4 it
+filters and scores by availability, and each criterion has its own 1 to 5 importance setting
+that never moves the others:
 
-`MatchingService.run`, `MatchScorer`, `MatchWeights`, `ZipLocator.milesBetween` and
+`MatchingService.run`, `MatchScorer`, `MatchWeights` (`fromImportance`, `importanceMap`),
+`AvailabilityService.windowFor`, `ZipLocator.milesBetween` and
 `MatchReportService.save`/`history`/`exportCsv` (which also read and write files), plus
 `MatchRateLimiter.tryAcquire` as a security function.

@@ -27,6 +27,7 @@ import java.util.Map;
  *
  *   GET /api/match                         plain ranked list (kept for older pages)
  *   GET /api/match/run                     full run: pipeline steps, weights and ranked results
+ *                                          (wDistance..wAvailability 0-100, or importance=d,s,e,r,t,a 0-5; start=yyyy-MM-dd)
  *   GET /api/match/weights                 the default weights and what each criterion means
  *   GET /api/match/history                 the logged-in user's past runs
  *   GET /api/match/history/{id}/export     one run as a CSV download
@@ -74,10 +75,16 @@ public class MatchController {
             @RequestParam(required = false) Double wExperience,
             @RequestParam(required = false) Double wRating,
             @RequestParam(required = false) Double wTrack,
+            @RequestParam(required = false) Double wAvailability,
+            @RequestParam(required = false) String importance,
+            @RequestParam(required = false) java.time.LocalDate start,
             HttpServletRequest request) {
         throttle(request);
-        MatchWeights weights = MatchWeights.fromOptional(wDistance, wSkills, wExperience, wRating, wTrack);
-        MatchRun run = matchingService.run(new MatchQuery(trade, zip, description, weights, radius, sort));
+        // Either six 0-100 weights (the sliders) or six 0-5 importance ratings, e.g. importance=5,3,3,4,1,2
+        MatchWeights weights = importance != null
+                ? parseImportance(importance)
+                : MatchWeights.fromOptional(wDistance, wSkills, wExperience, wRating, wTrack, wAvailability);
+        MatchRun run = matchingService.run(new MatchQuery(trade, zip, description, weights, radius, sort, start));
 
         Long userId = userId(request);
         if (userId != null) {
@@ -102,7 +109,11 @@ public class MatchController {
         meaning.put("experience", "Years of experience; " + MatchScorer.EXPERIENCE_CAP_YEARS + " years or more is full marks.");
         meaning.put("rating", "Average stars, pulled toward 3.0 until a contractor has several reviews.");
         meaning.put("trackRecord", "Quotes accepted on TRADE-MON; " + MatchScorer.TRACK_RECORD_CAP_JOBS + " or more is full marks.");
+        meaning.put("availability", "Free working days in the two weeks from your start date; "
+                + MatchScorer.AVAILABILITY_CAP_DAYS + " or more is full marks. Fully booked contractors are left out.");
         body.put("meaning", meaning);
+        body.put("importance", MatchWeights.defaults().importanceMap());
+        body.put("pointsPerImportance", MatchWeights.POINTS_PER_IMPORTANCE);
         return body;
     }
 
@@ -145,6 +156,23 @@ public class MatchController {
         return ResponseEntity.ok().contentType(MediaType.parseMediaType("text/plain; charset=UTF-8")).body(text);
     }
 
+    /** "5,3,3,4,1,2" in the order distance, skills, experience, rating, track record, availability. */
+    static MatchWeights parseImportance(String text) {
+        String[] parts = text.split(",");
+        if (parts.length != MatchWeights.KEYS.size()) {
+            throw new IllegalArgumentException("Give six importance ratings from 0 to 5, separated by commas.");
+        }
+        int[] levels = new int[parts.length];
+        for (int i = 0; i < parts.length; i++) {
+            try {
+                levels[i] = Integer.parseInt(parts[i].trim());
+            } catch (NumberFormatException e) {
+                throw new IllegalArgumentException("Give six importance ratings from 0 to 5, separated by commas.");
+            }
+        }
+        return MatchWeights.fromImportance(levels[0], levels[1], levels[2], levels[3], levels[4], levels[5]);
+    }
+
     private Long userId(HttpServletRequest request) {
         var session = request.getSession(false);
         return session == null ? null : (Long) session.getAttribute("userId");
@@ -163,7 +191,7 @@ public class MatchController {
     /** Keep malformed numeric inputs out of the generic runtime-error handler. */
     @ExceptionHandler(org.springframework.web.method.annotation.MethodArgumentTypeMismatchException.class)
     ResponseEntity<?> malformed() {
-        return ResponseEntity.badRequest().body(Map.of("message", "Invalid search value. Check the radius and weights."));
+        return ResponseEntity.badRequest().body(Map.of("message", "Invalid search value. Check the radius, start date and weights."));
     }
 
     @ExceptionHandler(IllegalArgumentException.class)

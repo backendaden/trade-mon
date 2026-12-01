@@ -143,6 +143,39 @@ public class QuoteService {
         return toResponse(quote);
     }
 
+    /** The contractor takes back a quote the customer has not answered yet. */
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public void withdraw(Long quoteId, Long contractorId) {
+        if (contractorId == null) {
+            throw new IllegalArgumentException("Log in as a contractor to withdraw a quote.");
+        }
+        Quote quote = lockQuote(quoteId);
+        if (!quote.getContractorId().equals(contractorId)) {
+            throw new IllegalArgumentException("You can only withdraw a quote you sent.");
+        }
+        if (!Quote.SENT.equals(quote.getStatus())) {
+            throw new IllegalArgumentException("Only a quote that is still waiting for an answer can be withdrawn.");
+        }
+        quoteRepository.delete(quote);
+    }
+
+    /** The customer turns down one quote without accepting another. */
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public QuoteResponse decline(Long quoteId, Long customerId) {
+        if (customerId == null) {
+            throw new IllegalArgumentException("Log in as a customer to decline a quote.");
+        }
+        Quote quote = lockQuote(quoteId);
+        if (!quote.getCustomerId().equals(customerId)) {
+            throw new IllegalArgumentException("You can only decline a quote that was sent to you.");
+        }
+        if (!Quote.SENT.equals(quote.getStatus())) {
+            throw new IllegalArgumentException("Only a quote that is still waiting for an answer can be declined.");
+        }
+        quote.setStatus(Quote.DECLINED);
+        return toResponse(quoteRepository.save(quote));
+    }
+
     private ProjectRequest lockOpenProject(Long id) {
         ProjectRequest project = projectRequestRepository.findForUpdate(id)
                 .orElseThrow(() -> new IllegalArgumentException("That project request no longer exists."));

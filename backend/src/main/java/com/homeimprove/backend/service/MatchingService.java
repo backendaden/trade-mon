@@ -28,10 +28,12 @@ import java.util.UUID;
  *   1. finds every contractor in the trade,
  *   2. measures the distance from the customer's ZIP to each (ZipLocator),
  *   3. drops contractors outside the search radius, if the customer set one,
- *   4. scores each contractor on distance, skills, experience, rating and
- *      track record (MatchScorer, SkillMatcher),
- *   5. weights the scores (MatchWeights) and adds them up,
- *   6. ranks the contractors and writes a plain-English reason for each rank.
+ *   4. drops contractors with no free working day in the two weeks from the
+ *      customer's start date (AvailabilityService),
+ *   5. scores each contractor on distance, skills, experience, rating, track
+ *      record and availability (MatchScorer, SkillMatcher),
+ *   6. weights the scores (MatchWeights) and adds them up,
+ *   7. ranks the contractors and writes a plain-English reason for each rank.
  *
  * Every step is written into the returned MatchRun so the customer, and the
  * history report, can see how the ranking came about.
@@ -54,12 +56,15 @@ public class MatchingService {
     @Autowired
     private ZipLocator zipLocator;
 
+    @Autowired
+    private AvailabilityService availabilityService;
+
     /** How many work photos a match card shows. */
     private static final int PHOTOS_PER_MATCH = 3;
 
     private static final Map<String, String> LABELS = Map.of(
             "distance", "distance", "skills", "skills", "experience", "experience",
-            "rating", "reviews", "trackRecord", "track record");
+            "rating", "reviews", "trackRecord", "track record", "availability", "availability");
 
     /** The free search: no description to read, so skills do not change the order. */
     public List<MatchResult> findMatches(String trade, String customerZip) {
@@ -87,6 +92,8 @@ public class MatchingService {
         int measured = 0;
         int estimated = 0;
         int removedByRadius = 0;
+        int removedUnavailable = 0;
+        int assumedHours = 0;
 
         for (User contractor : contractors) {
             Optional<Double> miles = zipLocator.milesBetween(query.zip(), contractor.getServiceArea());
@@ -94,12 +101,20 @@ public class MatchingService {
                 removedByRadius++;
                 continue;
             }
+            AvailabilityService.Window window = availabilityService.windowFor(contractor.getId(), query.startDate());
+            if (window.fullyBooked()) {
+                removedUnavailable++;
+                continue;
+            }
+            if (!window.scheduleSet()) {
+                assumedHours++;
+            }
             if (miles.isPresent()) {
                 measured++;
             } else {
                 estimated++;
             }
-            scored.add(buildMatchResult(contractor, query, miles, applied, useSkills));
+            scored.add(buildMatchResult(contractor, query, miles, window, applied, useSkills));
         }
 
         steps.add("Measured the distance from ZIP " + query.zip() + " to " + measured + " contractor"
@@ -112,9 +127,14 @@ public class MatchingService {
         } else {
             steps.add("No search radius set, so no one was removed for distance.");
         }
+        steps.add("Checked availability for the " + AvailabilityService.WINDOW_DAYS + " days from " + query.startDate()
+                + " (working days, days off and booked jobs): removed " + removedUnavailable + " contractor"
+                + (removedUnavailable == 1 ? "" : "s") + " with no free day"
+                + (assumedHours > 0 ? "; " + assumedHours + " had not set weekly hours, so Monday to Friday was assumed." : "."));
         steps.add(useSkills
                 ? "Compared the project description with each contractor's skills and bio."
                 : "No project description to read, so the skills share was spread over the other criteria.");
+        steps.add("Your importance ratings (1 to 5): " + describeImportance(query.weights()) + ".");
         steps.add("Scored each contractor and applied the weights: " + describeWeights(applied) + ".");
 
         scored.sort(comparatorFor(query.sort()));
@@ -130,13 +150,14 @@ public class MatchingService {
                 UUID.randomUUID().toString().substring(0, 8),
                 Instant.now().toString(),
                 query.trade(), query.zip(), query.description(), query.radiusMiles(), query.sort(),
-                query.weights().normalized().asMap(), applied.asMap(), useSkills,
+                query.weights().asMap(), applied.asMap(), query.weights().importanceMap(),
+                query.startDate().toString(), removedUnavailable, useSkills,
                 contractors.size(), contractors.size() - removedByRadius, estimated,
                 false, steps, scored);
     }
 
     private MatchResult buildMatchResult(User contractor, MatchQuery query, Optional<Double> miles,
-                                         MatchWeights applied, boolean useSkills) {
+                                         AvailabilityService.Window window, MatchWeights applied, boolean useSkills) {
         List<Rating> ratings = ratingRepository.findByContractorId(contractor.getId());
         double starSum = 0;
         for (Rating rating : ratings) {
@@ -159,6 +180,7 @@ public class MatchingService {
         scores.put("experience", MatchScorer.round1(MatchScorer.experienceScore(contractor.getExperienceYears())));
         scores.put("rating", MatchScorer.round1(MatchScorer.ratingScore(starSum, ratings.size())));
         scores.put("trackRecord", MatchScorer.round1(MatchScorer.trackRecordScore(acceptedJobs)));
+        scores.put("availability", MatchScorer.round1(MatchScorer.availabilityScore(window.freeDays())));
 
         Map<String, Double> points = MatchScorer.combine(applied, scores);
         Map<String, Double> roundedPoints = new LinkedHashMap<>();
@@ -178,6 +200,9 @@ public class MatchingService {
         result.setCriterionScores(scores);
         result.setScoreContributions(roundedPoints);
         result.setMatchScore(MatchScorer.round1(MatchScorer.sum(points)));
+        result.setFreeDays(window.freeDays());
+        result.setNextAvailableDate(window.nextFreeDate() == null ? null : window.nextFreeDate().toString());
+        result.setAvailabilitySet(window.scheduleSet());
 
         // Credentials are shown to customers but do not change the score: they are unverified claims.
         result.setLicenseProvided(contractor.getLicenseNumber() != null);
@@ -207,6 +232,10 @@ public class MatchingService {
             case "experience" -> Comparator
                     .comparing((MatchResult r) -> r.getExperienceYears() == null ? 0 : r.getExperienceYears()).reversed()
                     .thenComparing(tieBreak);
+            case "availability" -> Comparator
+                    .comparing((MatchResult r) -> r.getNextAvailableDate() == null ? "9999-12-31" : r.getNextAvailableDate())
+                    .thenComparing(Comparator.comparing((MatchResult r) -> r.getFreeDays() == null ? 0 : r.getFreeDays()).reversed())
+                    .thenComparing(tieBreak);
             default -> tieBreak;
         };
     }
@@ -229,6 +258,11 @@ public class MatchingService {
         if (r.getAcceptedJobs() > 0) {
             facts.add(r.getAcceptedJobs() + " accepted job" + (r.getAcceptedJobs() == 1 ? "" : "s"));
         }
+        if (r.getFreeDays() != null) {
+            facts.add(r.getFreeDays() + " free day" + (r.getFreeDays() == 1 ? "" : "s") + " in the next two weeks"
+                    + (r.getNextAvailableDate() == null ? "" : ", first on " + r.getNextAvailableDate())
+                    + (r.isAvailabilitySet() ? "" : " (weekly hours not set)"));
+        }
 
         String strongest = null;
         String weakest = null;
@@ -240,7 +274,11 @@ public class MatchingService {
                 continue; // a criterion that does not count cannot be a strength or a weakness
             }
             String key = MatchWeights.KEYS.get(i);
-            double score = r.getCriterionScores().get(key);
+            Double value = r.getCriterionScores().get(key);
+            if (value == null) {
+                continue;
+            }
+            double score = value;
             if (score > high) {
                 high = score;
                 strongest = key;
@@ -272,6 +310,15 @@ public class MatchingService {
         return String.join(", ", parts);
     }
 
+    private static String describeImportance(MatchWeights weights) {
+        Map<String, Integer> map = weights.importanceMap();
+        List<String> parts = new ArrayList<>();
+        for (String key : MatchWeights.KEYS) {
+            parts.add(LABELS.get(key) + " " + (map.get(key) == 0 ? "off" : map.get(key)));
+        }
+        return String.join(", ", parts);
+    }
+
     private static String trim(double value) {
         return value == Math.rint(value) ? String.valueOf((long) value) : String.valueOf(value);
     }
@@ -281,6 +328,7 @@ public class MatchingService {
             case "distance" -> "closest first";
             case "rating" -> "highest rated first";
             case "experience" -> "most experienced first";
+            case "availability" -> "soonest available first";
             default -> "overall match score";
         };
     }

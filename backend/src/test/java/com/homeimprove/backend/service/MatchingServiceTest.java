@@ -21,6 +21,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -31,6 +32,7 @@ class MatchingServiceTest {
     private final RatingRepository ratings = mock(RatingRepository.class);
     private final QuoteRepository quotes = mock(QuoteRepository.class);
     private final WorkPhotoService photos = mock(WorkPhotoService.class);
+    private final AvailabilityService availability = mock(AvailabilityService.class);
     private final MatchingService service = new MatchingService();
 
     private static User contractor(long id, String name, String zip, int years, String skills) {
@@ -61,6 +63,10 @@ class MatchingServiceTest {
         ReflectionTestUtils.setField(service, "ratingRepository", ratings);
         ReflectionTestUtils.setField(service, "quoteRepository", quotes);
         ReflectionTestUtils.setField(service, "workPhotoService", photos);
+        ReflectionTestUtils.setField(service, "availabilityService", availability);
+        // Everyone has the same free time unless a test says otherwise.
+        when(availability.windowFor(anyLong(), any())).thenAnswer(call ->
+                new AvailabilityService.Window(call.getArgument(1), 10, 10, call.getArgument(1), true));
         ReflectionTestUtils.setField(service, "zipLocator", ZipLocator.fromText("""
                 16001,40.8607,-79.9000
                 16057,41.0640,-80.0500
@@ -204,5 +210,62 @@ class MatchingServiceTest {
     void theOlderTwoArgumentSearchStillWorks() {
         when(users.findByRoleAndTrade("contractor", "Plumbing")).thenReturn(List.of(contractor(1, "a", "16001", 5, null)));
         assertEquals(1, service.findMatches("Plumbing", "16001").size());
+    }
+
+    @Test
+    void aFullyBookedContractorIsFilteredOutBeforeScoring() {
+        when(users.findByRoleAndTrade("contractor", "Plumbing")).thenReturn(List.of(
+                contractor(1, "free_pipes", "16001", 5, null),
+                contractor(2, "booked_pipes", "16001", 20, null)));
+        when(availability.windowFor(org.mockito.ArgumentMatchers.eq(2L), any())).thenAnswer(call ->
+                new AvailabilityService.Window(call.getArgument(1), 0, 10, null, true));
+
+        MatchRun run = service.run(query(null, null, "score"));
+
+        assertEquals(1, run.results().size());
+        assertEquals("free_pipes", run.results().get(0).getUsername());
+        assertEquals(1, run.removedUnavailable());
+        assertTrue(run.steps().stream().anyMatch(step -> step.contains("removed 1 contractor with no free day")));
+    }
+
+    @Test
+    void moreFreeDaysScoresHigherOnAvailabilityAndCanSortSoonestFirst() {
+        when(users.findByRoleAndTrade("contractor", "Plumbing")).thenReturn(List.of(
+                contractor(1, "busy", "16001", 10, null),
+                contractor(2, "open", "16001", 10, null)));
+        java.time.LocalDate today = java.time.LocalDate.now();
+        when(availability.windowFor(org.mockito.ArgumentMatchers.eq(1L), any())).thenReturn(
+                new AvailabilityService.Window(today, 2, 10, today.plusDays(9), true));
+        when(availability.windowFor(org.mockito.ArgumentMatchers.eq(2L), any())).thenReturn(
+                new AvailabilityService.Window(today, 10, 10, today, true));
+
+        MatchRun byScore = service.run(query(null, null, "score"));
+        assertEquals("open", byScore.results().get(0).getUsername());
+        assertEquals(100.0, byScore.results().get(0).getCriterionScores().get("availability"), 0.01);
+        assertEquals(20.0, byScore.results().get(1).getCriterionScores().get("availability"), 0.01);
+
+        MatchRun soonest = service.run(query(null, null, "availability"));
+        assertEquals("open", soonest.results().get(0).getUsername());
+        assertEquals(today.toString(), soonest.results().get(0).getNextAvailableDate());
+    }
+
+    @Test
+    void theCustomersOwnWeightsAreReportedUnchanged() {
+        when(users.findByRoleAndTrade("contractor", "Plumbing")).thenReturn(List.of(contractor(1, "a", "16001", 5, null)));
+        MatchWeights mine = new MatchWeights(100, 40, 60, 80, 20, 100);
+
+        MatchRun run = service.run(new MatchQuery("Plumbing", "16001", "leak", mine, null, "score"));
+
+        // Raising one weight never lowers the others the customer set.
+        assertEquals(100.0, run.requestedWeights().get("distance"), 0.001);
+        assertEquals(60.0, run.requestedWeights().get("experience"), 0.001);
+        assertEquals(5, run.importance().get("availability"));
+        assertEquals(1, run.importance().get("trackRecord"));
+    }
+
+    @Test
+    void aStartDateInThePastIsRejected() {
+        assertThrows(IllegalArgumentException.class, () -> service.run(new MatchQuery("Plumbing", "16001", null,
+                MatchWeights.defaults(), null, "score", java.time.LocalDate.now().minusDays(1))));
     }
 }

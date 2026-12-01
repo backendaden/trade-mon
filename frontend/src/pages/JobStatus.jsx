@@ -2,6 +2,7 @@ import { API_BASE } from '../js/api';
 import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import AppShell from '../components/AppShell';
+import RateFinishedJobs from '../components/RateFinishedJobs';
 import {
   STATUSES,
   STEPS,
@@ -203,6 +204,7 @@ function JobStatus() {
           )}
         </>
       )}
+      {!isContractor && <RateFinishedJobs />}
     </AppShell>
   );
 }

@@ -13,6 +13,8 @@ function QuotesSent() {
   const [quotes, setQuotes] = useState([]);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
+  const [message, setMessage] = useState('');
+  const [withdrawingId, setWithdrawingId] = useState(null);
 
   const contractorId = user?.role === 'contractor' ? user.id : null;
 
@@ -56,6 +58,31 @@ function QuotesSent() {
     );
   }
 
+  const withdraw = async (quote) => {
+    if (!window.confirm(`Withdraw your quote "${quote.jobTitle}"? The customer will no longer see it.`)) return;
+    setWithdrawingId(quote.id);
+    setError('');
+    setMessage('');
+    try {
+      const response = await fetch(`${API_BASE}/api/quotes/${quote.id}`, {
+        method: 'DELETE',
+        credentials: 'include',
+        headers: { 'X-Requested-With': 'TradeMon' },
+      });
+      const body = await response.json().catch(() => ({}));
+      if (response.ok) {
+        setQuotes((previous) => previous.filter((item) => item.id !== quote.id));
+        setMessage('Your quote was withdrawn.');
+      } else {
+        setError(body.message || 'That quote could not be withdrawn.');
+      }
+    } catch {
+      setError('Could not reach the server. Check the backend connection and try again.');
+    } finally {
+      setWithdrawingId(null);
+    }
+  };
+
   return (
     <AppShell
       user={user}
@@ -66,6 +93,7 @@ function QuotesSent() {
     >
       {loading && <p className="empty">Loading your sent quotes...</p>}
       {error && <p className="form-error" role="alert">{error}</p>}
+      {message && <p className="status-good" role="status">{message}</p>}
 
       {!loading && !error && quotes.length === 0 && (
         <div className="card">
@@ -127,6 +155,16 @@ function QuotesSent() {
                       onClick={() => navigate(`/submit-quote?edit=${quote.id}`, { state: { user } })}
                     >
                       Edit quote
+                    </button>
+                  )}
+                  {quote.status === 'sent' && (
+                    <button
+                      type="button"
+                      className="btn btn-secondary"
+                      disabled={withdrawingId === quote.id}
+                      onClick={() => withdraw(quote)}
+                    >
+                      {withdrawingId === quote.id ? 'Withdrawing...' : 'Withdraw'}
                     </button>
                   )}
                 </div>

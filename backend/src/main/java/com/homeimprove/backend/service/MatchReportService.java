@@ -37,7 +37,9 @@ public class MatchReportService {
     static final String[] HEADER = {"runId", "createdAt", "userId", "trade", "zip", "radiusMiles", "sort", "rank",
             "contractorId", "username", "score", "distanceMiles", "experienceYears", "averageRating", "reviewCount",
             "acceptedJobs", "matchedSkills", "distancePts", "skillsPts", "experiencePts", "ratingPts",
-            "trackRecordPts", "explanation"};
+            "trackRecordPts", "explanation", "availabilityPts", "freeDays", "nextAvailable"};
+    /** Rows written before availability was added have the first 23 columns only. */
+    private static final int OLD_ROW_LENGTH = 23;
     private static final Pattern RUN_ID = Pattern.compile("[a-f0-9]{8}");
 
     /** One line in the history list. */
@@ -136,6 +138,15 @@ public class MatchReportService {
         out.append("ZIP code:   ").append(run.zip()).append('\n');
         out.append("Radius:     ").append(run.radiusMiles() == null ? "none" : run.radiusMiles() + " miles").append('\n');
         out.append("Sorted by:  ").append(run.sort()).append('\n');
+        if (run.startDate() != null) {
+            out.append("Start date: ").append(run.startDate()).append(" (availability checked for ")
+                    .append(AvailabilityService.WINDOW_DAYS).append(" days)\n");
+        }
+        if (run.importance() != null) {
+            List<String> levels = new ArrayList<>();
+            run.importance().forEach((k, v) -> levels.add(("trackRecord".equals(k) ? "track record" : k) + " " + (v == 0 ? "off" : v)));
+            out.append("Importance: ").append(String.join(", ", levels)).append(" (1 to 5)\n");
+        }
         out.append("Weights:    ");
         List<String> parts = new ArrayList<>();
         run.appliedWeights().forEach((k, v) -> {
@@ -167,8 +178,9 @@ public class MatchReportService {
             out.append(r.getRank()).append(". ").append(r.getUsername()).append('\n')
                     .append("   ").append(r.getExplanation()).append('\n');
             Map<String, Double> pts = r.getScoreContributions();
-            out.append(String.format(Locale.US, "   Points: distance %.1f, skills %.1f, experience %.1f, rating %.1f, track record %.1f%n",
-                    pts.get("distance"), pts.get("skills"), pts.get("experience"), pts.get("rating"), pts.get("trackRecord")));
+            out.append(String.format(Locale.US, "   Points: distance %.1f, skills %.1f, experience %.1f, rating %.1f, track record %.1f, availability %.1f%n",
+                    pts.get("distance"), pts.get("skills"), pts.get("experience"), pts.get("rating"), pts.get("trackRecord"),
+                    pts.getOrDefault("availability", 0.0)));
         }
         out.append('\n').append("Credentials and ratings are reported by contractors and customers; TRADE-MON has not verified them.\n");
         return out.toString();
@@ -187,7 +199,10 @@ public class MatchReportService {
                 String.join("; ", r.getMatchedSkills()),
                 String.valueOf(pts.get("distance")), String.valueOf(pts.get("skills")),
                 String.valueOf(pts.get("experience")), String.valueOf(pts.get("rating")),
-                String.valueOf(pts.get("trackRecord")), r.getExplanation()};
+                String.valueOf(pts.get("trackRecord")), r.getExplanation(),
+                String.valueOf(pts.getOrDefault("availability", 0.0)),
+                r.getFreeDays() == null ? "" : r.getFreeDays().toString(),
+                r.getNextAvailableDate() == null ? "" : r.getNextAvailableDate()};
         List<String> escaped = new ArrayList<>();
         for (String cell : cells) {
             escaped.add(csvCell(cell));
@@ -255,6 +270,12 @@ public class MatchReportService {
                     continue;
                 }
                 String[] row = parseCsvLine(lines.get(i));
+                if (row.length == OLD_ROW_LENGTH) {
+                    row = java.util.Arrays.copyOf(row, HEADER.length); // older row: no availability columns
+                    for (int c = OLD_ROW_LENGTH; c < row.length; c++) {
+                        row[c] = "";
+                    }
+                }
                 if (row.length != HEADER.length || !userId.toString().equals(row[2])) {
                     continue; // damaged row, or someone else's run
                 }

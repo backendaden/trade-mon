@@ -25,15 +25,21 @@
 .match-controls { border: 1px solid var(--color-line); border-radius: var(--radius-card); padding: var(--space-4); display: grid; gap: var(--space-4); margin: 0; min-width: 0; }
 .match-controls legend { font-family: var(--font-heading); font-weight: 600; padding: 0 var(--space-2); }
 .weight-grid { display: grid; gap: var(--space-3); }
-.weight-row { display: grid; grid-template-columns: 110px 1fr 48px; gap: var(--space-1) var(--space-3); align-items: center; }
+.weight-row { display: grid; grid-template-columns: 110px auto 1fr 40px; gap: var(--space-1) var(--space-3); align-items: center; }
 .weight-row label { font-weight: 600; }
 .weight-row input[type="range"] { width: 100%; accent-color: var(--color-forest); }
 .weight-row output { font-variant-numeric: tabular-nums; text-align: right; font-weight: 600; }
-.weight-row .field-hint { grid-column: 2 / 4; margin: 0; }
-@media (max-width: 560px) {
-  .weight-row { grid-template-columns: 1fr 48px; }
-  .weight-row label { grid-column: 1 / 3; }
-  .weight-row .field-hint { grid-column: 1 / 3; }
+.weight-row .field-hint { grid-column: 2 / 5; margin: 0; }
+.importance-buttons { display: inline-flex; border: 1px solid var(--color-line-strong); border-radius: 8px; overflow: hidden; }
+.importance-btn { min-width: 34px; min-height: 32px; padding: 0 8px; border: 0; border-left: 1px solid var(--color-line); background: var(--color-surface); color: var(--color-text); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.importance-btn:first-child { border-left: 0; font-weight: 500; color: var(--color-muted); }
+.importance-btn:hover:not(:disabled) { background: var(--color-bg); }
+.importance-btn.is-active, .importance-btn.is-active:hover:not(:disabled) { background: var(--color-forest); color: var(--color-on-forest); }
+.importance-btn:focus-visible { outline: 2px solid var(--color-primary); outline-offset: -2px; }
+.importance-btn:disabled { cursor: not-allowed; opacity: 0.5; }
+@media (max-width: 720px) {
+  .weight-row { grid-template-columns: 1fr 40px; }
+  .weight-row label, .weight-row .importance-buttons, .weight-row .field-hint { grid-column: 1 / 3; }
 }
 
 /* ---- Pipeline ("How this ranking was made") ------------------------- */
@@ -52,6 +58,7 @@
 .weight-seg-2 { background: #7C6A3D; }
 .weight-seg-3 { background: #4F6F8F; }
 .weight-seg-4 { background: #8A5A7A; }
+.weight-seg-5 { background: #2F7F86; }
 .weight-legend { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); list-style: none; padding: 0; margin: 0; }
 .weight-legend li { display: flex; align-items: center; gap: var(--space-2); }
 .weight-dot { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }

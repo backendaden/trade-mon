@@ -110,6 +110,31 @@ function Quotes() {
     }
   };
 
+  const decline = async (quote) => {
+    if (!window.confirm(`Decline ${quote.contractorUsername}'s quote? This cannot be undone.`)) return;
+    setAcceptingId(quote.id);
+    setError('');
+    setMessage('');
+    try {
+      const response = await fetch(`${API_BASE}/api/quotes/${quote.id}/decline`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'X-Requested-With': 'TradeMon' },
+      });
+      const body = await response.json().catch(() => ({}));
+      if (response.ok) {
+        setQuotes(await loadQuotes(user.id));
+        setMessage(`You declined ${quote.contractorUsername}'s quote.`);
+      } else {
+        setError(body.message || 'That quote could not be declined.');
+      }
+    } catch {
+      setError('Could not reach the server. Check the backend connection and try again.');
+    } finally {
+      setAcceptingId(null);
+    }
+  };
+
   const sorted = [...visible].sort(SORTS[sort].compare);
   const open = visible.filter((q) => q.status === 'sent');
   const cheapest = open.length ? Math.min(...open.map((q) => Number(q.price))) : null;
@@ -251,13 +276,23 @@ function Quotes() {
                       disabled={acceptingId === quote.id}
                       onClick={() => accept(quote)}
                     >
-                      {acceptingId === quote.id ? 'Accepting...' : 'Accept quote'}
+                      {acceptingId === quote.id ? 'Working...' : 'Accept quote'}
+                    </button>
+                  )}
+                  {quote.status === 'sent' && (
+                    <button
+                      type="button"
+                      className="btn btn-secondary"
+                      disabled={acceptingId === quote.id}
+                      onClick={() => decline(quote)}
+                    >
+                      Decline
                     </button>
                   )}
                 </div>
 
                 {quote.status === 'declined' && (
-                  <p className="muted">Declined when you accepted another quote on this project.</p>
+                  <p className="muted">Declined.</p>
                 )}
               </article>
             ))}

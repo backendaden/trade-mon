@@ -4,6 +4,9 @@ import { useEffect, useState } from 'react';
 import { useLocation, useNavigate, Link } from 'react-router-dom';
 import AppShell from '../components/AppShell';
 
+const TRADES = ['General Carpentry', 'Electrical', 'Plumbing', 'HVAC', 'Tiling/Flooring'];
+const HEADERS = { 'Content-Type': 'application/json', 'X-Requested-With': 'TradeMon' };
+
 function Projects() {
   const { state } = useLocation();
   const navigate = useNavigate();
@@ -13,6 +16,8 @@ function Projects() {
   const [projects, setProjects] = useState([]);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
+  const [editing, setEditing] = useState(null);
+  const [notice, setNotice] = useState('');
 
   const customerId = user?.role === 'customer' ? user.id : null;
 
@@ -54,6 +59,40 @@ function Projects() {
     );
   }
 
+  const saveEdit = async (event) => {
+    event.preventDefault();
+    setError(''); setNotice('');
+    try {
+      const response = await fetch(`${API_BASE}/api/project-requests/${editing.id}`, {
+        method: 'PUT', credentials: 'include', headers: HEADERS,
+        body: JSON.stringify({ trade: editing.trade, description: editing.description, location: editing.location }),
+      });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(body.message || 'Your changes could not be saved.');
+      setProjects((all) => all.map((item) => (item.id === body.id ? body : item)));
+      setEditing(null);
+      setNotice('Project updated.');
+    } catch (failure) {
+      setError(failure.message || 'Could not reach the server.');
+    }
+  };
+
+  const deleteProject = async (project) => {
+    if (!window.confirm('Delete this project request? Any quotes and estimates sent for it are deleted too.')) return;
+    setError(''); setNotice('');
+    try {
+      const response = await fetch(`${API_BASE}/api/project-requests/${project.id}`, {
+        method: 'DELETE', credentials: 'include', headers: HEADERS,
+      });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(body.message || 'That project could not be deleted.');
+      setProjects((all) => all.filter((item) => item.id !== project.id));
+      setNotice('Project deleted.');
+    } catch (failure) {
+      setError(failure.message || 'Could not reach the server.');
+    }
+  };
+
   const importPhotos = async project => {
     setImporting(project.id); setError('');
     try {
@@ -78,6 +117,7 @@ function Projects() {
     >
       {loading && <p className="empty">Loading your projects...</p>}
       {error && <p className="form-error" role="alert">{error}</p>}
+      {notice && <p className="status-good" role="status">{notice}</p>}
 
       {!loading && !error && projects.length === 0 && (
         <div className="card">
@@ -94,7 +134,33 @@ function Projects() {
                 <span className={`tag tag-${project.status}`}>{project.status}</span>
               </div>
 
-              <p>{project.description}</p>
+              {editing?.id === project.id ? (
+                <form className="form" onSubmit={saveEdit} aria-label="Edit project">
+                  <div className="filter-row">
+                    <div className="field">
+                      <label htmlFor={`edit-trade-${project.id}`}>Trade</label>
+                      <select id={`edit-trade-${project.id}`} value={editing.trade}
+                        onChange={(e) => setEditing({ ...editing, trade: e.target.value })}>
+                        {TRADES.map((t) => <option key={t} value={t}>{t}</option>)}
+                      </select>
+                    </div>
+                    <div className="field">
+                      <label htmlFor={`edit-zip-${project.id}`}>ZIP code</label>
+                      <input id={`edit-zip-${project.id}`} inputMode="numeric" maxLength="5" value={editing.location}
+                        onChange={(e) => setEditing({ ...editing, location: e.target.value })} />
+                    </div>
+                  </div>
+                  <div className="field">
+                    <label htmlFor={`edit-desc-${project.id}`}>Description</label>
+                    <textarea id={`edit-desc-${project.id}`} rows="3" maxLength="1000" value={editing.description}
+                      onChange={(e) => setEditing({ ...editing, description: e.target.value })} />
+                  </div>
+                  <div className="actions actions-inline">
+                    <button type="submit" className="btn btn-primary">Save changes</button>
+                    <button type="button" className="btn btn-secondary" onClick={() => setEditing(null)}>Cancel</button>
+                  </div>
+                </form>
+              ) : <p>{project.description}</p>}
               {!project.photos?.length && loadPhotos(project.id).length > 0 && <button className="btn btn-secondary" disabled={importing === project.id} onClick={() => importPhotos(project)}>
                 {importing === project.id ? 'Importing photos...' : 'Import photos saved in this browser'}
               </button>}
@@ -126,6 +192,17 @@ function Projects() {
                 >
                   See quotes
                 </button>
+                {project.status === 'open' && editing?.id !== project.id && (
+                  <>
+                    <button type="button" className="btn btn-secondary"
+                      onClick={() => setEditing({ id: project.id, trade: project.trade, description: project.description, location: project.location })}>
+                      Edit
+                    </button>
+                    <button type="button" className="btn btn-secondary" onClick={() => deleteProject(project)}>
+                      Delete
+                    </button>
+                  </>
+                )}
               </div>
             </article>
           ))}

@@ -25,12 +25,35 @@ public class RatingController {
     }
 
     /** The rating belongs to the logged-in customer. A customerId in the body is ignored. */
-    @PostMapping
+    @PostMapping(headers = "X-Requested-With=TradeMon")
     public ResponseEntity<?> submitRating(@RequestBody Rating body, HttpServletRequest request) {
         var session = request.getSession(false);
         Long userId = session == null ? null : (Long) session.getAttribute("userId");
         Rating saved = ratingService.submit(userId, body.getContractorId(), body.getStars(), body.getComment());
         return ResponseEntity.ok(saved);
+    }
+
+    /** The logged-in customer's finished jobs and the rating given for each. */
+    @GetMapping("/mine")
+    public ResponseEntity<?> mine(HttpServletRequest request) {
+        return ResponseEntity.ok(ratingService.rateableJobs(userId(request)));
+    }
+
+    /** Public reviews of one contractor. */
+    @GetMapping
+    public ResponseEntity<?> reviews(@RequestParam Long contractorId) {
+        return ResponseEntity.ok(ratingService.reviewsOf(contractorId));
+    }
+
+    @DeleteMapping(value = "/{id}", headers = "X-Requested-With=TradeMon")
+    public ResponseEntity<?> delete(@PathVariable Long id, HttpServletRequest request) {
+        ratingService.delete(userId(request), id);
+        return ResponseEntity.ok(Map.of("message", "Your rating was deleted."));
+    }
+
+    private static Long userId(HttpServletRequest request) {
+        var session = request.getSession(false);
+        return session == null ? null : (Long) session.getAttribute("userId");
     }
 
     @ExceptionHandler(SecurityException.class)

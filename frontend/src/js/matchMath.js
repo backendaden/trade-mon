@@ -1,7 +1,7 @@
 /**
  * The weighting step of matching, in the browser.
  *
- * The server scores each contractor on five criteria (0 to 100 each) and
+ * The server scores each contractor on six criteria (0 to 100 each) and
  * sends those scores with every result. Moving a weight slider only changes
  * how much each score counts, so the page can re-rank instantly with the same
  * arithmetic the server uses (MatchWeights and MatchScorer.combine). A server
@@ -14,15 +14,35 @@ export const CRITERIA = [
   { key: 'experience', label: 'Experience', help: 'Years of experience; 20 years or more is full marks.' },
   { key: 'rating', label: 'Reviews', help: 'Average stars, pulled toward 3.0 until there are several reviews.' },
   { key: 'trackRecord', label: 'Track record', help: 'Quotes accepted on TRADE-MON; 10 or more is full marks.' },
+  { key: 'availability', label: 'Availability', help: 'Free working days in the two weeks from your start date; 10 or more is full marks.' },
 ];
 
-export const DEFAULT_WEIGHTS = { distance: 30, skills: 20, experience: 20, rating: 20, trackRecord: 10 };
+/** Importance 3, 2, 2, 2, 1, 2 (each step is 20). Same as MatchWeights.defaults() on the server. */
+export const DEFAULT_WEIGHTS = { distance: 60, skills: 40, experience: 40, rating: 40, trackRecord: 20, availability: 40 };
+
+/** One step of the 1 to 5 importance rating is worth this much weight (importance 5 = 100). */
+export const POINTS_PER_IMPORTANCE = 20;
+
+export const IMPORTANCE_LABELS = ['Off', 'Low', 'Some', 'Medium', 'High', 'Top'];
+
+/** The 0 to 5 importance a 0 to 100 weight corresponds to. */
+export function importanceOf(weight) {
+  const value = Number(weight) || 0;
+  if (value <= 0) return 0;
+  return Math.max(1, Math.min(5, Math.round(value / POINTS_PER_IMPORTANCE)));
+}
+
+/** The weight for a 0 to 5 importance rating. */
+export function weightFor(importance) {
+  return Math.max(0, Math.min(5, importance)) * POINTS_PER_IMPORTANCE;
+}
 
 export const SORTS = [
   { value: 'score', label: 'Best overall match' },
   { value: 'distance', label: 'Closest first' },
   { value: 'rating', label: 'Highest rated' },
   { value: 'experience', label: 'Most experienced' },
+  { value: 'availability', label: 'Soonest available' },
 ];
 
 const round1 = (value) => Math.round(value * 10) / 10;
@@ -38,7 +58,7 @@ export function normalizeWeights(weights, skillsUsed = true) {
   let total = CRITERIA.reduce((sum, { key }) => sum + (Number(raw[key]) || 0), 0);
   if (total <= 0) {
     // Nothing left to count: fall back to distance alone.
-    return { distance: 100, skills: 0, experience: 0, rating: 0, trackRecord: 0 };
+    return { distance: 100, skills: 0, experience: 0, rating: 0, trackRecord: 0, availability: 0 };
   }
   const scaled = {};
   CRITERIA.forEach(({ key }) => { scaled[key] = ((Number(raw[key]) || 0) * 100) / total; });
@@ -59,6 +79,9 @@ function compareFor(sort) {
       return (a, b) => (b.criterionScores?.rating ?? 0) - (a.criterionScores?.rating ?? 0) || tie(a, b);
     case 'experience':
       return (a, b) => (b.experienceYears ?? 0) - (a.experienceYears ?? 0) || tie(a, b);
+    case 'availability':
+      return (a, b) => String(a.nextAvailableDate ?? '9999-12-31').localeCompare(String(b.nextAvailableDate ?? '9999-12-31'))
+        || (b.freeDays ?? 0) - (a.freeDays ?? 0) || tie(a, b);
     default:
       return tie;
   }

@@ -103,6 +103,27 @@ public class QuoteController {
         }
     }
 
+    /** The contractor withdraws (deletes) a quote that has not been answered. */
+    @DeleteMapping(value = "/{id}", headers = "X-Requested-With=TradeMon")
+    public ResponseEntity<?> withdraw(@PathVariable Long id, HttpServletRequest request) {
+        try {
+            quoteService.withdraw(id, sessionUserId(request));
+            return ResponseEntity.ok(Map.of("message", "Your quote was withdrawn."));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+        }
+    }
+
+    /** The customer declines this one quote. */
+    @PostMapping(value = "/{id}/decline", headers = "X-Requested-With=TradeMon")
+    public ResponseEntity<?> decline(@PathVariable Long id, HttpServletRequest request) {
+        try {
+            return ResponseEntity.ok(quoteService.decline(id, sessionUserId(request)));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+        }
+    }
+
     /** One quote, visible only to the two parties on it. */
     @GetMapping("/{id}")
     public ResponseEntity<?> findOne(@PathVariable Long id, HttpServletRequest request) {

@@ -15,6 +15,8 @@ import java.util.Map;
  *   experience   years of experience, capped at 20 years = 100
  *   rating       average stars, pulled toward 3.0 until there are several reviews
  *   track record accepted quotes (jobs won) on TRADE-MON, capped at 10 jobs = 100
+ *   availability free working days in the two weeks from the customer's start date,
+ *                capped at 10 days = 100 (see AvailabilityService)
  *   skills       see SkillMatcher
  */
 public final class MatchScorer {
@@ -23,6 +25,7 @@ public final class MatchScorer {
     public static final double SCORING_MILES = 50;
     public static final int EXPERIENCE_CAP_YEARS = 20;
     public static final int TRACK_RECORD_CAP_JOBS = 10;
+    public static final int AVAILABILITY_CAP_DAYS = 10;
 
     /** The rating prior: with no reviews a contractor counts as 3.0 stars, worth 3 reviews of weight. */
     public static final double RATING_PRIOR_STARS = 3.0;
@@ -77,6 +80,14 @@ public final class MatchScorer {
             return 0;
         }
         return Math.min(acceptedJobs, TRACK_RECORD_CAP_JOBS) / (double) TRACK_RECORD_CAP_JOBS * 100;
+    }
+
+    /** Free working days in the two-week window; 10 or more is full marks. */
+    public static double availabilityScore(int freeDays) {
+        if (freeDays <= 0) {
+            return 0;
+        }
+        return Math.min(freeDays, AVAILABILITY_CAP_DAYS) / (double) AVAILABILITY_CAP_DAYS * 100;
     }
 
     /**

@@ -111,8 +111,38 @@ public class ProjectRequestController {
         }
     }
 
+    /** The owner edits an open project (description, ZIP code, and trade while there are no quotes). */
+    @PutMapping(value = "/{id}", headers = "X-Requested-With=TradeMon")
+    public ResponseEntity<?> update(@PathVariable Long id, @RequestBody ProjectRequestRequest body,
+                                    jakarta.servlet.http.HttpServletRequest request) {
+        try {
+            return ResponseEntity.ok(projectRequestService.update(id, sessionUserId(request), body));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+        } catch (org.springframework.web.server.ResponseStatusException e) {
+            return ResponseEntity.status(e.getStatusCode()).body(Map.of("message", e.getReason()));
+        }
+    }
+
+    /** The owner deletes an open project and the quotes and estimates sent for it. */
+    @DeleteMapping(value = "/{id}", headers = "X-Requested-With=TradeMon")
+    public ResponseEntity<?> delete(@PathVariable Long id, jakarta.servlet.http.HttpServletRequest request) {
+        try {
+            projectRequestService.delete(id, sessionUserId(request));
+            return ResponseEntity.ok(Map.of("message", "Your project request was deleted."));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+        } catch (org.springframework.web.server.ResponseStatusException e) {
+            return ResponseEntity.status(e.getStatusCode()).body(Map.of("message", e.getReason()));
+        }
+    }
+
+    /** A project's quotes: only for its owner and the contractors who quoted it. */
     @GetMapping("/{id}/quotes")
-    public ResponseEntity<?> quotes(@PathVariable Long id) {
+    public ResponseEntity<?> quotes(@PathVariable Long id, jakarta.servlet.http.HttpServletRequest request) {
+        if (!projectRequestService.canSeeQuotes(id, sessionUserId(request))) {
+            return ResponseEntity.status(403).body(Map.of("message", "Only the project owner can see its quotes."));
+        }
         try {
             return ResponseEntity.ok(quoteService.findForProject(id));
         } catch (IllegalArgumentException e) {

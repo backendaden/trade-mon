@@ -22,12 +22,13 @@ const CUSTOMER_TABS = [
 ];
 
 /** Runs the matching process on the server. Sends the login cookie so the run can be saved to the user's history. */
-async function requestRun({ trade, zip, description, radius, sort, weights }) {
+async function requestRun({ trade, zip, description, radius, sort, weights, startDate }) {
   const params = new URLSearchParams({
     trade, zip, sort,
     wDistance: weights.distance, wSkills: weights.skills, wExperience: weights.experience,
-    wRating: weights.rating, wTrack: weights.trackRecord,
+    wRating: weights.rating, wTrack: weights.trackRecord, wAvailability: weights.availability,
   });
+  if (startDate) params.set('start', startDate);
   if (description && description.trim()) params.set('description', description.trim());
   if (radius) params.set('radius', radius);
 
@@ -53,16 +54,15 @@ function FindMatches() {
   const [radius, setRadius] = useState('');
   const [sort, setSort] = useState('score');
   const [weights, setWeights] = useState({ ...DEFAULT_WEIGHTS });
+  const [startDate, setStartDate] = useState('');
   const [run, setRun] = useState(null);
   const [error, setError] = useState('');
   const [searched, setSearched] = useState(false);
   const [searching, setSearching] = useState(false);
-  const [submittedIds, setSubmittedIds] = useState([]);
   const [savedIds, setSavedIds] = useState([]);
   const [savingId, setSavingId] = useState(null);
   const [saveError, setSaveError] = useState('');
   const [project, setProject] = useState(null);
-  const [reviews, setReviews] = useState({});
   const [selectedIds, setSelectedIds] = useState([]);
   const [comparing, setComparing] = useState(false);
   const [lightbox, setLightbox] = useState(null);
@@ -180,10 +180,9 @@ function FindMatches() {
     setSearched(false);
 
     try {
-      const result = await requestRun({ trade, zip, description, radius, sort, weights });
+      const result = await requestRun({ trade, zip, description, radius, sort, weights, startDate });
       setRun(result);
       setSearched(true);
-      setSubmittedIds([]);
     } catch (err) {
       setError(err.message && err.message !== 'Failed to fetch'
         ? err.message
@@ -217,32 +216,6 @@ function FindMatches() {
       setSaveError('Could not reach the server. Check the backend connection and try again.');
     } finally {
       setSavingId(null);
-    }
-  };
-
-  const handleRate = async (contractorId, stars) => {
-    setSaveError('');
-    try {
-      // The server takes the customer from the login session, so only the contractor, stars and comment are sent.
-      const response = await fetch(`${API_BASE}/api/ratings`, {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'TradeMon' },
-        body: JSON.stringify({
-          contractorId,
-          stars,
-          comment: reviews[contractorId]?.trim() || null,
-        }),
-      });
-
-      if (response.ok) {
-        setSubmittedIds((prev) => [...prev, contractorId]);
-      } else {
-        const body = await response.json().catch(() => ({}));
-        setSaveError(body.message || 'Your rating could not be saved. Try again.');
-      }
-    } catch {
-      setSaveError('Could not reach the server. Check the backend connection and try again.');
     }
   };
 
@@ -326,6 +299,7 @@ function FindMatches() {
             radius={radius} onRadius={setRadius}
             sort={sort} onSort={setSort}
             skillsUsed={skillsUsed}
+            startDate={startDate} onStartDate={setStartDate}
           />
 
           {error && <p className="form-error" role="alert">{error}</p>}
@@ -492,38 +466,10 @@ function FindMatches() {
                       </div>
                     )}
 
-                    {submittedIds.includes(r.contractorId) ? (
-                      <p className="status-good" role="status">Thanks for rating.</p>
-                    ) : (
-                      <div className="band">
-                        <p className="section-label" id={`rate-${r.contractorId}`}>Rate this contractor</p>
-
-                        <div className="field review-field">
-                          <label htmlFor={`review-${r.contractorId}`}>Review (optional)</label>
-                          <textarea
-                            id={`review-${r.contractorId}`}
-                            rows="2"
-                            placeholder="What was the work like?"
-                            value={reviews[r.contractorId] || ''}
-                            onChange={(e) =>
-                              setReviews((prev) => ({ ...prev, [r.contractorId]: e.target.value }))}
-                          />
-                        </div>
-
-                        <div className="rating-row" role="group" aria-labelledby={`rate-${r.contractorId}`}>
-                          {[1, 2, 3, 4, 5].map((star) => (
-                            <button
-                              key={star}
-                              type="button"
-                              className="btn btn-small btn-secondary"
-                              aria-label={`Rate ${star} star${star === 1 ? '' : 's'}`}
-                              onClick={() => handleRate(r.contractorId, star)}
-                            >
-                              {star}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
+                    {isCustomer && (
+                      <p className="field-hint">
+                        You can rate {textValue(r.username)} after they finish a job for you, from the Job status page.
+                      </p>
                     )}
                   </div>
 

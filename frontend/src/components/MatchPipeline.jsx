@@ -12,6 +12,7 @@ export default function MatchPipeline({ run }) {
   const stages = [
     { label: 'In this trade', count: run.candidates },
     { label: 'Within your radius', count: run.withinRadius },
+    { label: 'Free in your 2 weeks', count: run.withinRadius - (run.removedUnavailable ?? 0) },
     { label: 'Ranked', count: run.results.length },
   ];
 
@@ -29,16 +30,21 @@ export default function MatchPipeline({ run }) {
         ))}
       </ol>
 
-      <p className="section-label">Weights applied</p>
+      {run.importance && (
+        <p className="field-hint">
+          Your importance ratings: {CRITERIA.map(({ key, label }) => `${label} ${run.importance[key] ? run.importance[key] : 'off'}`).join(', ')}.
+        </p>
+      )}
+      <p className="section-label">Share of the final score</p>
       <div className="weight-bar" role="img"
         aria-label={`Weights: ${parts.map(({ key, label }) => `${label} ${weights[key]}%`).join(', ')}`}>
         {parts.map(({ key }, index) => (
-          <span key={key} className={`weight-seg weight-seg-${index % 5}`} style={{ width: `${weights[key]}%` }} />
+          <span key={key} className={`weight-seg weight-seg-${index % 6}`} style={{ width: `${weights[key]}%` }} />
         ))}
       </div>
       <ul className="weight-legend">
         {parts.map(({ key, label }, index) => (
-          <li key={key}><span className={`weight-dot weight-seg-${index % 5}`} aria-hidden="true" />{label} {weights[key]}%</li>
+          <li key={key}><span className={`weight-dot weight-seg-${index % 6}`} aria-hidden="true" />{label} {weights[key]}%</li>
         ))}
       </ul>
 

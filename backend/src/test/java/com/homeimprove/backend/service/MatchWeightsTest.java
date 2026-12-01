@@ -8,8 +8,10 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 class MatchWeightsTest {
 
     @Test
-    void defaultsAddUpTo100() {
-        assertEquals(100, MatchWeights.defaults().total(), 0.001);
+    void defaultsScaleTo100AndSitOnTheImportanceSteps() {
+        assertEquals(100, MatchWeights.defaults().normalized().total(), 0.001);
+        assertEquals(java.util.List.of(3, 2, 2, 2, 1, 2), java.util.List.copyOf(MatchWeights.defaults().importanceMap().values()));
+        assertEquals(25, MatchWeights.defaults().normalized().distance(), 0.001);
     }
 
     @Test
@@ -47,5 +49,24 @@ class MatchWeightsTest {
         assertThrows(IllegalArgumentException.class, () -> new MatchWeights(101, 0, 0, 0, 0).validated());
         assertThrows(IllegalArgumentException.class, () -> new MatchWeights(0, 0, 0, 0, 0).validated());
         assertThrows(IllegalArgumentException.class, () -> new MatchWeights(Double.NaN, 1, 1, 1, 1).validated());
+    }
+
+    @Test
+    void importanceRatingsBecomeWeightsOfTwentyPerStep() {
+        MatchWeights weights = MatchWeights.fromImportance(5, 0, 3, 4, 1, 2);
+        assertEquals(100, weights.distance(), 0.001);
+        assertEquals(0, weights.skills(), 0.001);
+        assertEquals(60, weights.experience(), 0.001);
+        assertEquals(40, weights.availability(), 0.001);
+        assertEquals(java.util.List.of(5, 0, 3, 4, 1, 2), java.util.List.copyOf(weights.importanceMap().values()));
+        assertThrows(IllegalArgumentException.class, () -> MatchWeights.fromImportance(6, 1, 1, 1, 1, 1));
+    }
+
+    @Test
+    void settingOneWeightLeavesTheOthersExactlyAsTheyWere() {
+        MatchWeights before = new MatchWeights(30, 20, 15, 15, 10, 10);
+        MatchWeights after = new MatchWeights(100, 20, 15, 15, 10, 10);
+        assertEquals(before.skills(), after.skills(), 0.001);
+        assertEquals(before.asMap().get("availability"), after.asMap().get("availability"));
     }
 }

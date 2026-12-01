@@ -12,6 +12,7 @@ import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -38,6 +39,28 @@ class RatingServiceTest {
         when(users.findById(6L)).thenReturn(Optional.of(user(6, "customer")));
         when(ratings.findFirstByContractorIdAndCustomerIdOrderByIdDesc(9L, 5L)).thenReturn(Optional.empty());
         when(ratings.save(any(Rating.class))).thenAnswer(call -> call.getArgument(0));
+        // Customer 5 has a finished job with contractor 9.
+        when(ratings.countCompletedJobs(5L, 9L)).thenReturn(1L);
+    }
+
+    @Test
+    void aCustomerWithNoCompletedJobCannotRate() {
+        when(ratings.countCompletedJobs(6L, 9L)).thenReturn(0L);
+        IllegalArgumentException e = assertThrows(IllegalArgumentException.class, () -> service.submit(6L, 9L, 5, null));
+        assertTrue(e.getMessage().contains("completed a job"));
+        verify(ratings, never()).save(any(Rating.class));
+    }
+
+    @Test
+    void aCustomerCanOnlyDeleteTheirOwnRating() {
+        Rating theirs = new Rating();
+        theirs.setId(40L);
+        theirs.setCustomerId(6L);
+        theirs.setContractorId(9L);
+        when(ratings.findById(40L)).thenReturn(Optional.of(theirs));
+        assertThrows(SecurityException.class, () -> service.delete(5L, 40L));
+        service.delete(6L, 40L);
+        verify(ratings).delete(theirs);
     }
 
     @Test

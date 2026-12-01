@@ -279,46 +279,6 @@ BEGIN
 END $$;
 CREATE INDEX IF NOT EXISTS idx_contracts_quote ON contracts(quote_id);
 
--- ---------------------------------------------------------------------------
--- Demo data. Remove before any real deployment: these accounts all use the
--- known password "testpass". It is stored as plaintext here and becomes a
--- BCrypt hash the first time each account logs in.
---
--- Trade values must match the TRADES list in the React pages exactly, because
--- MatchingService looks them up with an exact, case-sensitive query.
--- ---------------------------------------------------------------------------
-
-INSERT INTO users (username, password, role, full_name) VALUES
-    ('testuser', 'testpass', 'customer', 'Test Customer');
-
-INSERT INTO users (username, password, role, full_name, trade, service_area, experience_years, skills, bio) VALUES
-    ('dave_plumbing',  'testpass', 'contractor', 'Dave Plumbing',   'Plumbing',          '16057', 12,
-        'Water heaters, Leak repair, Drains',
-        'Residential plumbing: leaking pipes, clogged drains and water heater swaps.'),
-    ('bergen_pipes',   'testpass', 'contractor', 'Bergen Pipes',    'Plumbing',          '16127',  4,
-        'Sump pumps, Bathroom fixtures', NULL),
-    ('kellerelectric', 'testpass', 'contractor', 'Keller Electric', 'Electrical',        '16057',  8,
-        'Panel upgrades, Lighting, EV chargers', NULL),
-    ('vance_hvac',     'testpass', 'contractor', 'Vance HVAC',      'HVAC',              '16066', 15,
-        'Furnaces, Central air, Ductwork', NULL),
-    ('oakwood_trim',   'testpass', 'contractor', 'Oakwood Trim',    'General Carpentry', '16001',  6,
-        'Trim and molding, Cabinets, Decks', NULL),
-    ('summit_roofing', 'testpass', 'contractor', 'Summit Roofing',  'General Carpentry', '16001',  5,
-        'Roofing, Gutters, Siding',
-        'Shingle roofs, flashing around chimneys and vents, and gutter work.');
-
-INSERT INTO ratings (contractor_id, customer_id, stars)
-SELECT c.id, cust.id, r.stars
-FROM (VALUES
-    ('dave_plumbing',  5),
-    ('summit_roofing', 4),
-    ('bergen_pipes',   3),
-    ('kellerelectric', 5)
-) AS r(contractor_username, stars)
-JOIN users c ON c.username = r.contractor_username
-CROSS JOIN users cust
-WHERE cust.username = 'testuser';
-
 -- Additive only: preserve every existing project and browser photo.
 CREATE TABLE IF NOT EXISTS project_photos (
     project_id INTEGER NOT NULL REFERENCES project_requests(id) ON DELETE CASCADE,
@@ -326,3 +286,11 @@ CREATE TABLE IF NOT EXISTS project_photos (
     data_url TEXT NOT NULL,
     PRIMARY KEY (project_id, position)
 );
+
+-- ---------------------------------------------------------------------------
+-- Example data: customers, contractors in every trade, availability, projects,
+-- quotes, jobs, ratings on completed jobs, contracts, estimates and favorites.
+-- Remove this line for a database with no demo accounts. All demo accounts use
+-- the password "testpass".
+-- ---------------------------------------------------------------------------
+\ir sample_data.sql

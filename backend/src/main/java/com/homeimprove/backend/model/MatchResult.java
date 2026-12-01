@@ -104,4 +104,20 @@ public class MatchResult {
 
     public String getExplanation() { return explanation; }
     public void setExplanation(String explanation) { this.explanation = explanation; }
+
+    /** Free working days in the two weeks from the customer's start date. */
+    private Integer freeDays;
+    /** First free working day in that window, as yyyy-MM-dd, or null when fully booked. */
+    private String nextAvailableDate;
+    /** False when the contractor never set weekly hours, so Monday to Friday was assumed. */
+    private boolean availabilitySet;
+
+    public Integer getFreeDays() { return freeDays; }
+    public void setFreeDays(Integer freeDays) { this.freeDays = freeDays; }
+
+    public String getNextAvailableDate() { return nextAvailableDate; }
+    public void setNextAvailableDate(String nextAvailableDate) { this.nextAvailableDate = nextAvailableDate; }
+
+    public boolean isAvailabilitySet() { return availabilitySet; }
+    public void setAvailabilitySet(boolean availabilitySet) { this.availabilitySet = availabilitySet; }
 }

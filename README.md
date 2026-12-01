@@ -32,24 +32,47 @@ Maven is **not** required separately — the backend ships the Maven Wrapper
 
 ### 1. Database
 
-The schema script creates the `homeimprove` database, all tables, and demo seed
-data in one step. Run it against the **`postgres`** maintenance database (the
-script issues its own `CREATE DATABASE` and switches into it):
+The schema script creates the `homeimprove` database, every table, and the
+example data in one step. Run it against the **`postgres`** maintenance
+database (the script issues its own `CREATE DATABASE` and switches into it).
+Run it from the project folder so it can find `sample_data.sql` next to it:
 
 ```bash
 psql -U postgres -f database/schema.sql
 ```
 
-That single file is enough for a fresh setup — every table (users, projects,
+On Windows, if `psql` is not on your PATH, use its full path, for example
+`& "C:\Program Files\PostgreSQL\17\bin\psql.exe" -U postgres -f database\schema.sql`.
+
+That single file is enough for a fresh setup: every table (users, projects,
 quotes, contracts, favorites, ratings, material estimates, job status,
-scheduling, work photos) and all constraints are included.
+scheduling, availability, work photos), all constraints, and the example data
+in `database/sample_data.sql` (see [Example data](#example-data)).
+
+**Start over with fresh example data** (deletes everything in `homeimprove`;
+stop the backend first so nothing is connected):
+
+```bash
+psql -U postgres -c "DROP DATABASE IF EXISTS homeimprove"
+psql -U postgres -f database/schema.sql
+```
+
+The example dates are relative to the day the script runs, so reloading it
+keeps the schedules and availability current.
 
 > The incremental `add_*.sql` scripts in `database/` are only for **upgrading an
 > existing** database that was created from an older version. A fresh install
-> does not need them.
+> does not need them. Version 4 adds no new tables or columns, so a Version 3
+> database works as it is; reload it only if you want the new example data.
+
+To check an existing database for records that break the integrity rules
+(read-only, changes nothing): `psql -U postgres -d homeimprove -f database/check_v4_record_integrity.sql`.
+Every result should be empty.
 
 **Database credentials** are configured in
-`backend/src/main/resources/application.properties`:
+`backend/src/main/resources/application.properties`. That file is git-ignored
+because it holds your password: copy `application.properties.example` to
+`application.properties` and fill in your password.
 
 ```
 spring.datasource.url=jdbc:postgresql://localhost:5432/homeimprove
@@ -105,36 +128,60 @@ watermarked and not legally binding.)
 
 ---
 
-## Test login credentials
+## Example data
 
-These accounts are created by `database/schema.sql`:
+`database/sample_data.sql` (loaded by `schema.sql`) fills the app with enough
+data to show every feature. **Every account's password is `testpass`.**
 
-| Role | Username | Password |
+| Role | Username | Trade / notes |
 |---|---|---|
-| Customer | `testuser` | `testpass` |
-| Contractor | `dave_plumbing` | `testpass` |
+| Customer | `testuser` | Two finished jobs to rate, an open tile project with quotes |
+| Customer | `maria_g` | A furnace job in progress, an open electrical project |
+| Customer | `james_k` | A deck job on hold, a direct quote waiting |
+| Customer | `priya_s` | A finished roof repair, an open water-heater project |
+| Contractor | `dave_plumbing` | Plumbing, 16057; two days off this week |
+| Contractor | `bergen_pipes` | Plumbing, 16127; **booked solid**, so matching filters them out |
+| Contractor | `kellerelectric` | Electrical, 16057 |
+| Contractor | `brightwire` | Electrical, 16066; works Tue, Thu, Sat only |
+| Contractor | `vance_hvac` | HVAC, 16066 |
+| Contractor | `coolbreeze_hvac` | HVAC, 16001; works Mon, Wed, Fri |
+| Contractor | `oakwood_trim` | General Carpentry, 16001; vacation next week |
+| Contractor | `summit_roofing` | General Carpentry, 16001 |
+| Contractor | `tile_masters` | Tiling/Flooring, 16001 |
+| Contractor | `floorcraft` | Tiling/Flooring, 16057; **no weekly hours set** (Mon-Fri assumed) |
 
-Four more demo contractors are seeded (`bergen_pipes`, `kellerelectric`,
-`vance_hvac`, `summit_roofing`), all with password `testpass`, so the matching
-and quoting features have data to work with. You can also create your own
-account from the **Sign Up** page.
+It also includes 8 project requests (open and awarded), 14 quotes (sent,
+accepted, declined), job status history in every state, ratings **only** on
+completed jobs, a signed contract and one waiting for the customer, a
+material estimate, and saved favorites.
 
 > Passwords are stored with BCrypt. Seed passwords are plaintext until the first
 > login, which transparently upgrades them to a hash; the same password keeps
-> working.
+> working. Remove the `\ir sample_data.sql` line at the end of `schema.sql` for a
+> database with no demo accounts.
+
+**Tip:** the session cookie is shared by every tab in one browser. To be a
+customer and a contractor at the same time, use two browsers (or one normal and
+one private window).
 
 ---
 
 ## What you can do
 
-**As a customer:** sign up, post a project (with photos), search contractors by
-trade and ZIP, rate and save favorites, receive and compare quotes, accept one,
-and sign the resulting contract.
+**As a customer:** sign up, post a project (with photos), edit or delete it
+while it is open, find matches (by trade, ZIP, start date, radius and how
+important each part of the match is to you), save favorites, compare quotes,
+accept or decline them, sign the contract, follow job status, and **rate a
+contractor once they finish a job for you** (update or delete the rating later).
 
 **As a contractor:** sign up (with trade, experience, optional credentials and
-up to 5 work photos), browse open projects in your trade, send and edit quotes,
-build material estimates, set availability, schedule jobs, update job status,
-and sign contracts.
+up to 5 work photos), browse open projects in your trade, send, edit and
+withdraw quotes, build and delete material estimates, set weekly availability
+and days off (these feed matching), schedule jobs, update job status, and sign
+contracts.
+
+See `docs/VERSION_4_README.md` for what changed in Version 4 and how each
+original requirement is covered, and `docs/MATCHING.md` for how matching works.
 
 ---
 
@@ -175,7 +222,8 @@ frontend/
     components/   shared UI (AppShell, SkillInput, …)
     js/, hooks/   API helpers and data hooks
 database/
-  schema.sql      full schema + seed (use this for a fresh install)
+  schema.sql      full schema; loads sample_data.sql at the end (use this for a fresh install)
+  sample_data.sql example accounts, projects, quotes, jobs, ratings, schedules
   add_*.sql       incremental migrations (upgrading an existing DB only)
 docs/             design, UX, matching and threat-model notes
 ```

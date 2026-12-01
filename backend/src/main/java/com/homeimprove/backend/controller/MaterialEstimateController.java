@@ -53,6 +53,17 @@ public class MaterialEstimateController {
                 "projectRequestId", saved.getProjectRequestId(), "message", "Material estimate submitted successfully."));
     }
 
+    @DeleteMapping("/{id}")
+    public ResponseEntity<?> delete(@PathVariable Long id,
+                                    @RequestHeader(value = "X-Requested-With", defaultValue = "") String client,
+                                    HttpServletRequest request) {
+        if (!"TradeMon".equals(client)) {
+            return ResponseEntity.status(403).body(Map.of("message", "Delete estimates using the Trade-mon pages."));
+        }
+        service.delete(userId(request), id);
+        return ResponseEntity.ok(Map.of("message", "Material estimate deleted."));
+    }
+
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<?> invalid(IllegalArgumentException error) {
         return ResponseEntity.badRequest().body(Map.of("message", error.getMessage()));
