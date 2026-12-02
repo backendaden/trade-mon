@@ -20,7 +20,7 @@ import java.util.List;
  *
  * The person must be logged in as that account and type their password again.
  * An account is only deleted when nothing the other side depends on would be
- * lost: no accepted job (as customer or contractor), no booked schedule and no
+ * lost: no accepted job (as customer or contractor), no scheduled schedule and no
  * contract. Those records belong to both people, so they are kept and the
  * deletion is refused with a message saying why.
  *
@@ -108,10 +108,10 @@ public class AccountDeletionService {
         if (contracts > 0) {
             return contracts + " contract" + (contracts == 1 ? "" : "s");
         }
-        long booked = db.sql("SELECT count(*) FROM scheduled_jobs WHERE customer_id = ? OR contractor_id = ?")
+        long scheduled = db.sql("SELECT count(*) FROM scheduled_jobs WHERE customer_id = ? OR contractor_id = ?")
                 .params(accountId, accountId).query(Long.class).single();
-        if (booked > 0) {
-            return booked + " scheduled job" + (booked == 1 ? "" : "s");
+        if (scheduled > 0) {
+            return scheduled + " scheduled job" + (scheduled == 1 ? "" : "s");
         }
         return null;
     }

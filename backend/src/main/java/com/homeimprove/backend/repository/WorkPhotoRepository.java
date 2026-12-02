@@ -10,5 +10,8 @@ import java.util.List;
  * table; the image itself is on disk (see WorkPhotoService).
  */
 public interface WorkPhotoRepository extends JpaRepository<WorkPhoto, Long> {
+    @org.springframework.data.jpa.repository.Query(value = "SELECT id FROM users WHERE id = :id FOR UPDATE", nativeQuery = true)
+    Long lockOwner(@org.springframework.data.repository.query.Param("id") Long id);
+
     List<WorkPhoto> findByContractorIdOrderByIdAsc(Long contractorId);
 }

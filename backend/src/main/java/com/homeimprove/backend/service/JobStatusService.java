@@ -36,7 +36,7 @@ public class JobStatusService {
 
     private static final Set<String> STATUSES = Set.of("scheduled", "in_progress", "on_hold", "completed");
     private static final String ASSIGNED = """
-            SELECT q.id, q.job_title AS title, u.username AS customer_username, COALESCE(s.scheduled_date, q.start_date) AS scheduled_date,
+            SELECT q.id, q.job_title AS title, u.username AS customer_username, CASE WHEN s.cancelled THEN NULL ELSE COALESCE(s.scheduled_date, q.start_date) END AS scheduled_date,
                    COALESCE((SELECT h.status FROM job_status_updates h
                              WHERE h.quote_id = q.id ORDER BY h.id DESC LIMIT 1), 'scheduled') AS status
             FROM quotes q JOIN users u ON u.id = q.customer_id
@@ -79,7 +79,7 @@ public class JobStatusService {
             default -> throw new ResponseStatusException(HttpStatus.FORBIDDEN, "This account cannot view job status.");
         };
         var jobs = db.sql("""
-                SELECT q.id, q.job_title, COALESCE(s.scheduled_date, q.start_date) AS start_date,
+                SELECT q.id, q.job_title, CASE WHEN s.cancelled THEN NULL ELSE COALESCE(s.scheduled_date, q.start_date) END AS start_date,
                        COALESCE(s.duration_days, q.estimated_days) AS estimated_days, customer.username AS customer,
                        contractor.username AS contractor, contractor.trade,
                        h.id AS update_id, h.status, h.note, h.created_at

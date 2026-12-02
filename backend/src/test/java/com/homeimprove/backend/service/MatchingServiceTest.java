@@ -213,10 +213,10 @@ class MatchingServiceTest {
     }
 
     @Test
-    void aFullyBookedContractorIsFilteredOutBeforeScoring() {
+    void aFullyScheduledContractorIsFilteredOutBeforeScoring() {
         when(users.findByRoleAndTrade("contractor", "Plumbing")).thenReturn(List.of(
                 contractor(1, "free_pipes", "16001", 5, null),
-                contractor(2, "booked_pipes", "16001", 20, null)));
+                contractor(2, "scheduled_pipes", "16001", 20, null)));
         when(availability.windowFor(org.mockito.ArgumentMatchers.eq(2L), any())).thenAnswer(call ->
                 new AvailabilityService.Window(call.getArgument(1), 0, 10, null, true));
 

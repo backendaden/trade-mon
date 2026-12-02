@@ -113,7 +113,7 @@ public class MatchResult {
 
     /** Free working days in the two weeks from the customer's start date. */
     private Integer freeDays;
-    /** First free working day in that window, as yyyy-MM-dd, or null when fully booked. */
+    /** First free working day in that window, as yyyy-MM-dd, or null when fully scheduled. */
     private String nextAvailableDate;
     /** False when the contractor never set weekly hours, so Monday to Friday was assumed. */
     private boolean availabilitySet;

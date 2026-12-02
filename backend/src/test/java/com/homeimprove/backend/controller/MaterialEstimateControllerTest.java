@@ -31,6 +31,21 @@ class MaterialEstimateControllerTest {
         mvc = MockMvcBuilders.standaloneSetup(new MaterialEstimateController(service)).build();
     }
     @Test
+    void editRequiresHeaderAndUsesSessionIdentityAndServerTotal() throws Exception {
+        var session = new MockHttpSession(); session.setAttribute("userId", 7L);
+        mvc.perform(put("/api/material-estimates/12").session(session)
+            .contentType("application/json").content(BODY)).andExpect(status().isForbidden());
+        verifyNoInteractions(service);
+        MaterialEstimate saved = mock(MaterialEstimate.class);
+        when(saved.getId()).thenReturn(12L); when(saved.getProjectRequestId()).thenReturn(9L);
+        when(saved.getTotalCost()).thenReturn(new BigDecimal("6.50"));
+        when(service.update(eq(7L),eq(12L),any())).thenReturn(saved);
+        mvc.perform(put("/api/material-estimates/12").session(session).header("X-Requested-With","TradeMon")
+            .contentType("application/json").content(BODY)).andExpect(status().isOk())
+            .andExpect(jsonPath("$.totalCost").value(6.50));
+        verify(service).update(eq(7L),eq(12L),any());
+    }
+    @Test
     void listUsesTheSessionAndRejectsIdentityOverrides() throws Exception {
         MockHttpSession session = new MockHttpSession();
         session.setAttribute("userId", 7L);

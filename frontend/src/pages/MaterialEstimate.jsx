@@ -38,14 +38,17 @@ function validate(material) {
 function MaterialEstimate() {
   const { state } = useLocation();
   const user = state?.user;
-  const nextId = useRef(2);
+  const editing = state?.estimate;
+  const nextId = useRef((editing?.materials?.length || 1) + 1);
   const formRef = useRef(null);
   const addRef = useRef(null);
-  const [materials, setMaterials] = useState([emptyMaterial(1)]);
+  const [materials, setMaterials] = useState(() => editing ? editing.materials.map((item, index) => ({
+    ...item, id: index + 1, quantity: String(item.quantity), unitCost: String(item.unitCost), description: item.description || '',
+  })) : [emptyMaterial(1)]);
   const [errors, setErrors] = useState({});
   const [message, setMessage] = useState('');
   const [projects, setProjects] = useState([]);
-  const [projectId, setProjectId] = useState('');
+  const [projectId, setProjectId] = useState(editing ? String(editing.projectRequestId) : '');
   const [loadingProjects, setLoadingProjects] = useState(true);
   const [projectError, setProjectError] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -59,7 +62,9 @@ function MaterialEstimate() {
     }).then(async (response) => {
       const body = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(body.message || 'Could not load projects.');
-      setProjects(body);
+      // An owner may have changed trades since creating this estimate.
+      setProjects(editing && !body.some(project => project.id === editing.projectRequestId)
+        ? [{ id: editing.projectRequestId, description: 'Original estimate project' }, ...body] : body);
     }).catch((error) => {
       if (error.name !== 'AbortError') setProjectError(error.message === 'Failed to fetch'
         ? 'Could not reach the backend. Start it and reload this page.' : error.message);
@@ -67,7 +72,7 @@ function MaterialEstimate() {
       if (!controller.signal.aborted) setLoadingProjects(false);
     });
     return () => controller.abort();
-  }, [user]);
+  }, [user, editing]);
 
   if (!user || user.role !== 'contractor') {
     return (
@@ -129,8 +134,8 @@ function MaterialEstimate() {
     inFlight.current = true;
     setSubmitting(true);
     try {
-      const response = await fetch(`${API_BASE}/api/material-estimates`, {
-        method: 'POST', credentials: 'include',
+      const response = await fetch(`${API_BASE}/api/material-estimates${editing ? `/${editing.id}` : ''}`, {
+        method: editing ? 'PUT' : 'POST', credentials: 'include',
         headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'TradeMon' },
         body: JSON.stringify({
           projectRequestId: Number(projectId),
@@ -142,8 +147,8 @@ function MaterialEstimate() {
         setErrors({ form: body.message || 'Could not save your estimate. Please try again.' });
         return;
       }
-      setMessage(`Material estimate #${body.id} submitted successfully. Estimated total: $${Number(body.totalCost).toFixed(2)}.`);
-      setMaterials([emptyMaterial(nextId.current++)]);
+      setMessage(`Material estimate #${body.id} ${editing ? 'updated' : 'submitted'} successfully. Estimated total: $${Number(body.totalCost).toFixed(2)}.`);
+      if (!editing) setMaterials([emptyMaterial(nextId.current++)]);
     } catch {
       setErrors({ form: 'Could not confirm submission. Check the backend connection before trying again.' });
     } finally {
@@ -154,12 +159,12 @@ function MaterialEstimate() {
 
   return (
     <main className="material-estimate">
-      <h1>New material estimate</h1>
+      <h1>{editing ? 'Edit material estimate' : 'New material estimate'}</h1>
       <p>List the materials a job needs and what each one costs to work out the total.</p>
       <form ref={formRef} onSubmit={handleSubmit} noValidate>
         <div className="estimate-field">
           <label htmlFor="estimate-project">Project *</label>
-          <select id="estimate-project" value={projectId} required disabled={loadingProjects || submitting}
+          <select id="estimate-project" value={projectId} required disabled={Boolean(editing) || loadingProjects || submitting}
             onChange={(event) => { setProjectId(event.target.value); setErrors({}); setMessage(''); }}>
             <option value="">{loadingProjects ? 'Loading projects...' : 'Choose an open project in your trade'}</option>
             {projects.map((project) => <option key={project.id} value={project.id}>
@@ -202,9 +207,10 @@ function MaterialEstimate() {
         <button type="button" ref={addRef} onClick={addMaterial} disabled={submitting || materials.length >= 100}>Add material</button>
         <p className="estimate-total" aria-live="polite">Estimated total: <strong>{totalValid ? money(total) : 'Amount too large'}</strong></p>
         {Object.keys(errors).length > 0 && <p className="estimate-error" role="alert">{errors.form || 'Please correct the highlighted fields.'}</p>}
-        <button type="submit" disabled={submitting || loadingProjects || Boolean(projectError) || !projects.length}>{submitting ? 'Submitting...' : 'Submit Estimate'}</button>
+        <button type="submit" disabled={submitting || loadingProjects || Boolean(projectError) || !projects.length}>{submitting ? 'Saving...' : editing ? 'Save changes' : 'Submit Estimate'}</button>
         <p className="estimate-confirmation" role="status">{message}</p>
       </form>
+      <Link to="/material-estimates" state={{ user }}>View estimates</Link>
       <Link to="/welcome" state={{ user }}>Back to Welcome</Link>
     </main>
   );

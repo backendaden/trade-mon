@@ -15,7 +15,7 @@
 -- What is here, and what each piece demonstrates:
 --   4 customers, 10 contractors (at least two in each of the five trades)
 --   weekly hours and days off      -> availability filter and score in matching
---   bergen_pipes booked solid      -> a contractor removed as "no free day"
+--   bergen_pipes fully scheduled      -> a contractor removed as "no free day"
 --   floorcraft with no hours set   -> "Mon-Fri assumed" in matching
 --   8 project requests             -> open, awarded, with and without quotes
 --   13 quotes                      -> sent, accepted and declined
@@ -184,7 +184,7 @@ SELECT k.id, c.id, 'Smart thermostat install', 'Install and set up a smart therm
 FROM users k, users c WHERE k.username = 'coolbreeze_hvac' AND c.username = 'james_k';
 
 -- ---------------------------------------------------------------------------
--- Schedules for accepted jobs, plus bergen_pipes booked solid for 3 weeks
+-- Schedules for accepted jobs, plus bergen_pipes fully scheduled for 3 weeks
 -- (a direct accepted quote), so matching shows a contractor filtered out.
 -- ---------------------------------------------------------------------------
 
@@ -215,7 +215,7 @@ SELECT q.id, h.status, h.note, now() - make_interval(days => h.age_days)
 FROM quotes q
 JOIN users k ON k.id = q.contractor_id
 JOIN (VALUES
-    ('dave_plumbing',  1, 'scheduled',   'Booked for the morning.',                      31),
+    ('dave_plumbing',  1, 'scheduled',   'Scheduled for the morning.',                      31),
     ('dave_plumbing',  2, 'in_progress', 'On site, drain cleared.',                      30),
     ('dave_plumbing',  3, 'completed',   'New P-trap installed, no leaks.',              30),
     ('kellerelectric', 1, 'scheduled',   'Permit pulled.',                               26),

@@ -12,11 +12,11 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * Booking accepted jobs onto a contractor's calendar.
+ * Scheduling accepted jobs onto a contractor's calendar.
  *
  * Before a job is saved it is checked against the contractor's weekly working
- * hours, days off and their other booked jobs, all under the contractor lock so two
- * bookings cannot slip in at once. A version number catches edits made in another
+ * hours, days off and their other scheduled jobs, all under the contractor lock so two
+ * scheduled jobs cannot slip in at once. A version number catches edits made in another
  * browser session, and completed jobs cannot be moved.
  */
 @Service
@@ -81,6 +81,23 @@ public class ScheduledJobService {
             + r.scheduledDate() + " through " + end + ", daily " + r.startTime() + "–" + r.endTime());
         return jobs.find(quote).orElseThrow();
     }
+    public ScheduledJob cancelScheduledJob(Long id, long quote, Long version) {
+        if (!"contractor".equals(requireUser(id).getRole()))
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only contractors can cancel scheduled jobs.");
+        if (version == null || version < 1) throw new IllegalArgumentException("Load the current scheduled job before canceling.");
+        jobs.lockContractor(id);
+        if (!jobs.lockAcceptedQuote(id, quote)) throw new ResponseStatusException(HttpStatus.NOT_FOUND,
+            "That accepted job is not available to your account.");
+        var old = jobs.find(quote).orElseThrow();
+        if (old.version() != version) throw conflict("This schedule changed. Reload jobs before canceling.");
+        if ("completed".equals(old.status())) throw conflict("Completed scheduled jobs cannot be canceled.");
+        if (old.scheduledDate() == null) return old;
+        jobs.cancelSchedule(quote);
+        jobs.history(quote, old.status(), "Schedule canceled for " + old.scheduledDate() + " through " + old.endDate()
+            + ", daily " + old.startTime() + "–" + old.endTime() + ". Job retained for scheduling again.");
+        return jobs.find(quote).orElseThrow();
+    }
+
     private static void validate(ScheduleJobRequest r) {
         if (r == null || r.scheduledDate() == null || r.scheduledDate().getYear() < 1
                 || r.scheduledDate().getYear() > 9999 || r.durationDays() == null

@@ -106,7 +106,7 @@ function Schedule() {
     <AppShell
       user={user}
       title="Schedule"
-      lede={isContractor ? 'Your booked jobs and days off in one calendar.' : 'When your contractors are coming and how long they will be there.'}
+      lede={isContractor ? 'Your scheduled jobs and days off in one calendar.' : 'When your contractors are coming and how long they will be there.'}
     >
       <div className="actions actions-inline">
         <button type="button" className="btn btn-secondary btn-small" onClick={() => setDemo(value => !value)}>
@@ -245,7 +245,7 @@ function Schedule() {
               </div>
               {dayJobs.length === 0 ? (
                 <p className="muted">
-                  {isContractor && isOffDay(selectedDay) ? 'A day off. Nothing booked.' : 'Nothing scheduled on this day.'}
+                  {isContractor && isOffDay(selectedDay) ? 'A day off. Nothing scheduled.' : 'Nothing scheduled on this day.'}
                 </p>
               ) : (
                 <ul className="job-grid" style={{ listStyle: 'none', margin: 0, padding: 0 }}>

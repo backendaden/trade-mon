@@ -7,7 +7,7 @@ let server;
 beforeEach(() => { window.localStorage.clear(); server = scheduleServer(); });
 afterEach(() => vi.unstubAllGlobals());
 
-it('does not swallow a day-off booking conflict or report a save', async () => {
+it('does not swallow a day-off scheduling conflict or report a save', async () => {
   const original = await loadAvailability();
   server.fail = call => call.method === 'POST' && call.path.endsWith('/time-off') ? 409 : null;
   server.failureMessage = 'Conflicts with scheduled jobs: Kitchen; Bathroom.';

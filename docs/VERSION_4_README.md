@@ -18,7 +18,7 @@ Every example account uses the password `testpass` (list in `README.md`).
 ### 1. Matching considers availability
 
 - New `AvailabilityService` counts each contractor's **free working days** in the two weeks
-  from the customer's chosen start date, using their weekly hours, days off and booked jobs.
+  from the customer's chosen start date, using their weekly hours, days off and scheduled jobs.
 - Contractors with **no free day are filtered out before scoring**, as the Milestone 1 design
   planned ("narrow candidates by trade and availability before scoring even begins").
 - Availability is now the **sixth scored criterion** (10 or more free days = 100).
@@ -76,7 +76,7 @@ answers only the project's owner, so contractors cannot see each other's prices.
 ### 6. Example data
 
 `database/sample_data.sql`, loaded at the end of `schema.sql`: 4 customers, 10 contractors
-(at least two in every trade), weekly hours, days off, a fully booked contractor, 8 projects,
+(at least two in every trade), weekly hours, days off, a fully scheduled contractor, 8 projects,
 14 quotes, job history in every status, ratings on completed jobs only, 2 contracts, a
 material estimate and favorites. Dates are relative to the day it is loaded.
 
@@ -105,7 +105,7 @@ From the statement of needs and the Milestone 1 increments:
 
 1. **Availability filter:** log in as `testuser`, open **Matches**, search Plumbing, ZIP 16001.
    Only dave_plumbing is ranked; the steps say 1 contractor was removed with no free day
-   (bergen_pipes is booked solid).
+   (bergen_pipes is fully scheduled).
 2. **Independent settings:** drag Distance to 100 or click Availability **5**. The other
    numbers do not move; the ranking updates.
 3. **Start date:** search General Carpentry with a start date one week out. oakwood_trim's

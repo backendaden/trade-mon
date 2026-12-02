@@ -78,6 +78,9 @@ class V4RecordIntegrityTest {
         assertThrows(DataIntegrityViolationException.class,()->db.sql("UPDATE quotes SET contractor_id=? WHERE id=?").params(otherContractor,quote).update());
     }
     @Test void concurrentRatingsUpdateOneRecord() throws Exception {
+        // Ratings require a completed accepted job; this fixture previously had only a sent quote.
+        db.sql("UPDATE quotes SET status='accepted' WHERE id=?").param(quote).update();
+        db.sql("INSERT INTO job_status_updates(quote_id,status,note) VALUES (?,'completed','Finished')").param(quote).update();
         CountDownLatch ready=new CountDownLatch(2),start=new CountDownLatch(1);
         try(ExecutorService pool=Executors.newFixedThreadPool(2)) {
             Callable<Long> task=()-> { ready.countDown();assertTrue(start.await(10,TimeUnit.SECONDS));return ratings.submit(customer,contractor,4,"Good").getId(); };

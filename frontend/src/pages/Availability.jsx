@@ -128,7 +128,7 @@ function AvailabilityForm({ user, initialAvailability }) {
       return;
     }
     if (!WEEK.some(({ key }) => availability.days[key].on)) {
-      setFormError('Turn on at least one working day so customers can book you.');
+      setFormError('Turn on at least one working day so customers can schedule work with you.');
       return;
     }
 

@@ -48,7 +48,7 @@ Tests are in `src/test/java`: `AccountServiceTest`, `ContractServiceTest`, `Cont
 | 14b | `decline(quoteId, customerId)` / `withdraw(quoteId, contractorId)` | `QuoteService` | A customer declines one quote; a contractor withdraws an unanswered quote |
 | 14c | `delete(userId, estimateId)` | `MaterialEstimateService` | A contractor deletes their own estimate while the project is open |
 | 14d | `rateableJobs(customerId)` / `reviewsOf(contractorId)` / `delete(customerId, ratingId)` | `RatingService` | Finished jobs a customer can rate, a contractor's public reviews, deleting your own rating |
-| 14e | `windowFor(contractorId, startDate)` | `AvailabilityService` | Free working days in the two weeks from a start date (weekly hours, days off, booked jobs) |
+| 14e | `windowFor(contractorId, startDate)` | `AvailabilityService` | Free working days in the two weeks from a start date (weekly hours, days off, scheduled jobs) |
 | 14f | `delete(sessionUserId, accountId, password)` | `AccountDeletionService` | A user deletes their own account; refused while they have accepted jobs, schedules or contracts |
 
 ## 2. File operations (contractor work photos)

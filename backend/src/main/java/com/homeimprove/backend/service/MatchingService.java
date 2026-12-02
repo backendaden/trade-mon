@@ -102,7 +102,7 @@ public class MatchingService {
                 continue;
             }
             AvailabilityService.Window window = availabilityService.windowFor(contractor.getId(), query.startDate());
-            if (window.fullyBooked()) {
+            if (window.fullyScheduled()) {
                 removedUnavailable++;
                 continue;
             }
@@ -128,7 +128,7 @@ public class MatchingService {
             steps.add("No search radius set, so no one was removed for distance.");
         }
         steps.add("Checked availability for the " + AvailabilityService.WINDOW_DAYS + " days from " + query.startDate()
-                + " (working days, days off and booked jobs): removed " + removedUnavailable + " contractor"
+                + " (working days, days off and scheduled jobs): removed " + removedUnavailable + " contractor"
                 + (removedUnavailable == 1 ? "" : "s") + " with no free day"
                 + (assumedHours > 0 ? "; " + assumedHours + " had not set weekly hours, so Monday to Friday was assumed." : "."));
         steps.add(useSkills

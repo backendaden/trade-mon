@@ -6,6 +6,10 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
@@ -71,6 +75,13 @@ public class WorkPhotoService {
         if (photos.isEmpty()) {
             return;
         }
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override public void afterCompletion(int status) {
+                    if (status != STATUS_COMMITTED) deleteQuietly(written);
+                }
+            });
+        }
         Files.createDirectories(uploadDir);
         for (CheckedPhoto photo : photos) {
             String fileName = UUID.randomUUID() + "." + photo.extension();
@@ -78,11 +89,10 @@ public class WorkPhotoService {
             if (!target.startsWith(uploadDir)) {
                 throw new IOException("Refusing to write outside the upload folder.");
             }
+            written.add(target);
             try (InputStream in = photo.file().getInputStream()) {
                 Files.copy(in, target);
             }
-            written.add(target);
-
             WorkPhoto row = new WorkPhoto();
             row.setContractorId(contractorId);
             row.setFileName(fileName);
@@ -102,7 +112,9 @@ public class WorkPhotoService {
      * {@link #MAX_PHOTOS}. Validates every file first; on a write failure the
      * files written so far are removed. Returns the contractor's full id list.
      */
+    @Transactional
     public List<Long> add(Long contractorId, List<MultipartFile> photos) {
+        workPhotoRepository.lockOwner(contractorId);
         List<CheckedPhoto> checked = check(photos);
         if (checked.isEmpty()) {
             throw new IllegalArgumentException("Choose at least one photo to add.");
@@ -115,7 +127,7 @@ public class WorkPhotoService {
         List<Path> written = new ArrayList<>();
         try {
             store(contractorId, checked, written);
-        } catch (IOException e) {
+        } catch (IOException | RuntimeException e) {
             deleteQuietly(written);
             throw new IllegalStateException("The photos could not be saved. Please try again.");
         }
@@ -126,13 +138,23 @@ public class WorkPhotoService {
      * Removes one of a contractor's photos (file and record). Only the owner may
      * remove it. Returns the contractor's remaining id list.
      */
+    @Transactional
     public List<Long> delete(Long contractorId, Long photoId) {
+        workPhotoRepository.lockOwner(contractorId);
         WorkPhoto photo = workPhotoRepository.findById(photoId)
                 .orElseThrow(() -> new IllegalArgumentException("That photo no longer exists."));
         if (!photo.getContractorId().equals(contractorId)) {
             throw new SecurityException("You can only remove your own photos.");
         }
-        fileFor(photo).ifPresent(file -> deleteQuietly(List.of(file)));
+        fileFor(photo).ifPresent(file -> {
+            if (TransactionSynchronizationManager.isSynchronizationActive()) {
+                TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                    @Override public void afterCommit() { deleteQuietly(List.of(file)); }
+                });
+            } else {
+                deleteQuietly(List.of(file));
+            }
+        });
         workPhotoRepository.delete(photo);
         return idsFor(contractorId);
     }

@@ -83,9 +83,12 @@ function MaterialEstimateView() {
                 )}
                 <p className="estimate-view-total">Total estimated cost (USD): <strong>{money(estimate.totalCost)}</strong></p>
                 {user?.role === 'contractor' && user.id === estimate.contractorId && (
+                  <>
+                  <Link className="btn btn-secondary btn-small" to="/material-estimate" state={{ user, estimate }}>Edit estimate</Link>
                   <button type="button" className="btn btn-secondary btn-small" onClick={() => remove(estimate)}>
                     Delete estimate
                   </button>
+                  </>
                 )}
               </section>
             );

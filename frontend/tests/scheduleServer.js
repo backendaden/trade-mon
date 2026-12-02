@@ -27,10 +27,15 @@ export function scheduleServer() {
     const data = server.data();
     if (path.startsWith('/api/scheduled-jobs')) {
       if (method === 'GET') return reply(200, data.jobs);
-      const id = Number(path.split('/').at(-1));
+      const cancel = path.endsWith('/cancel-schedule');
+      const id = Number(path.split('/').at(cancel ? -2 : -1));
       const job = data.jobs.find(item => item.id === id);
       if (!job) return reply(404, { message: 'Job unavailable.' });
       if (job.version !== body.version) return reply(409, { message: 'Schedule changed. Reload jobs.' });
+      if (cancel) {
+        Object.assign(job, { scheduledDate: null, endDate: null, startTime: null, endTime: null, version: job.version + 1 });
+        return reply(200, job);
+      }
       Object.assign(job, body, { version: job.version + 1, endDate: body.scheduledDate });
       return reply(200, job);
     }

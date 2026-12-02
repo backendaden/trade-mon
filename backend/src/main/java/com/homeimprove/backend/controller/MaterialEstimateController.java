@@ -63,6 +63,16 @@ public class MaterialEstimateController {
                 "projectRequestId", saved.getProjectRequestId(), "message", "Material estimate submitted successfully."));
     }
 
+    @PutMapping(value = "/{id}", consumes = "application/json")
+    public ResponseEntity<?> update(@PathVariable Long id, @RequestBody MaterialEstimateRequest body,
+            @RequestHeader(value = "X-Requested-With", defaultValue = "") String client,
+            HttpServletRequest request) {
+        if (!"TradeMon".equals(client)) return ResponseEntity.status(403).build();
+        var saved = service.update(userId(request), id, body);
+        return ResponseEntity.ok(Map.of("id", saved.getId(), "totalCost", saved.getTotalCost(),
+                "projectRequestId", saved.getProjectRequestId()));
+    }
+
     @DeleteMapping("/{id}")
     public ResponseEntity<?> delete(@PathVariable Long id,
                                     @RequestHeader(value = "X-Requested-With", defaultValue = "") String client,

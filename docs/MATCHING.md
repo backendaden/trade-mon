@@ -43,10 +43,10 @@ pages:
 |---|---|---|
 | Weekly working days | `contractor_availability` | Only days marked available count |
 | Days off / vacations | `contractor_time_off` | Those dates are not free |
-| Booked jobs | `scheduled_jobs` | Every date a job covers is not free |
+| Scheduled jobs | `scheduled_jobs` | Every date a job covers is not free |
 
 It looks at the 14 days from the customer's start date (today if none is given). A day is
-**free** when it is a working day, is not a day off and has no booked job. A contractor who
+**free** when it is a working day, is not a day off and has no scheduled job. A contractor who
 never set weekly hours is treated as working Monday to Friday, and both the result card and
 the steps say so.
 
@@ -56,7 +56,7 @@ the steps say so.
 - **Card:** "8 free days in 2 weeks, first Mon, Nov 30".
 - **Sort:** "Soonest available" orders by the first free day, then by most free days.
 
-A booked job blocks its whole day, even when it only takes part of it. That keeps the rule
+A scheduled job blocks its whole day, even when it only takes part of it. That keeps the rule
 simple and errs on the side of not promising time the contractor may not have.
 
 ## The six criteria
@@ -121,7 +121,7 @@ contractor and writes "Kitchen sink is leaking under the cabinet". Default impor
 (3, 2, 2, 2, 1, 2), which gives shares of 25%, 16.7%, 16.7%, 16.7%, 8.3% and 16.7%.
 
 1. Two Plumbing contractors: dave_plumbing and bergen_pipes.
-2. bergen_pipes has a three-week repipe booked from two days ago, so they have no free day in
+2. bergen_pipes has a three-week repipe scheduled from two days ago, so they have no free day in
    the next 14 days and are **removed by the availability filter**.
 3. dave_plumbing works Monday to Friday and has two days off this week: 8 free days.
 

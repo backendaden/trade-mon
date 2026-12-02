@@ -13,7 +13,7 @@ import './Scheduling.css';
 const NOTE_MAX = 300;
 
 const HINTS = {
-  scheduled: 'Booked but work has not begun.',
+  scheduled: 'Scheduled but work has not begun.',
   in_progress: 'You are on site and working.',
   on_hold: 'Paused. Add a short reason.',
   completed: 'All work is finished.',

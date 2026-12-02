@@ -33,7 +33,7 @@ class AvailabilityServiceTest {
     }
 
     @Test
-    void daysOffAndBookedJobsAreNotFree() {
+    void daysOffAndScheduledJobsAreNotFree() {
         var window = AvailabilityService.count(MONDAY, WEEKDAYS, Set.of(MONDAY),
                 List.of(job(MONDAY.plusDays(1), MONDAY.plusDays(3))), true);
         assertEquals(6, window.freeDays());
@@ -41,10 +41,10 @@ class AvailabilityServiceTest {
     }
 
     @Test
-    void aContractorBookedSolidIsFullyBooked() {
+    void aContractorFullyScheduledIsFullyScheduled() {
         var window = AvailabilityService.count(MONDAY, WEEKDAYS, Set.of(),
                 List.of(job(MONDAY.minusDays(2), MONDAY.plusDays(20))), true);
-        assertTrue(window.fullyBooked());
+        assertTrue(window.fullyScheduled());
         assertNull(window.nextFreeDate());
     }
 

@@ -76,7 +76,7 @@ function JobStatus() {
       title="Job status"
       lede={isContractor
         ? 'Where each of your jobs stands. Customers see exactly this.'
-        : 'Follow each job from booking to finished work.'}
+        : 'Follow each job from scheduling to finished work.'}
     >
       {jobs.length === 0 ? (
         <div className="card empty">

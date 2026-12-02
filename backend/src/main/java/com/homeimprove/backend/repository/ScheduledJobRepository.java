@@ -25,8 +25,11 @@ public class ScheduledJobRepository {
     private static final String VIEW = """
         SELECT q.id, q.contractor_id, q.customer_id, q.job_title AS title,
                c.username AS contractor_username, u.username AS customer_username, c.trade,
-               s.scheduled_date, s.end_date, s.start_time, s.end_time,
-               COALESCE(s.duration_days, q.estimated_days) AS duration_days, s.duration_minutes,
+               CASE WHEN s.cancelled THEN NULL ELSE s.scheduled_date END AS scheduled_date,
+               CASE WHEN s.cancelled THEN NULL ELSE s.end_date END AS end_date,
+               CASE WHEN s.cancelled THEN NULL ELSE s.start_time END AS start_time,
+               CASE WHEN s.cancelled THEN NULL ELSE s.end_time END AS end_time,
+               COALESCE(s.duration_days, q.estimated_days) AS duration_days, CASE WHEN s.cancelled THEN NULL ELSE s.duration_minutes END AS duration_minutes,
                COALESCE(s.version, 0) AS version,
                COALESCE((SELECT h.status FROM job_status_updates h WHERE h.quote_id = q.id
                          ORDER BY h.id DESC LIMIT 1), 'scheduled') AS status
@@ -61,7 +64,7 @@ public class ScheduledJobRepository {
         return db.sql("""
             SELECT s.quote_id, q.job_title AS title, s.scheduled_date, s.end_date, s.start_time, s.end_time
             FROM scheduled_jobs s JOIN quotes q ON q.id = s.quote_id
-            WHERE s.contractor_id = ? ORDER BY s.scheduled_date, s.start_time, s.quote_id
+            WHERE NOT s.cancelled AND s.contractor_id = ? ORDER BY s.scheduled_date, s.start_time, s.quote_id
             """).param(contractor).query(Reservation.class).list();
     }
     public Optional<String> conflict(long contractor, long quote, LocalDate start, LocalDate end,
@@ -69,7 +72,7 @@ public class ScheduledJobRepository {
         // All saved reservations block time, including on-hold/completed jobs.
         return db.sql("""
             SELECT q.job_title FROM scheduled_jobs s JOIN quotes q ON q.id = s.quote_id
-            WHERE s.contractor_id = ? AND s.quote_id <> ?
+            WHERE NOT s.cancelled AND s.contractor_id = ? AND s.quote_id <> ?
               AND s.scheduled_date <= ? AND s.end_date >= ?
               AND s.start_time < ? AND s.end_time > ? LIMIT 1
             """).params(contractor, quote, end, start, to, from).query(String.class).optional();
@@ -81,8 +84,12 @@ public class ScheduledJobRepository {
             VALUES (?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT (quote_id) DO UPDATE SET scheduled_date = EXCLUDED.scheduled_date,
                 duration_days = EXCLUDED.duration_days, start_time = EXCLUDED.start_time,
-                end_time = EXCLUDED.end_time, version = scheduled_jobs.version + 1, updated_at = now()
+                end_time = EXCLUDED.end_time, cancelled = false, version = scheduled_jobs.version + 1, updated_at = now()
             """).params(quote, contractor, customer, r.scheduledDate(), r.durationDays(), r.startTime(), r.endTime()).update();
+    }
+    public void cancelSchedule(long quote) {
+        db.sql("UPDATE scheduled_jobs SET cancelled = true, version = version + 1, updated_at = now() WHERE quote_id = ?")
+            .param(quote).update();
     }
     public void history(long quote, String status, String note) {
         db.sql("INSERT INTO job_status_updates (quote_id, status, note) VALUES (?, ?, ?)")

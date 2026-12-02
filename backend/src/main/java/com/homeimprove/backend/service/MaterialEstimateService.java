@@ -75,12 +75,36 @@ public class MaterialEstimateService {
         if (contractor.getTrade() == null || !contractor.getTrade().equals(project.getTrade())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Choose an open project in your trade.");
         }
-        if (request.materials() == null || request.materials().isEmpty() || request.materials().size() > 100) {
-            throw new IllegalArgumentException("Include between 1 and 100 materials.");
-        }
+        return saveMaterials(estimateFor(contractor, project), request);
+    }
+
+    private MaterialEstimate estimateFor(User contractor, ProjectRequest project) {
         MaterialEstimate estimate = new MaterialEstimate();
         estimate.setContractorId(contractor.getId());
         estimate.setProjectRequestId(project.getId());
+        return estimate;
+    }
+
+    @Transactional
+    public MaterialEstimate update(Long userId, Long estimateId, MaterialEstimateRequest request) {
+        User contractor = requireContractor(userId);
+        MaterialEstimate estimate = estimates.findById(estimateId).orElseThrow(() ->
+                new ResponseStatusException(HttpStatus.NOT_FOUND, "That estimate no longer exists."));
+        if (!contractor.getId().equals(estimate.getContractorId())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You can only edit your own estimates.");
+        }
+        if (request == null || !estimate.getProjectRequestId().equals(request.projectRequestId())) {
+            throw new IllegalArgumentException("An estimate cannot be moved to another project.");
+        }
+        projects.requireOpenProject(estimate.getProjectRequestId());
+        return saveMaterials(estimate, request);
+    }
+
+    private MaterialEstimate saveMaterials(MaterialEstimate estimate, MaterialEstimateRequest request) {
+        if (request.materials() == null || request.materials().isEmpty() || request.materials().size() > 100) {
+            throw new IllegalArgumentException("Include between 1 and 100 materials.");
+        }
+        var items = new java.util.ArrayList<MaterialEstimateItem>();
         BigDecimal total = BigDecimal.ZERO.setScale(2);
         for (var material : request.materials()) {
             if (material == null || material.name() == null || material.name().isBlank()
@@ -106,8 +130,10 @@ public class MaterialEstimateService {
             if (total.compareTo(new BigDecimal("999999999999.99")) > 0) {
                 throw new IllegalArgumentException("The estimated total is too large. Reduce the amounts.");
             }
-            estimate.getMaterials().add(new MaterialEstimateItem(material.name().trim(), quantity, cost, description));
+            items.add(new MaterialEstimateItem(material.name().trim(), quantity, cost, description));
         }
+        estimate.getMaterials().clear();
+        estimate.getMaterials().addAll(items);
         estimate.setTotalCost(total);
         return estimates.saveAndFlush(estimate);
     }

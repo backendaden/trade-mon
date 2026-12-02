@@ -183,7 +183,7 @@ export async function saveAvailability(availability, original) {
       await scheduleRequest('/time-off', { method: 'POST', body: { offDate } });
     } catch (error) {
       if (error.status !== 409) throw error;
-      // 409 can now mean a booked-job conflict, not just a duplicate day off.
+      // 409 can now mean a scheduled-job conflict, not just a duplicate day off.
       // Only accept a duplicate retry after confirming that the date really exists.
       const latest = await loadAvailability().catch(() => null);
       if (!latest?.timeOff.includes(offDate)) throw error;
@@ -236,6 +236,15 @@ export async function loadJobs({ signal } = {}) {
     throw new Error('The server returned invalid jobs. Please retry.');
   }
   return data.map(job => ({ ...job, source: 'quote', sourceQuoteId: job.id }));
+}
+
+export async function cancelScheduledJob(job) {
+  if (job.source === 'sample' || !Number.isSafeInteger(job.id)) throw new Error('Demo scheduled jobs cannot be canceled.');
+  const saved = await scheduleRequest(`/${job.id}/cancel-schedule`, { method: 'POST', body: { version: job.version } }, JOB_API);
+  if (saved?.id !== job.id || saved.scheduledDate != null || !(saved.version > job.version)) {
+    throw new Error('The server did not confirm cancellation. Reload jobs before retrying.');
+  }
+  return { ...saved, source: 'quote', sourceQuoteId: saved.id };
 }
 
 export async function saveJob(job, values) {

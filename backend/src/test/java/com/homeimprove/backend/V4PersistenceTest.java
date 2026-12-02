@@ -49,6 +49,35 @@ class V4PersistenceTest {
         req.getSession(true).setAttribute("userId", id);
         return req;
     }
+    @Test void editsOwnEstimateInPlaceAndRecalculatesRoundedLines() {
+        var owner=user("customer"); var contractor=user("contractor");
+        var project=projects.open(request(owner)); var original=estimate(contractor,project.getId(),"8.00");
+        em.refresh(original); // Compare the database's timestamp precision, not JVM nanoseconds.
+        var created=original.getCreatedAt();
+        var change=new MaterialEstimateRequest(project.getId(), List.of(
+            new MaterialEstimateRequest.Material("Pipe", new BigDecimal("0.125"), new BigDecimal("0.12"), "Updated"),
+            new MaterialEstimateRequest.Material("Valve", new BigDecimal("2"), new BigDecimal("3.25"), null)));
+        var saved=estimates.update(contractor.getId(),original.getId(),change);
+        em.flush(); em.clear();
+        var read=estimates.visibleEstimates(owner.getId()).getFirst();
+        assertEquals(original.getId(),saved.getId()); assertEquals(new BigDecimal("6.52"),read.totalCost());
+        assertEquals(2,read.materials().size());
+        assertEquals(created,em.find(MaterialEstimate.class,original.getId()).getCreatedAt());
+    }
+    @Test void estimateEditsRejectOtherUsersAndProjectReassignment() {
+        var owner=user("customer"); var contractor=user("contractor"); var other=user("contractor");
+        var project=projects.open(request(owner)); var original=estimate(contractor,project.getId(),"8.00");
+        var change=new MaterialEstimateRequest(project.getId(), List.of(
+            new MaterialEstimateRequest.Material("Pipe", BigDecimal.ONE, BigDecimal.TEN, null)));
+        assertThrows(org.springframework.web.server.ResponseStatusException.class,()->estimates.update(other.getId(),original.getId(),change));
+        assertThrows(org.springframework.web.server.ResponseStatusException.class,()->estimates.update(owner.getId(),original.getId(),change));
+        assertThrows(org.springframework.web.server.ResponseStatusException.class,()->estimates.update(null,original.getId(),change));
+        assertThrows(IllegalArgumentException.class,()->estimates.update(contractor.getId(),original.getId(),new MaterialEstimateRequest(-1L,change.materials())));
+        assertThrows(IllegalArgumentException.class,()->estimates.update(contractor.getId(),original.getId(),new MaterialEstimateRequest(project.getId(),List.of())));
+        assertEquals(new BigDecimal("1.00"),original.getTotalCost());
+        projects.markAwarded(project.getId());
+        assertThrows(IllegalArgumentException.class,()->estimates.update(contractor.getId(),original.getId(),change));
+    }
     @Test void linksOnlyLatestEstimateForSameProjectAndContractorAndRoundsEachLine() {
         var owner=user("customer");var contractor=user("contractor");var competitor=user("contractor");
         var project=projects.open(request(owner));var other=projects.open(request(owner));

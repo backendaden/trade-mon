@@ -15,6 +15,35 @@ let server;
 beforeEach(() => { window.localStorage.clear(); server = scheduleServer(); });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
+it('cancels a scheduled job, retains the job, and permits scheduling it again', async () => {
+  server.data().jobs = [job()];
+  vi.spyOn(window, 'confirm').mockReturnValue(true);
+  page('/schedule/new', user, { jobId: 1 });
+  await userEvent.click(await screen.findByRole('button', { name: 'Cancel Scheduled Job' }));
+  expect(window.confirm).toHaveBeenCalledWith('Cancel Scheduled Job? Only the schedule will be canceled. The project, accepted quote, and contract will be kept so you can schedule the job again.');
+  expect(await screen.findByText('Schedule canceled. The project, accepted quote, and contract are unchanged. The job can be scheduled again.')).toBeTruthy();
+  expect(server.data().jobs).toHaveLength(1);
+  expect(server.data().jobs[0].scheduledDate).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Cancel Scheduled Job' })).toBeNull();
+  fireEvent.change(screen.getByLabelText('Start date'), { target: { value: '2035-01-08' } });
+  await userEvent.click(screen.getByRole('button', { name: 'Save schedule' }));
+  expect(await screen.findByText('Job scheduled')).toBeTruthy();
+  expect(server.data().jobs[0].version).toBe(3);
+  window.confirm.mockRestore();
+});
+
+it('keeps a scheduled job visible when cancellation conflicts with another session', async () => {
+  server.data().jobs = [job()];
+  server.fail = call => call.path.endsWith('/cancel-schedule') ? 409 : null;
+  vi.spyOn(window, 'confirm').mockReturnValue(true);
+  page('/schedule/new', user, { jobId: 1 });
+  await userEvent.click(await screen.findByRole('button', { name: 'Cancel Scheduled Job' }));
+  expect(await screen.findByText('Server rejected this request.')).toBeTruthy();
+  expect(server.data().jobs[0].scheduledDate).toBe(todayISO());
+  expect(screen.getByRole('button', { name: 'Cancel Scheduled Job' })).toBeTruthy();
+  window.confirm.mockRestore();
+});
+
 function Welcome() {
   const { state } = useLocation();
   return <Link to="/availability" state={state}>Open availability</Link>;

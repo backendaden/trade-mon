@@ -78,39 +78,40 @@ quotes, contracts, favorites, ratings, material estimates, job status,
 scheduling, availability, work photos), all constraints, and the example data
 in `database/sample_data.sql` (see [Example data](#example-data)).
 
-**Start over with fresh example data** (deletes everything in `homeimprove`;
-stop the backend first so nothing is connected):
+For an existing database, do not rerun the fresh schema or seed scripts.
+Apply the additive schedule migration (keeps every existing row):
 
 ```bash
-psql -U postgres -c "DROP DATABASE IF EXISTS homeimprove"
-psql -U postgres -f database/schema.sql
+psql -U YOUR_LOCAL_DB_USER -d homeimprove -v ON_ERROR_STOP=1 -f database/add_schedule_cancellation.sql
 ```
 
-The example dates are relative to the day the script runs, so reloading it
-keeps the schedules and availability current.
-
-> The incremental `add_*.sql` scripts in `database/` are only for **upgrading an
-> existing** database that was created from an older version. A fresh install
-> does not need them. Version 4 adds no new tables or columns, so a Version 3
-> database works as it is; reload it only if you want the new example data.
+Older installations still need their applicable `add_*.sql` migrations first.
 
 To check an existing database for records that break the integrity rules
 (read-only, changes nothing): `psql -U postgres -d homeimprove -f database/check_v4_record_integrity.sql`.
 Every result should be empty.
 
-**Database credentials** are configured in
-`backend/src/main/resources/application.properties`. That file is git-ignored
-because it holds your password: copy `application.properties.example` to
-`application.properties` and fill in your password.
+**Database credentials are local to each developer.** PostgreSQL usernames,
+passwords, ports, and database names may differ. Use your own existing database
+account; do not change a teammate's password or assume everyone uses `postgres`.
 
-```
+If `backend/src/main/resources/application.properties` does not exist, copy
+`application.properties.example` to that path. Do not overwrite an existing local
+configuration. Set these values locally (placeholders below are not credentials):
+
+```properties
 spring.datasource.url=jdbc:postgresql://localhost:5432/homeimprove
-spring.datasource.username=postgres
-spring.datasource.password=postgres
+spring.datasource.username=YOUR_LOCAL_DB_USER
+spring.datasource.password=YOUR_LOCAL_DB_PASSWORD
 ```
 
-If your local `postgres` user has a different password, update it there (or set
-the `SPRING_DATASOURCE_PASSWORD` environment variable).
+Alternatively set `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, and
+`SPRING_DATASOURCE_PASSWORD` in your IDE's private run configuration or local
+environment before starting the backend. Environment values override the file.
+Use the same local username with `psql -U`; let psql prompt for the password.
+Keep credentials out of Git, screenshots, logs, and shared archives. Local
+`application.properties` remains git-ignored. This changes connection settings,
+not any PostgreSQL account's password.
 
 ### 2. Backend (API on :8080)
 
@@ -169,7 +170,7 @@ data to show every feature. **Every account's password is `testpass`.**
 | Customer | `james_k` | A deck job on hold, a direct quote waiting |
 | Customer | `priya_s` | A finished roof repair, an open water-heater project |
 | Contractor | `dave_plumbing` | Plumbing, 16057; two days off this week |
-| Contractor | `bergen_pipes` | Plumbing, 16127; **booked solid**, so matching filters them out |
+| Contractor | `bergen_pipes` | Plumbing, 16127; **fully scheduled**, so matching filters them out |
 | Contractor | `kellerelectric` | Electrical, 16057 |
 | Contractor | `brightwire` | Electrical, 16066; works Tue, Thu, Sat only |
 | Contractor | `vance_hvac` | HVAC, 16066 |
@@ -207,8 +208,8 @@ possible while they have accepted jobs or contracts).
 
 **As a contractor:** sign up (with trade, experience, optional credentials and
 up to 5 work photos), browse open projects in your trade, send, edit and
-withdraw quotes, build and delete material estimates, set weekly availability
-and days off (these feed matching), schedule jobs, update job status, and sign
+withdraw quotes, build, edit, and delete material estimates, set weekly availability
+and days off (these feed matching), schedule jobs, cancel scheduled jobs, update job status, and sign
 contracts.
 
 See `docs/VERSION_4_README.md` for what changed in Version 4 and how each
@@ -218,22 +219,28 @@ original requirement is covered, and `docs/MATCHING.md` for how matching works.
 
 ## Running the tests
 
-From `backend/` (requires PostgreSQL running and the `homeimprove` database to
-exist, because the tests load the full Spring context against the real
-database):
+Backend integration tests require a **disposable PostgreSQL database**, initialized
+with the schema and migrations. Never point tests at your development or shared
+database: some concurrency tests commit their fixtures. Set `TRADEMON_TEST_DB_URL`,
+`TRADEMON_TEST_DB_USER`, and `TRADEMON_TEST_DB_PASSWORD` to the disposable database.
+The default URL intentionally points to an unavailable port.
+Set `TRADEMON_DISPOSABLE_DB=true` to enable the integrity and committed-fixture
+tests as well; the complete suite should have no skipped tests.
 
-```bash
-# Windows
-.\mvnw.cmd test
-# bash
-./mvnw test
-```
+From `backend/`: `./mvnw test` (PowerShell: `.\mvnw.cmd test`).
+From `frontend/`: `npm ci`, `npm test`, `npm run lint`, and `npm run build`.
 
-Lint the frontend from `frontend/`:
-
-```bash
-npm run lint
-```
+Estimate edits reuse server-side validation and cent rounding, keep the estimate
+identity, and are allowed only for its contractor while the project is open.
+Select **Cancel Scheduled Job** on **Schedule a job** after selecting a scheduled
+job. Only the schedule is canceled; the project, accepted quote, and contract stay
+unchanged. Only its contractor may cancel; completed jobs are protected. Cancellation
+retains the scheduled job row, accepted quote, contract, and job history, releases its
+time slot, and increments the schedule version. Select the same job to schedule again.
+The API action is `POST /api/scheduled-jobs/{quoteId}/cancel-schedule`; the previous
+`/{quoteId}/cancel` route remains a compatibility alias with identical authorization.
+The renamed migration is idempotent: databases that already have the `cancelled`
+column remain compatible. No existing rows or historical notes are rewritten.
 
 ---
 
@@ -280,8 +287,7 @@ docs/             design, UX, matching and threat-model notes
   name outside any client control, and served only by database id. See below.
 
 This is coursework-stage code: it uses an in-memory session rather than a full
-Spring Security filter chain, and the checked-in datasource credentials are for
-local development only.
+Spring Security filter chain, and requires deployment-specific session/TLS configuration for production.
 
 ---
 
@@ -312,3 +318,19 @@ multipart request: the account JSON plus up to **5** image files.
 So a submitted picture ends up as a UUID-named file in
 `backend/uploads/work-photos/` plus one `work_photos` row pointing at it — and is
 shown to customers only through the id-based endpoint.
+
+
+### Photo persistence and restarts
+
+Project photo data is stored in PostgreSQL, not only in browser storage.
+Contractor photo metadata is in PostgreSQL and image bytes are in `app.uploads.dir`.
+Set `APP_UPLOADS_DIR` to a stable absolute directory in your local environment
+(or a persistent volume when deploying). Keep the same directory across restarts;
+back up both it and the database. The relative default resolves from the backend's
+working directory, so starting from another directory without this override can
+make existing files appear missing. Do not clear uploads during a rebuild.
+
+Photo writes use transactions and an owner lock. Failed transactions remove new
+files; deletion removes the file only after the database commit. A process crash
+between filesystem and database operations can still leave an unreferenced file;
+there is no destructive startup cleanup.

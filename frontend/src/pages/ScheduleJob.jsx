@@ -3,7 +3,7 @@ import { Link, useLocation } from 'react-router-dom';
 import AppShell from '../components/AppShell';
 import useScheduledJobs from '../hooks/useScheduledJobs';
 import useContractorAvailability from '../hooks/useContractorAvailability';
-import { checkSchedule, formatDate, formatTime, isValidISO, saveJob, statusInfo, todayISO } from '../js/jobs';
+import { cancelScheduledJob, checkSchedule, formatDate, formatTime, isValidISO, saveJob, statusInfo, todayISO } from '../js/jobs';
 import './Scheduling.css';
 
 function validateField(name, value) {
@@ -38,6 +38,7 @@ function ScheduleForm({ user, initialJobs, initialId, reloadJobs }) {
   const [errors, setErrors] = useState({});
   const [formError, setFormError] = useState('');
   const [done, setDone] = useState(null);
+  const [notice, setNotice] = useState('');
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
   const { availability, loading: availabilityLoading, error: availabilityError, reload } = useContractorAvailability(user);
@@ -55,6 +56,17 @@ function ScheduleForm({ user, initialJobs, initialId, reloadJobs }) {
     setStartTime(chosen?.startTime?.slice(0, 5) || '09:00');
     setEndTime(chosen?.endTime?.slice(0, 5) || '17:00');
     setDurationDays(String(chosen?.durationDays || 1));
+  };
+  const handleCancelScheduledJob = async () => {
+    if (savingRef.current || !job || !window.confirm('Cancel Scheduled Job? Only the schedule will be canceled. The project, accepted quote, and contract will be kept so you can schedule the job again.')) return;
+    savingRef.current = true; setSaving(true); setFormError(''); setNotice('');
+    try {
+      const saved = await cancelScheduledJob(job);
+      setJobs(previous => previous.map(item => item.id === saved.id ? saved : item));
+      setDate('');
+      setNotice('Schedule canceled. The project, accepted quote, and contract are unchanged. The job can be scheduled again.');
+    } catch (error) { setFormError(error.message); }
+    finally { savingRef.current = false; setSaving(false); }
   };
   const handleSubmit = async e => {
     e.preventDefault();
@@ -177,9 +189,11 @@ function ScheduleForm({ user, initialJobs, initialId, reloadJobs }) {
           {warnings.length > 0 && <div className="notice" role="alert"><strong>Resolve these conflicts before saving:</strong>
             <ul>{warnings.map(warning => <li key={warning}>{warning}</li>)}</ul>
             <Link to="/availability" state={{ user }}>Change your availability</Link></div>}
+          {notice && <p role="status">{notice}</p>}
           {formError && <p className="form-error" role="alert">{formError}</p>}
           <div className="actions actions-inline">
             <button type="submit" className="btn btn-primary">{saving ? 'Saving...' : 'Save schedule'}</button>
+            {job?.scheduledDate && <button type="button" className="btn btn-secondary" onClick={handleCancelScheduledJob}>Cancel Scheduled Job</button>}
             <button type="button" className="btn btn-secondary" onClick={reloadJobs}>Reload jobs</button>
           </div>
         </fieldset>

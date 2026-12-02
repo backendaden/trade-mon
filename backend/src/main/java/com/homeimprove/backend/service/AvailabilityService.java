@@ -21,10 +21,10 @@ import java.util.Set;
  *
  *   - weekly working days (contractor_availability),
  *   - days off and vacations (contractor_time_off),
- *   - jobs already booked (scheduled_jobs).
+ *   - jobs already scheduled (scheduled_jobs).
  *
  * A day counts as free when it is a working day, is not a day off and has no
- * booked job on it. A contractor who has never filled in their weekly days is
+ * scheduled job on it. A contractor who has never filled in their weekly days is
  * treated as working Monday to Friday, and the result says so.
  *
  * Matching uses this twice: contractors with no free day at all in the window
@@ -39,7 +39,7 @@ public class AvailabilityService {
 
     /** What the check found for one contractor. */
     public record Window(LocalDate start, int freeDays, int workingDays, LocalDate nextFreeDate, boolean scheduleSet) {
-        public boolean fullyBooked() {
+        public boolean fullyScheduled() {
             return freeDays == 0;
         }
     }
@@ -79,7 +79,7 @@ public class AvailabilityService {
 
     /** The counting itself, kept free of the database so it can be tested on its own. */
     static Window count(LocalDate start, Set<DayOfWeek> workingDays, Set<LocalDate> daysOff,
-                        List<ScheduledJobRepository.Reservation> booked, boolean scheduleSet) {
+                        List<ScheduledJobRepository.Reservation> scheduled, boolean scheduleSet) {
         int free = 0;
         int working = 0;
         LocalDate next = null;
@@ -89,7 +89,7 @@ public class AvailabilityService {
                 continue;
             }
             working++;
-            if (daysOff.contains(day) || isBooked(day, booked)) {
+            if (daysOff.contains(day) || isScheduled(day, scheduled)) {
                 continue;
             }
             free++;
@@ -100,8 +100,8 @@ public class AvailabilityService {
         return new Window(start, free, working, next, scheduleSet);
     }
 
-    private static boolean isBooked(LocalDate day, List<ScheduledJobRepository.Reservation> booked) {
-        for (ScheduledJobRepository.Reservation job : booked) {
+    private static boolean isScheduled(LocalDate day, List<ScheduledJobRepository.Reservation> scheduled) {
+        for (ScheduledJobRepository.Reservation job : scheduled) {
             if (!day.isBefore(job.scheduledDate()) && !day.isAfter(job.endDate())) {
                 return true;
             }

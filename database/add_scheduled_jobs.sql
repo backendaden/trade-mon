@@ -13,6 +13,7 @@ CREATE TABLE IF NOT EXISTS scheduled_jobs (
     end_time TIME NOT NULL,
     duration_minutes INTEGER GENERATED ALWAYS AS
         ((EXTRACT(EPOCH FROM (end_time - start_time)) / 60)::integer * duration_days) STORED,
+    cancelled BOOLEAN NOT NULL DEFAULT false,
     version BIGINT NOT NULL DEFAULT 1 CHECK (version > 0),
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),

@@ -73,7 +73,8 @@ public class UserController {
 
     @PostMapping("/login")
     public ResponseEntity<?> login(@RequestBody LoginRequest request, HttpServletRequest httpRequest) {
-        if (httpRequest.getSession(false) != null) httpRequest.getSession(false).invalidate();
+        if ("TradeMon".equals(httpRequest.getHeader("X-Requested-With")) && httpRequest.getSession(false) != null)
+            httpRequest.getSession(false).invalidate();
         try {
             Optional<UserResponse> user = accountService.login(request);
             if (user.isPresent()) {

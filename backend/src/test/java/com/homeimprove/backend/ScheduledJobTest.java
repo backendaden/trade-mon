@@ -82,6 +82,48 @@ class ScheduledJobTest {
             {"scheduledDate":"2035-01-08","startTime":"09:00","endTime":"12:00","durationDays":1,"version":%d}
             """.formatted(version);
     }
+    @Test void cancellationRetainsRecordsReleasesTimeAndCanBeScheduledAgain() throws Exception {
+        db.sql("""
+            INSERT INTO contracts (quote_id, contractor_id, customer_id, project_name, contractor_name,
+                customer_name, description, cost, start_date, end_date, terms, status)
+            VALUES (?, ?, ?, 'Repair', 'Contractor', 'Customer', 'Work', 100, ?, ?, 'Agreed', 'signed')
+            """).params(first,owner,customer,DAY,DAY).update();
+        String contractBefore=db.sql("SELECT row_to_json(c)::text FROM contracts c WHERE quote_id = ?")
+            .param(first).query(String.class).single();
+        var scheduled=save(first, DAY, "09:00", "12:00", 1, 0);
+        mvc.perform(as(other, post(BASE + "/" + first + "/cancel-schedule")).content("{\"version\":1}"))
+            .andExpect(status().isNotFound());
+        mvc.perform(post(BASE + "/" + first + "/cancel-schedule").contentType("application/json").content("{\"version\":1}"))
+            .andExpect(status().isForbidden());
+        mvc.perform(as(customer, post(BASE + "/" + first + "/cancel-schedule")).content("{\"version\":1}"))
+            .andExpect(status().isForbidden());
+        mvc.perform(as(owner, post(BASE + "/" + first + "/cancel-schedule")).content("{\"version\":1}"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.version").value(2));
+        var canceled=service.list(owner).stream().filter(j->j.id()==first).findFirst().orElseThrow();
+        // Existing clients retain the same behavior through the previous endpoint alias.
+        mvc.perform(as(owner, post(BASE + "/" + first + "/cancel")).content("{\"version\":2}"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.version").value(2));
+        assertNull(canceled.scheduledDate()); assertEquals(scheduled.status(),canceled.status());
+        assertEquals("accepted",db.sql("SELECT status FROM quotes WHERE id = ?").param(first).query(String.class).single());
+        assertEquals(1L,db.sql("SELECT count(*) FROM scheduled_jobs WHERE quote_id = ? AND cancelled").param(first).query(Long.class).single());
+        assertEquals(2L,db.sql("SELECT count(*) FROM job_status_updates WHERE quote_id = ?").param(first).query(Long.class).single());
+        assertEquals(contractBefore,db.sql("SELECT row_to_json(c)::text FROM contracts c WHERE quote_id = ?")
+            .param(first).query(String.class).single());
+        save(second, DAY, "09:00", "12:00", 1, 0); // Released the reservation.
+        assertThrows(ResponseStatusException.class,()->service.cancelScheduledJob(owner, first, 1L));
+        assertThrows(ResponseStatusException.class,()->save(first, DAY.plusDays(1), "09:00", "12:00", 1, 1));
+        var again=save(first, DAY.plusDays(1), "09:00", "12:00", 1, canceled.version());
+        assertEquals(3,again.version()); assertEquals(DAY.plusDays(1),again.scheduledDate());
+        statuses.update(owner,first,new JobStatusService.Change("completed","Done"));
+        assertThrows(ResponseStatusException.class,()->service.cancelScheduledJob(owner,first,again.version()));
+    }
+    @Test void headerlessLoginCannotInvalidateAnExistingSession() throws Exception {
+        var session=new MockHttpSession(); session.setAttribute("userId",owner);
+        mvc.perform(post("/api/users/login").session(session).contentType("application/json")
+            .content("{\"login\":\"nonexistent\",\"password\":\"wrong\"}"))
+            .andExpect(status().isUnauthorized());
+        assertFalse(session.isInvalid()); assertEquals(owner,session.getAttribute("userId"));
+    }
     @Test void availabilityChangesReportEveryAffectedProjectAndPreserveAllRecords() throws Exception {
         var a = save(first, DAY, "09:00", "12:00", 3, 0);
         var b = save(second, DAY, "13:00", "16:00", 3, 0);
@@ -158,10 +200,10 @@ class ScheduledJobTest {
     @ParameterizedTest
     @ValueSource(booleans = {false, true})
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
-    void simultaneousBookingAndAvailabilityChangeCannotBothCommit(boolean dayOff) throws Exception {
+    void simultaneousSchedulingAndAvailabilityChangeCannotBothCommit(boolean dayOff) throws Exception {
         var ready = new CountDownLatch(2); var go = new CountDownLatch(1);
         try (var pool = Executors.newFixedThreadPool(2)) {
-            Callable<Integer> booking = () -> {
+            Callable<Integer> scheduling = () -> {
                 ready.countDown(); assertTrue(go.await(10, TimeUnit.SECONDS));
                 try { save(first, DAY, "09:00", "12:00", 1, 0); return 200; }
                 catch (ResponseStatusException e) { return e.getStatusCode().value(); }
@@ -175,13 +217,13 @@ class ScheduledJobTest {
                     return 200;
                 } catch (ResponseStatusException e) { return e.getStatusCode().value(); }
             };
-            var bookingResult = pool.submit(booking); var editResult = pool.submit(edit);
+            var schedulingResult = pool.submit(scheduling); var editResult = pool.submit(edit);
             assertTrue(ready.await(10, TimeUnit.SECONDS)); go.countDown();
-            var outcomes = List.of(bookingResult.get(20, TimeUnit.SECONDS), editResult.get(20, TimeUnit.SECONDS));
+            var outcomes = List.of(schedulingResult.get(20, TimeUnit.SECONDS), editResult.get(20, TimeUnit.SECONDS));
             assertEquals(List.of(200, 409), outcomes.stream().sorted().toList());
-            boolean booked = service.list(owner).stream().anyMatch(j -> j.version() > 0);
-            if (dayOff) assertEquals(!booked, !availability.listTimeOff(owner).isEmpty());
-            else assertEquals(booked ? LocalTime.of(8, 0) : LocalTime.of(13, 0),
+            boolean scheduled = service.list(owner).stream().anyMatch(j -> j.version() > 0);
+            if (dayOff) assertEquals(!scheduled, !availability.listTimeOff(owner).isEmpty());
+            else assertEquals(scheduled ? LocalTime.of(8, 0) : LocalTime.of(13, 0),
                 availability.getAvailability(owner, "mon").startTime());
         } finally {
             db.sql("DELETE FROM scheduled_jobs WHERE contractor_id = ?").param(owner).update();

@@ -18,8 +18,8 @@ import java.util.Map;
 /**
  * REST endpoints for job scheduling (/api/scheduled-jobs).
  * <ul>
- *   <li>GET: the logged-in customer's or contractor's accepted jobs and when they are booked</li>
- *   <li>PUT /{quoteId}: the contractor books or moves a job (checked against working hours, days off and other jobs)</li>
+ *   <li>GET: the logged-in customer's or contractor's accepted jobs and when they are scheduled</li>
+ *   <li>PUT /{quoteId}: the contractor schedules or moves a job (checked against working hours, days off and other jobs)</li>
  * </ul>
  */
 @RestController
@@ -53,6 +53,16 @@ public class ScheduledJobController {
     public ResponseEntity<?> save(@PathVariable long quoteId, @RequestBody ScheduleJobRequest body,
                                    HttpServletRequest request) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(service.save(writer(request), quoteId, body));
+    }
+
+    // Keep the previous route as an alias for clients already using it.
+    public record CancelScheduleRequest(Long version) {}
+
+    @PostMapping(value = {"/{quoteId}/cancel-schedule", "/{quoteId}/cancel"}, consumes = "application/json")
+    public ResponseEntity<?> cancelScheduledJob(@PathVariable long quoteId, @RequestBody CancelScheduleRequest body,
+                                    HttpServletRequest request) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+            .body(service.cancelScheduledJob(writer(request), quoteId, body.version()));
     }
 
     @ExceptionHandler(IllegalArgumentException.class)

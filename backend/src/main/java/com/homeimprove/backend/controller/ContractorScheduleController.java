@@ -24,7 +24,7 @@ import java.util.Map;
  *   <li>/availability and /availability/{day}: weekly working days and hours</li>
  *   <li>/time-off and /time-off/{date}: days off and vacations</li>
  * </ul>
- * Changes that would clash with an already booked job are refused with 409. Matching
+ * Changes that would clash with an already scheduled job are refused with 409. Matching
  * reads the same data to filter and score contractors by availability.
  */
 @RestController

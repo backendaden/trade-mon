@@ -110,7 +110,7 @@ public class MatchController {
         meaning.put("rating", "Average stars, pulled toward 3.0 until a contractor has several reviews.");
         meaning.put("trackRecord", "Quotes accepted on TRADE-MON; " + MatchScorer.TRACK_RECORD_CAP_JOBS + " or more is full marks.");
         meaning.put("availability", "Free working days in the two weeks from your start date; "
-                + MatchScorer.AVAILABILITY_CAP_DAYS + " or more is full marks. Fully booked contractors are left out.");
+                + MatchScorer.AVAILABILITY_CAP_DAYS + " or more is full marks. Fully scheduled contractors are left out.");
         body.put("meaning", meaning);
         body.put("importance", MatchWeights.defaults().importanceMap());
         body.put("pointsPerImportance", MatchWeights.POINTS_PER_IMPORTANCE);
