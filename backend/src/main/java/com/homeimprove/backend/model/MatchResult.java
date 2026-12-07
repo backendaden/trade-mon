@@ -126,4 +126,13 @@ public class MatchResult {
 
     public boolean isAvailabilitySet() { return availabilitySet; }
     public void setAvailabilitySet(boolean availabilitySet) { this.availabilitySet = availabilitySet; }
+
+    /** Claude's 0-100 review of the work photos; null when not rated (scored as a neutral 50). */
+    private Integer workmanshipScore;
+    private String workmanshipNotes;
+
+    public Integer getWorkmanshipScore() { return workmanshipScore; }
+    public void setWorkmanshipScore(Integer workmanshipScore) { this.workmanshipScore = workmanshipScore; }
+    public String getWorkmanshipNotes() { return workmanshipNotes; }
+    public void setWorkmanshipNotes(String workmanshipNotes) { this.workmanshipNotes = workmanshipNotes; }
 }

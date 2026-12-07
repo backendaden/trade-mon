@@ -27,7 +27,7 @@ import java.util.Map;
  *
  *   GET /api/match                         plain ranked list (kept for older pages)
  *   GET /api/match/run                     full run: pipeline steps, weights and ranked results
- *                                          (wDistance..wAvailability 0-100, or importance=d,s,e,r,t,a 0-5; start=yyyy-MM-dd)
+ *                                          (wDistance..wWorkmanship 0-100, or importance=d,s,e,r,t,a,w 0-5; start=yyyy-MM-dd)
  *   GET /api/match/weights                 the default weights and what each criterion means
  *   GET /api/match/history                 the logged-in user's past runs
  *   GET /api/match/history/{id}/export     one run as a CSV download
@@ -76,14 +76,15 @@ public class MatchController {
             @RequestParam(required = false) Double wRating,
             @RequestParam(required = false) Double wTrack,
             @RequestParam(required = false) Double wAvailability,
+            @RequestParam(required = false) Double wWorkmanship,
             @RequestParam(required = false) String importance,
             @RequestParam(required = false) java.time.LocalDate start,
             HttpServletRequest request) {
         throttle(request);
-        // Either six 0-100 weights (the sliders) or six 0-5 importance ratings, e.g. importance=5,3,3,4,1,2
+        // Either 0-100 weights (the sliders) or 0-5 importance ratings, e.g. importance=5,3,3,4,1,2,2
         MatchWeights weights = importance != null
                 ? parseImportance(importance)
-                : MatchWeights.fromOptional(wDistance, wSkills, wExperience, wRating, wTrack, wAvailability);
+                : MatchWeights.fromOptional(wDistance, wSkills, wExperience, wRating, wTrack, wAvailability, wWorkmanship);
         MatchRun run = matchingService.run(new MatchQuery(trade, zip, description, weights, radius, sort, start));
 
         Long userId = SessionAuthentication.userId(request);
@@ -111,6 +112,8 @@ public class MatchController {
         meaning.put("trackRecord", "Quotes accepted on TRADE-MON; " + MatchScorer.TRACK_RECORD_CAP_JOBS + " or more is full marks.");
         meaning.put("availability", "Free working days in the two weeks from your start date; "
                 + MatchScorer.AVAILABILITY_CAP_DAYS + " or more is full marks. Fully scheduled contractors are left out.");
+        meaning.put("workmanship", "An AI review of the contractor's work photos (paint edges, tile alignment, gaps and seams, "
+                + "finish); contractors without rated photos count as " + (int) MatchScorer.UNRATED_WORKMANSHIP + ".");
         body.put("meaning", meaning);
         body.put("importance", MatchWeights.defaults().importanceMap());
         body.put("pointsPerImportance", MatchWeights.POINTS_PER_IMPORTANCE);
@@ -156,21 +159,26 @@ public class MatchController {
         return ResponseEntity.ok().contentType(MediaType.parseMediaType("text/plain; charset=UTF-8")).body(text);
     }
 
-    /** "5,3,3,4,1,2" in the order distance, skills, experience, rating, track record, availability. */
+    /**
+     * "5,3,3,4,1,2,2" in the order distance, skills, experience, rating, track record, availability,
+     * workmanship. Six ratings (from before workmanship) are still accepted.
+     */
     static MatchWeights parseImportance(String text) {
         String[] parts = text.split(",");
-        if (parts.length != MatchWeights.KEYS.size()) {
-            throw new IllegalArgumentException("Give six importance ratings from 0 to 5, separated by commas.");
+        if (parts.length != MatchWeights.KEYS.size() && parts.length != MatchWeights.KEYS.size() - 1) {
+            throw new IllegalArgumentException("Give seven importance ratings from 0 to 5, separated by commas.");
         }
         int[] levels = new int[parts.length];
         for (int i = 0; i < parts.length; i++) {
             try {
                 levels[i] = Integer.parseInt(parts[i].trim());
             } catch (NumberFormatException e) {
-                throw new IllegalArgumentException("Give six importance ratings from 0 to 5, separated by commas.");
+                throw new IllegalArgumentException("Give seven importance ratings from 0 to 5, separated by commas.");
             }
         }
-        return MatchWeights.fromImportance(levels[0], levels[1], levels[2], levels[3], levels[4], levels[5]);
+        return levels.length == 6
+                ? MatchWeights.fromImportance(levels[0], levels[1], levels[2], levels[3], levels[4], levels[5])
+                : MatchWeights.fromImportance(levels[0], levels[1], levels[2], levels[3], levels[4], levels[5], levels[6]);
     }
 
     private void throttle(HttpServletRequest request) {

@@ -31,6 +31,110 @@ function validateField(name, value) {
   }
 }
 
+/**
+ * One set of project photos: drop zone, file picker and thumbnails. Photos are
+ * resized in the browser and kept in the parent's state until the project is saved.
+ */
+function PhotoPicker({ id, title, hint, photos, onChange, onBusy }) {
+  const [dragging, setDragging] = useState(false);
+  const [processing, setProcessing] = useState(false);
+  const [photoError, setPhotoError] = useState('');
+
+  const addFiles = async (fileList) => {
+    const files = Array.from(fileList || []);
+    if (files.length === 0) return;
+
+    const problems = [];
+    const room = MAX_PHOTOS - photos.length;
+    if (room <= 0) {
+      setPhotoError(`You can add up to ${MAX_PHOTOS} photos here. Remove one to add another.`);
+      return;
+    }
+    if (files.length > room) {
+      problems.push(`Only ${MAX_PHOTOS} photos fit, so the extra ones were skipped.`);
+    }
+
+    const usable = [];
+    files.slice(0, room).forEach((file) => {
+      const problem = checkPhotoFile(file);
+      if (problem) problems.push(problem);
+      else usable.push(file);
+    });
+
+    setProcessing(true);
+    onBusy(true);
+    const added = [];
+    for (const [index, file] of usable.entries()) {
+      try {
+        const src = await shrinkPhoto(file);
+        added.push({ id: `${id}-${Date.now()}-${index}`, name: file.name, src });
+      } catch (error) {
+        problems.push(error.message);
+      }
+    }
+    setProcessing(false);
+    onBusy(false);
+
+    if (added.length > 0) onChange((previous) => [...previous, ...added]);
+    setPhotoError(problems.join(' '));
+  };
+
+  const removePhoto = (photoId) => {
+    onChange((previous) => previous.filter((photo) => photo.id !== photoId));
+    setPhotoError('');
+  };
+
+  return (
+    <div className="field">
+      <p className="section-label" id={`${id}-label`}>{title}</p>
+      <p className="field-hint">{hint}</p>
+      <div
+        className={`dropzone${dragging ? ' is-dragging' : ''}`}
+        onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
+        onDragLeave={() => setDragging(false)}
+        onDrop={(e) => { e.preventDefault(); setDragging(false); addFiles(e.dataTransfer.files); }}
+      >
+        <input
+          id={id}
+          className="photo-input"
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          multiple
+          aria-labelledby={`${id}-label`}
+          onChange={(e) => { addFiles(e.target.files); e.target.value = ''; }}
+        />
+        <p>{processing ? 'Preparing photos...' : 'Drag photos here, or'}</p>
+        <label className="btn btn-secondary btn-small photo-choose" htmlFor={id}>
+          Choose photos
+        </label>
+        <p className="muted">
+          JPG, PNG or WebP. Up to {MAX_PHOTOS} photos. {photos.length} of {MAX_PHOTOS} added.
+        </p>
+      </div>
+
+      {photoError && <p className="field-error" role="alert">{photoError}</p>}
+
+      {photos.length > 0 && (
+        <ul className="photo-grid">
+          {photos.map((photo) => (
+            <li className="photo-thumb" key={photo.id}>
+              <img src={photo.src} alt={`${title.replace(" (optional)", "")}: ${photo.name}`} />
+              <button
+                type="button"
+                className="photo-remove"
+                aria-label={`Remove ${photo.name}`}
+                onClick={() => removePhoto(photo.id)}
+              >
+                &times;
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 function NewProject() {
   const { state } = useLocation();
   const navigate = useNavigate();
@@ -40,13 +144,16 @@ function NewProject() {
   const [description, setDescription] = useState('');
   const [location, setLocation] = useState(user?.serviceArea || '');
   const [photos, setPhotos] = useState([]);
+  const [goalPhotos, setGoalPhotos] = useState([]);
   const [errors, setErrors] = useState({});
   const [formError, setFormError] = useState('');
-  const [photoError, setPhotoError] = useState('');
-  const [dragging, setDragging] = useState(false);
-  const [processing, setProcessing] = useState(false);
+  const [busy, setBusy] = useState({});
+  const processing = Object.values(busy).some(Boolean);
   const [saving, setSaving] = useState(false);
   const [created, setCreated] = useState(null);
+  const [suggesting, setSuggesting] = useState(false);
+  const [suggestion, setSuggestion] = useState(null);
+  const [suggestError, setSuggestError] = useState('');
 
   if (!user || user.role !== 'customer') {
     return (
@@ -70,73 +177,48 @@ function NewProject() {
     if (errors[name]) setErrors((previous) => ({ ...previous, [name]: '' }));
   };
 
-  const addFiles = async (fileList) => {
-    const files = Array.from(fileList || []);
-    if (files.length === 0) return;
-
-    const problems = [];
-    const room = MAX_PHOTOS - photos.length;
-    if (room <= 0) {
-      setPhotoError(`You can add up to ${MAX_PHOTOS} photos. Remove one to add another.`);
-      return;
-    }
-    if (files.length > room) {
-      problems.push(`Only ${MAX_PHOTOS} photos fit, so the extra ones were skipped.`);
-    }
-
-    const usable = [];
-    files.slice(0, room).forEach((file) => {
-      const problem = checkPhotoFile(file);
-      if (problem) problems.push(problem);
-      else usable.push(file);
-    });
-
-    setProcessing(true);
-    const added = [];
-    for (const [index, file] of usable.entries()) {
-      try {
-        const src = await shrinkPhoto(file);
-        added.push({ id: `${Date.now()}-${index}`, name: file.name, src });
-      } catch (error) {
-        problems.push(error.message);
+  // Claude reads the photos and suggests the trade and a description; the customer confirms or corrects both.
+  const suggestFromPhotos = async () => {
+    setSuggestError('');
+    setSuggesting(true);
+    try {
+      const response = await fetch(`${API_BASE}/api/project-requests/suggest`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'TradeMon' },
+        body: JSON.stringify({
+          photos: photos.map(photo => photo.src),
+          inspirationPhotos: goalPhotos.map(photo => photo.src),
+          description: description.trim(),
+        }),
+      });
+      const body = await response.json();
+      if (!response.ok) {
+        setSuggestError(body.message || 'No suggestion right now. Pick the trade yourself.');
+        return;
       }
+      if (TRADES.includes(body.trade)) setTrade(body.trade);
+      if (description.trim() === '' && body.summary) {
+        setDescription(body.summary);
+        clearError('description');
+      }
+      setSuggestion(body);
+    } catch {
+      setSuggestError('Could not reach the server. Pick the trade yourself.');
+    } finally {
+      setSuggesting(false);
     }
-    setProcessing(false);
-
-    if (added.length > 0) setPhotos((previous) => [...previous, ...added]);
-    setPhotoError(problems.join(' '));
-  };
-
-  const handleFileInput = (e) => {
-    addFiles(e.target.files);
-    e.target.value = '';
-  };
-
-  const handleDragOver = (e) => {
-    e.preventDefault();
-    setDragging(true);
-  };
-
-  const handleDragLeave = () => setDragging(false);
-
-  const handleDrop = (e) => {
-    e.preventDefault();
-    setDragging(false);
-    addFiles(e.dataTransfer.files);
-  };
-
-  const removePhoto = (id) => {
-    setPhotos((previous) => previous.filter((photo) => photo.id !== id));
-    setPhotoError('');
   };
 
   const startAnother = () => {
+    setSuggestion(null);
+    setSuggestError('');
     setCreated(null);
     setDescription('');
     setPhotos([]);
+    setGoalPhotos([]);
     setErrors({});
     setFormError('');
-    setPhotoError('');
   };
 
   const handleSubmit = async (e) => {
@@ -166,6 +248,7 @@ function NewProject() {
           description: description.trim(),
           location: location.trim(),
           photos: photos.map(photo => photo.src),
+          inspirationPhotos: goalPhotos.map(photo => photo.src),
         }),
       });
       const body = await response.json();
@@ -176,7 +259,7 @@ function NewProject() {
       }
 
       const photosSaved = true; // The project and photos commit together in PostgreSQL.
-      setCreated({ project: body, photos, photosSaved });
+      setCreated({ project: body, photos, goalPhotos, photosSaved });
     } catch {
       setFormError('Could not reach the server. Check the backend connection and try again.');
     } finally {
@@ -207,19 +290,26 @@ function NewProject() {
             <div className="confirm-row"><dt>Work</dt><dd className="prewrap">{project.description}</dd></div>
             <div className="confirm-row">
               <dt>Photos</dt>
-              <dd>{created.photos.length === 0 ? 'None added' : `${created.photos.length} attached`}</dd>
+              <dd>
+                {created.photos.length} of the space now, {created.goalPhotos.length} of how you want it to look
+              </dd>
             </div>
           </dl>
 
-          {created.photos.length > 0 && (
-            <ul className="photo-grid">
-              {created.photos.map((photo) => (
-                <li className="photo-thumb" key={photo.id}>
-                  <img src={photo.src} alt={`Project photo: ${photo.name}`} />
-                </li>
-              ))}
-            </ul>
-          )}
+          {[['The space now', created.photos], ['How you want it to look', created.goalPhotos]]
+            .filter(([, set]) => set.length > 0)
+            .map(([heading, set]) => (
+              <div key={heading}>
+                <p className="section-label">{heading}</p>
+                <ul className="photo-grid">
+                  {set.map((photo) => (
+                    <li className="photo-thumb" key={photo.id}>
+                      <img src={photo.src} alt={`${heading}: ${photo.name}`} />
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
 
           {!created.photosSaved && (
             <p className="form-error" role="alert">
@@ -269,6 +359,9 @@ function NewProject() {
                 <option key={t} value={t}>{t}</option>
               ))}
             </select>
+            {suggestion?.trade === trade && (
+              <p className="field-hint">Suggested from your photos. Change it if it is wrong.</p>
+            )}
           </div>
 
           <div className="field">
@@ -312,50 +405,45 @@ function NewProject() {
             )}
           </div>
 
+          <PhotoPicker
+            id="project-photos"
+            title="Photos of the space now (optional)"
+            hint="Show what is there today, including anything broken or worn."
+            photos={photos}
+            onChange={setPhotos}
+            onBusy={(value) => setBusy((previous) => ({ ...previous, now: value }))}
+          />
+
+          <PhotoPicker
+            id="inspiration-photos"
+            title="Photos of how you want it to look (optional)"
+            hint="Example photos of the finish, style or result you want, from anywhere."
+            photos={goalPhotos}
+            onChange={setGoalPhotos}
+            onBusy={(value) => setBusy((previous) => ({ ...previous, goal: value }))}
+          />
+
           <div className="field">
-            <p className="section-label" id="photos-label">Photos (optional)</p>
-            <div
-              className={`dropzone${dragging ? ' is-dragging' : ''}`}
-              onDragOver={handleDragOver}
-              onDragLeave={handleDragLeave}
-              onDrop={handleDrop}
-            >
-              <input
-                id="project-photos"
-                className="photo-input"
-                type="file"
-                accept="image/jpeg,image/png,image/webp"
-                multiple
-                aria-labelledby="photos-label"
-                onChange={handleFileInput}
-              />
-              <p>{processing ? 'Preparing photos...' : 'Drag photos here, or'}</p>
-              <label className="btn btn-secondary btn-small photo-choose" htmlFor="project-photos">
-                Choose photos
-              </label>
-              <p className="muted">
-                JPG, PNG or WebP. Up to {MAX_PHOTOS} photos. {photos.length} of {MAX_PHOTOS} added.
+            {photos.length + goalPhotos.length > 0 && (
+              <button
+                type="button"
+                className="btn btn-secondary btn-small"
+                onClick={suggestFromPhotos}
+                disabled={suggesting || processing}
+              >
+                {suggesting ? 'Reading your photos...' : 'Suggest trade and details from photos'}
+              </button>
+            )}
+            {suggestError && <p className="field-error" role="alert">{suggestError}</p>}
+            {suggestion && (
+              <p className="notice" role="status">
+                Looks like: <strong>{suggestion.projectType || 'a home project'}</strong>
+                {suggestion.scope ? ` (${suggestion.scope.toLowerCase()} job)` : ''}.{' '}
+                {suggestion.trade
+                  ? `We set the trade to ${suggestion.trade}`
+                  : 'It does not clearly fit one of our trades, so pick one'}
+                {' '}and filled in what we could. Check the trade and description before saving.
               </p>
-            </div>
-
-            {photoError && <p className="field-error" role="alert">{photoError}</p>}
-
-            {photos.length > 0 && (
-              <ul className="photo-grid">
-                {photos.map((photo) => (
-                  <li className="photo-thumb" key={photo.id}>
-                    <img src={photo.src} alt={`Project photo: ${photo.name}`} />
-                    <button
-                      type="button"
-                      className="photo-remove"
-                      aria-label={`Remove ${photo.name}`}
-                      onClick={() => removePhoto(photo.id)}
-                    >
-                      &times;
-                    </button>
-                  </li>
-                ))}
-              </ul>
             )}
           </div>
 

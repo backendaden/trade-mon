@@ -6,6 +6,11 @@ public class ProjectRequestRequest {
     public java.util.List<String> getPhotos() { return photos; }
     public void setPhotos(java.util.List<String> photos) { this.photos = photos; }
 
+    /** "How I want it to look" photos; photos are the space as it is now. */
+    private java.util.List<String> inspirationPhotos = new java.util.ArrayList<>();
+    public java.util.List<String> getInspirationPhotos() { return inspirationPhotos; }
+    public void setInspirationPhotos(java.util.List<String> inspirationPhotos) { this.inspirationPhotos = inspirationPhotos; }
+
 
     private Long customerId;
     private String trade;

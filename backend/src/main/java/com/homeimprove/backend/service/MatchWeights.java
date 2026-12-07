@@ -7,8 +7,8 @@ import java.util.Map;
 /**
  * How much each part of a match counts.
  *
- * The six parts are distance, skills, experience, rating, track record and
- * availability. Each one is set on its own, from 0 to 100, and moving one never
+ * The seven parts are distance, skills, experience, rating, track record,
+ * availability and workmanship. Each one is set on its own, from 0 to 100, and moving one never
  * changes the others: the customer's numbers are kept exactly as they were
  * sent ({@link #asMap()} on the requested weights). Only when the final score
  * is worked out are they turned into shares of 100 ({@link #normalized()}),
@@ -21,31 +21,45 @@ import java.util.Map;
  * against, so the skills share is spread over the other five ({@link #withoutSkills()}).
  */
 public record MatchWeights(double distance, double skills, double experience, double rating, double trackRecord,
-                           double availability) {
+                           double availability, double workmanship) {
 
     public static final List<String> KEYS =
-            List.of("distance", "skills", "experience", "rating", "trackRecord", "availability");
+            List.of("distance", "skills", "experience", "rating", "trackRecord", "availability", "workmanship");
 
     /** Weight that one step of the 1 to 5 importance rating is worth. */
     public static final int POINTS_PER_IMPORTANCE = 20;
 
+    /** The six-part form used before workmanship was added: workmanship does not count. */
+    public MatchWeights(double distance, double skills, double experience, double rating, double trackRecord,
+                        double availability) {
+        this(distance, skills, experience, rating, trackRecord, availability, 0);
+    }
+
     /** The five-part form used before availability was added: availability does not count. */
     public MatchWeights(double distance, double skills, double experience, double rating, double trackRecord) {
-        this(distance, skills, experience, rating, trackRecord, 0);
+        this(distance, skills, experience, rating, trackRecord, 0, 0);
     }
 
     /**
-     * Importance 3, 2, 2, 2, 1, 2: distance first, track record least. As
-     * shares of the score that is 25%, 16.7%, 16.7%, 16.7%, 8.3% and 16.7%.
+     * Importance 3, 2, 2, 2, 1, 2, 2: distance first, track record least. As
+     * shares of the score that is 21.4%, 14.3% each for skills, experience,
+     * reviews, availability and workmanship, and 7.1% for track record.
      */
     public static MatchWeights defaults() {
-        return new MatchWeights(60, 40, 40, 40, 20, 40);
+        return new MatchWeights(60, 40, 40, 40, 20, 40, 40);
+    }
+
+    /** Six ratings from before workmanship was added: workmanship keeps its default importance. */
+    public static MatchWeights fromImportance(int distance, int skills, int experience, int rating,
+                                              int trackRecord, int availability) {
+        return fromImportance(distance, skills, experience, rating, trackRecord, availability,
+                importanceOf(defaults().workmanship));
     }
 
     /** Builds weights from 0 to 5 importance ratings (0 means "ignore"). */
     public static MatchWeights fromImportance(int distance, int skills, int experience, int rating,
-                                              int trackRecord, int availability) {
-        int[] levels = {distance, skills, experience, rating, trackRecord, availability};
+                                              int trackRecord, int availability, int workmanship) {
+        int[] levels = {distance, skills, experience, rating, trackRecord, availability, workmanship};
         for (int level : levels) {
             if (level < 0 || level > 5) {
                 throw new IllegalArgumentException("Each importance rating must be from 0 to 5.");
@@ -53,7 +67,7 @@ public record MatchWeights(double distance, double skills, double experience, do
         }
         int p = POINTS_PER_IMPORTANCE;
         return new MatchWeights(distance * p, skills * p, experience * p, rating * p, trackRecord * p,
-                availability * p);
+                availability * p, workmanship * p);
     }
 
     /** The 1 to 5 importance a weight corresponds to (0 when it is switched off). */
@@ -93,18 +107,19 @@ public record MatchWeights(double distance, double skills, double experience, do
         }
         double scale = 100.0 / total;
         return new MatchWeights(distance * scale, skills * scale, experience * scale,
-                rating * scale, trackRecord * scale, availability * scale);
+                rating * scale, trackRecord * scale, availability * scale, workmanship * scale);
     }
 
     /** Drops the skills share and rescales the rest, for searches with no description. */
     public MatchWeights withoutSkills() {
-        MatchWeights rest = new MatchWeights(distance, 0, experience, rating, trackRecord, availability);
-        return rest.total() <= 0 ? new MatchWeights(100, 0, 0, 0, 0, 0) : rest.normalized();
+        MatchWeights rest = new MatchWeights(distance, 0, experience, rating, trackRecord, availability, workmanship);
+        return rest.total() <= 0 ? new MatchWeights(100, 0, 0, 0, 0, 0, 0) : rest.normalized();
     }
 
     /** Replaces any weight that was not given (null) with its default. */
     public static MatchWeights fromOptional(Double distance, Double skills, Double experience,
-                                            Double rating, Double trackRecord, Double availability) {
+                                            Double rating, Double trackRecord, Double availability,
+                                            Double workmanship) {
         MatchWeights d = defaults();
         return new MatchWeights(
                 distance == null ? d.distance : distance,
@@ -112,17 +127,24 @@ public record MatchWeights(double distance, double skills, double experience, do
                 experience == null ? d.experience : experience,
                 rating == null ? d.rating : rating,
                 trackRecord == null ? d.trackRecord : trackRecord,
-                availability == null ? d.availability : availability);
+                availability == null ? d.availability : availability,
+                workmanship == null ? d.workmanship : workmanship);
+    }
+
+    /** Callers that do not know about workmanship get its default weight. */
+    public static MatchWeights fromOptional(Double distance, Double skills, Double experience,
+                                            Double rating, Double trackRecord, Double availability) {
+        return fromOptional(distance, skills, experience, rating, trackRecord, availability, null);
     }
 
     /** Older callers that do not know about availability get its default weight. */
     public static MatchWeights fromOptional(Double distance, Double skills, Double experience,
                                             Double rating, Double trackRecord) {
-        return fromOptional(distance, skills, experience, rating, trackRecord, null);
+        return fromOptional(distance, skills, experience, rating, trackRecord, null, null);
     }
 
     public double[] toArray() {
-        return new double[] {distance, skills, experience, rating, trackRecord, availability};
+        return new double[] {distance, skills, experience, rating, trackRecord, availability, workmanship};
     }
 
     public Map<String, Double> asMap() {

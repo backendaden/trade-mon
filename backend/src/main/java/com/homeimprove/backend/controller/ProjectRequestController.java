@@ -4,6 +4,7 @@ import com.homeimprove.backend.model.ProjectRequestRequest;
 import com.homeimprove.backend.model.ProjectRequestResponse;
 import com.homeimprove.backend.service.MatchingService;
 import com.homeimprove.backend.service.ProjectRequestService;
+import com.homeimprove.backend.service.ProjectSuggestionService;
 import com.homeimprove.backend.service.QuoteService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -15,6 +16,7 @@ import java.util.Optional;
  * REST endpoints for project requests (/api/project-requests).
  * <ul>
  *   <li>POST: a customer posts a project</li>
+ *   <li>POST /suggest: Claude suggests trade, project type and scope from the photos (customer confirms)</li>
  *   <li>GET ?customerId= / ?openForContractorId=: my projects, or open projects in my trade</li>
  *   <li>GET /{id}: one project</li>
  *   <li>PUT /{id} and DELETE /{id}: the owner edits or deletes an open project</li>
@@ -31,13 +33,16 @@ public class ProjectRequestController {
     private final ProjectRequestService projectRequestService;
     private final MatchingService matchingService;
     private final QuoteService quoteService;
+    private final ProjectSuggestionService projectSuggestionService;
 
     public ProjectRequestController(ProjectRequestService projectRequestService,
                                     MatchingService matchingService,
-                                    QuoteService quoteService) {
+                                    QuoteService quoteService,
+                                    ProjectSuggestionService projectSuggestionService) {
         this.projectRequestService = projectRequestService;
         this.matchingService = matchingService;
         this.quoteService = quoteService;
+        this.projectSuggestionService = projectSuggestionService;
     }
 
     @CrossOrigin(origins = "${app.cors.allowed-origin:http://localhost:5173}", allowCredentials = "true")
@@ -47,6 +52,29 @@ public class ProjectRequestController {
         Long userId = SessionAuthentication.userId(request);
         try { return ResponseEntity.ok(projectRequestService.importPhotos(id, userId, photos)); }
         catch (IllegalArgumentException e) { return ResponseEntity.badRequest().body(Map.of("message", e.getMessage())); }
+    }
+
+    /** Suggests the trade, project type and scope from the customer's photos, before the project is saved. */
+    @PostMapping(value = "/suggest", consumes = "application/json", headers = "X-Requested-With=TradeMon")
+    public ResponseEntity<?> suggest(@RequestBody SuggestionRequest body,
+                                     jakarta.servlet.http.HttpServletRequest request) {
+        Long userId = SessionAuthentication.userId(request);
+        if (userId == null) {
+            return ResponseEntity.status(401).body(Map.of("message", "Log in to get suggestions."));
+        }
+        try {
+            return ResponseEntity.ok(projectSuggestionService.suggest(userId, body.photos(), body.inspirationPhotos(), body.description()));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+        } catch (SecurityException e) {
+            return ResponseEntity.status(403).body(Map.of("message", e.getMessage()));
+        } catch (IllegalStateException e) {
+            return ResponseEntity.status(503).body(Map.of("message", e.getMessage()));
+        }
+    }
+
+    public record SuggestionRequest(java.util.List<String> photos, java.util.List<String> inspirationPhotos,
+                                    String description) {
     }
 
     @PostMapping(headers = "X-Requested-With=TradeMon")

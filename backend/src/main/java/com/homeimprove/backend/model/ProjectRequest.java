@@ -39,6 +39,15 @@ public class ProjectRequest {
     public java.util.List<String> getPhotos() { return photos; }
     public void setPhotos(java.util.List<String> photos) { this.photos = photos; }
 
+    /** "How I want it to look" photos; {@link #photos} show the space as it is now. */
+    @jakarta.persistence.ElementCollection
+    @jakarta.persistence.CollectionTable(name = "project_inspiration_photos", joinColumns = @jakarta.persistence.JoinColumn(name = "project_id"))
+    @jakarta.persistence.OrderColumn(name = "position")
+    @Column(name = "data_url", columnDefinition = "text", nullable = false)
+    private java.util.List<String> inspirationPhotos = new java.util.ArrayList<>();
+    public java.util.List<String> getInspirationPhotos() { return inspirationPhotos; }
+    public void setInspirationPhotos(java.util.List<String> inspirationPhotos) { this.inspirationPhotos = inspirationPhotos; }
+
 
     @JdbcTypeCode(SqlTypes.INTEGER)
     @Column(name = "customer_id", nullable = false)

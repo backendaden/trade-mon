@@ -56,6 +56,7 @@ public class ProjectRequestService {
         project.setLocation(requireLocation(request.getLocation()));
         project.setStatus(ProjectRequest.OPEN);
         project.setPhotos(validatePhotos(request.getPhotos()));
+        project.setInspirationPhotos(validatePhotos(request.getInspirationPhotos()));
 
         return toResponse(projectRequestRepository.save(project), customer);
     }
@@ -191,6 +192,7 @@ public class ProjectRequestService {
         ProjectRequestResponse response = new ProjectRequestResponse();
         response.setId(project.getId());
         response.setPhotos(new ArrayList<>(project.getPhotos()));
+        response.setInspirationPhotos(new ArrayList<>(project.getInspirationPhotos()));
         response.setCustomerId(project.getCustomerId());
         response.setCustomerUsername(customer == null ? "Unknown customer" : customer.getUsername());
         response.setTrade(project.getTrade());

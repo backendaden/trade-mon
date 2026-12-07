@@ -25,7 +25,7 @@ backend then:
 4. **Applies the radius**, if one was set, and removes contractors outside it.
 5. **Filters by availability** (`AvailabilityService.windowFor`): contractors with no free
    working day in the 14 days from the start date are removed before scoring.
-6. **Scores each contractor** on six criteria, each from 0 to 100 (table below).
+6. **Scores each contractor** on seven criteria, each from 0 to 100 (table below).
 7. **Applies the weights** and adds up the points (`MatchScorer.combine`).
 8. **Ranks** the contractors and writes a plain-English reason for each rank.
 9. **Saves the run** (when the customer is logged in) to the match history files.
@@ -59,7 +59,7 @@ the steps say so.
 A scheduled job blocks its whole day, even when it only takes part of it. That keeps the rule
 simple and errs on the side of not promising time the contractor may not have.
 
-## The six criteria
+## The seven criteria
 
 | Criterion | Score (0 to 100) | Default importance |
 |---|---|---|
@@ -69,6 +69,13 @@ simple and errs on the side of not promising time the contractor may not have.
 | Reviews | smoothed average stars (below) as a share of 5 | 2 |
 | Track record | quotes accepted on Trade-Mon, with 10 or more = 100 | 1 |
 | Availability | free working days in the two weeks from the start date, with 10 or more = 100 | 2 |
+| Workmanship | Claude's review of the contractor's work photos against a fixed rubric (paint and caulk edges, alignment of tiles and trim, gaps and seams, finish, neatness; 20 points each). Unrated contractors (no photos, or no `ANTHROPIC_API_KEY`) get a neutral 50 | 2 |
+
+**Workmanship scoring.** `WorkmanshipService` re-scores a contractor in the background whenever
+their work photos change (sign-up, add, delete), after the change is committed, and stores the
+score and a one-line note in `users.workmanship_score` / `workmanship_notes`. Photos are scaled
+down to 1,568 px before sending. If the photos do not show finished work, the score stays empty
+(neutral 50). A failed call keeps the previous score.
 
 **Smoothed rating.** A contractor starts at 3.0 stars with the weight of 3 reviews, and real
 reviews move it from there: `(3.0 × 3 + sum of stars) / (3 + number of reviews)`. One 5-star
@@ -97,7 +104,7 @@ the customer gave it; the run echoes them back unchanged (`MatchRun.requestedWei
 `MatchRun.importance` for the 1 to 5 ratings).
 
 Only the final score turns the settings into shares: each criterion's share is its setting
-divided by the total of all six (`MatchWeights.normalized`). That makes the score a weighted
+divided by the total of all seven (`MatchWeights.normalized`). That makes the score a weighted
 average out of 100, so a criterion rated 5 counts five times as much as one rated 1. The
 shares are shown once, after the run, as "Share of the final score" in the pipeline panel.
 
@@ -118,7 +125,8 @@ sort by closest, highest rated, most experienced or soonest available.
 
 Sample data (`database/sample_data.sql`). A customer at ZIP 16001 asks for a Plumbing
 contractor and writes "Kitchen sink is leaking under the cabinet". Default importance
-(3, 2, 2, 2, 1, 2), which gives shares of 25%, 16.7%, 16.7%, 16.7%, 8.3% and 16.7%.
+(3, 2, 2, 2, 1, 2, 2), which gives shares of 21.4% for distance, 14.3% each for skills,
+experience, reviews, availability and workmanship, and 7.1% for track record.
 
 1. Two Plumbing contractors: dave_plumbing and bergen_pipes.
 2. bergen_pipes has a three-week repipe scheduled from two days ago, so they have no free day in
@@ -127,17 +135,18 @@ contractor and writes "Kitchen sink is leaking under the cabinet". Default impor
 
 | Criterion | What was measured | Score | Share | Points |
 |---|---|---|---|---|
-| Distance | 16.1 miles | 67.8 | 25% | 17.0 |
-| Skills | matches "Leak repair" | 80 | 16.7% | 13.3 |
-| Experience | 12 years | 60 | 16.7% | 10.0 |
-| Reviews | one 5-star review → smoothed 3.5 stars | 70 | 16.7% | 11.7 |
-| Track record | 1 accepted job | 10 | 8.3% | 0.8 |
-| Availability | 8 free days | 80 | 16.7% | 13.3 |
-| **Total** | | | | **66.1** |
+| Distance | 16.1 miles | 67.8 | 21.4% | 14.5 |
+| Skills | matches "Leak repair" | 80 | 14.3% | 11.4 |
+| Experience | 12 years | 60 | 14.3% | 8.6 |
+| Reviews | one 5-star review → smoothed 3.5 stars | 70 | 14.3% | 10.0 |
+| Track record | 1 accepted job | 10 | 7.1% | 0.7 |
+| Availability | 8 free days | 80 | 14.3% | 11.4 |
+| Workmanship | no rated work photos (neutral) | 50 | 14.3% | 7.1 |
+| **Total** | | | | **63.8** |
 
-The Matches page explains it in words: "Ranked #1 with 66.1 out of 100: 16.1 miles away;
+The Matches page explains it in words: "Ranked #1 with 63.8 out of 100: 16.1 miles away;
 matches Leak repair; 12 years of experience; 5.0 stars from 1 review; 1 accepted job; 8 free
-days in the next two weeks, first on ... Strongest on skills, weakest on track record."
+days in the next two weeks, first on ...; work photos not rated yet. Strongest on skills, weakest on track record."
 
 Raising Availability to 5 changes only Availability's setting (40 → 100). The others stay at
 60, 40, 40, 40 and 20; the shares are recalculated from the new total.
@@ -165,7 +174,7 @@ return the logged-in user's own runs. Rows saved before availability was added a
 | Endpoint | Purpose |
 |---|---|
 | `GET /api/match/run?trade&zip&description&radius&sort&start&wDistance&wSkills&wExperience&wRating&wTrack&wAvailability` | Full run with 0 to 100 weights |
-| `GET /api/match/run?trade&zip&importance=3,2,2,2,1,2` | Full run with 0 to 5 importance ratings, in the order distance, skills, experience, rating, track record, availability |
+| `GET /api/match/run?trade&zip&importance=3,2,2,2,1,2,2` | Full run with 0 to 5 importance ratings, in the order distance, skills, experience, rating, track record, availability, workmanship (six ratings still work; workmanship then uses its default) |
 | `GET /api/match?trade&zip` | Plain ranked list (older pages) |
 | `GET /api/match/weights` | Default weights, default importance and what each criterion means |
 | `GET /api/match/history` | The logged-in user's saved runs |

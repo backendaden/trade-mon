@@ -54,6 +54,9 @@ export function matchCriteria(contractor) {
     availability: hasNumber(contractor.freeDays)
       ? `${plural(contractor.freeDays, 'free day')} in 2 weeks${contractor.nextAvailableDate ? `, first ${formatDay(contractor.nextAvailableDate)}` : ''}${contractor.availabilitySet === false ? ' (hours not set, Mon-Fri assumed)' : ''}`
       : NOT_AVAILABLE,
+    workmanship: hasNumber(contractor.workmanshipScore)
+      ? `${contractor.workmanshipScore} out of 100 from their work photos${contractor.workmanshipNotes ? `: ${contractor.workmanshipNotes}` : ''}`
+      : 'Work photos not rated yet (counts as 50)',
   };
 
   return [
@@ -63,6 +66,7 @@ export function matchCriteria(contractor) {
     { key: 'rating', label: 'Reviews' },
     { key: 'trackRecord', label: 'Track record' },
     { key: 'availability', label: 'Availability' },
+    { key: 'workmanship', label: 'Workmanship' },
   ].map((criterion) => ({
     ...criterion,
     value: info[criterion.key],

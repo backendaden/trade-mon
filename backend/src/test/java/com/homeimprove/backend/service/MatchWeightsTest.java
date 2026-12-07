@@ -11,8 +11,9 @@ class MatchWeightsTest {
     @Test
     void defaultsScaleTo100AndSitOnTheImportanceSteps() {
         assertEquals(100, MatchWeights.defaults().normalized().total(), 0.001);
-        assertEquals(java.util.List.of(3, 2, 2, 2, 1, 2), java.util.List.copyOf(MatchWeights.defaults().importanceMap().values()));
-        assertEquals(25, MatchWeights.defaults().normalized().distance(), 0.001);
+        assertEquals(java.util.List.of(3, 2, 2, 2, 1, 2, 2), java.util.List.copyOf(MatchWeights.defaults().importanceMap().values()));
+        assertEquals(60 * 100.0 / 280, MatchWeights.defaults().normalized().distance(), 0.001);
+        assertEquals(40 * 100.0 / 280, MatchWeights.defaults().normalized().workmanship(), 0.001);
     }
 
     @Test
@@ -59,8 +60,11 @@ class MatchWeightsTest {
         assertEquals(0, weights.skills(), 0.001);
         assertEquals(60, weights.experience(), 0.001);
         assertEquals(40, weights.availability(), 0.001);
-        assertEquals(java.util.List.of(5, 0, 3, 4, 1, 2), java.util.List.copyOf(weights.importanceMap().values()));
+        // Six ratings come from before workmanship: it keeps its default importance of 2.
+        assertEquals(java.util.List.of(5, 0, 3, 4, 1, 2, 2), java.util.List.copyOf(weights.importanceMap().values()));
+        assertEquals(100, MatchWeights.fromImportance(0, 0, 0, 0, 0, 0, 5).workmanship(), 0.001);
         assertThrows(IllegalArgumentException.class, () -> MatchWeights.fromImportance(6, 1, 1, 1, 1, 1));
+        assertThrows(IllegalArgumentException.class, () -> MatchWeights.fromImportance(1, 1, 1, 1, 1, 1, 6));
     }
 
     @Test

@@ -156,6 +156,32 @@ export DOCUSEAL_API_KEY=your-test-key
 (Get a free test key from https://console.docuseal.com/api — test documents are
 watermarked and not legally binding.)
 
+### 5. (Optional) AI features: photo suggestions and workmanship scores
+
+On **New project**, a customer who adds photos can click **Suggest trade and details
+from photos**. Claude (`claude-opus-5-5`) reads the photos and pre-fills the trade
+dropdown and the description; the customer checks and corrects them before saving.
+It needs a Claude API key from https://platform.claude.com, set before starting the
+backend (each suggestion is a paid API call; limited to 10 a minute per customer):
+
+```bash
+# PowerShell
+$env:ANTHROPIC_API_KEY = "your-key"
+# bash
+export ANTHROPIC_API_KEY=your-key
+```
+
+With no key, the button explains that suggestions are off and customers pick the
+trade themselves. Code: `ProjectSuggestionService`, `POST /api/project-requests/suggest`.
+
+The same key turns on **workmanship scores**: whenever a contractor's work photos change,
+Claude reviews them in the background (paint edges, tile alignment, gaps and seams, finish)
+and the 0 to 100 score becomes the seventh matching criterion. Contractors without rated
+photos count as a neutral 50. Code: `WorkmanshipService`; details in `docs/MATCHING.md`.
+
+Existing databases need `database/add_photos_and_workmanship.sql` (workmanship columns and
+the "how I want it to look" project photo table); a fresh `schema.sql` already has them.
+
 ---
 
 ## Example data

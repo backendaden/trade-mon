@@ -4,7 +4,9 @@ import com.homeimprove.backend.model.WorkPhoto;
 import com.homeimprove.backend.repository.WorkPhotoRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -40,11 +42,23 @@ public class WorkPhotoService {
 
     private final WorkPhotoRepository workPhotoRepository;
     private final Path uploadDir;
+    private final ApplicationEventPublisher events;
 
+    /** Published after a contractor's photo set changes, so their workmanship can be scored again. */
+    public record PhotosChanged(Long contractorId) {}
+
+    @Autowired
     public WorkPhotoService(WorkPhotoRepository workPhotoRepository,
-                            @Value("${app.uploads.dir:uploads/work-photos}") String uploadDir) {
+                            @Value("${app.uploads.dir:uploads/work-photos}") String uploadDir,
+                            ApplicationEventPublisher events) {
         this.workPhotoRepository = workPhotoRepository;
         this.uploadDir = Path.of(uploadDir).toAbsolutePath().normalize();
+        this.events = events;
+    }
+
+    /** For tests: no one listens for photo changes. */
+    public WorkPhotoService(WorkPhotoRepository workPhotoRepository, String uploadDir) {
+        this(workPhotoRepository, uploadDir, event -> { });
     }
 
     /** A checked upload, ready to write once the account exists. */
@@ -103,6 +117,7 @@ public class WorkPhotoService {
             row.setContentType(photo.contentType());
             workPhotoRepository.save(row);
         }
+        events.publishEvent(new PhotosChanged(contractorId));
     }
 
     public List<Long> idsFor(Long contractorId) {
@@ -160,6 +175,7 @@ public class WorkPhotoService {
             }
         });
         workPhotoRepository.delete(photo);
+        events.publishEvent(new PhotosChanged(contractorId));
         return idsFor(contractorId);
     }
 

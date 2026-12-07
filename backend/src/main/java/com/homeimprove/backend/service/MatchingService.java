@@ -63,7 +63,8 @@ public class MatchingService {
 
     private static final Map<String, String> LABELS = Map.of(
             "distance", "distance", "skills", "skills", "experience", "experience",
-            "rating", "reviews", "trackRecord", "track record", "availability", "availability");
+            "rating", "reviews", "trackRecord", "track record", "availability", "availability",
+            "workmanship", "workmanship");
 
     /** The free search: no description to read, so skills do not change the order. */
     public List<MatchResult> findMatches(String trade, String customerZip) {
@@ -176,6 +177,7 @@ public class MatchingService {
         scores.put("rating", MatchScorer.round1(MatchScorer.ratingScore(ratings.sum(), ratings.count())));
         scores.put("trackRecord", MatchScorer.round1(MatchScorer.trackRecordScore(acceptedJobs)));
         scores.put("availability", MatchScorer.round1(MatchScorer.availabilityScore(window.freeDays())));
+        scores.put("workmanship", MatchScorer.round1(MatchScorer.workmanshipScore(contractor.getWorkmanshipScore())));
 
         Map<String, Double> points = MatchScorer.combine(applied, scores);
         Map<String, Double> roundedPoints = new LinkedHashMap<>();
@@ -198,6 +200,8 @@ public class MatchingService {
         result.setFreeDays(window.freeDays());
         result.setNextAvailableDate(window.nextFreeDate() == null ? null : window.nextFreeDate().toString());
         result.setAvailabilitySet(window.scheduleSet());
+        result.setWorkmanshipScore(contractor.getWorkmanshipScore());
+        result.setWorkmanshipNotes(contractor.getWorkmanshipNotes());
 
         // Credentials are shown to customers but do not change the score: they are unverified claims.
         result.setLicenseProvided(contractor.getLicenseNumber() != null);
@@ -258,6 +262,8 @@ public class MatchingService {
                     + (r.getNextAvailableDate() == null ? "" : ", first on " + r.getNextAvailableDate())
                     + (r.isAvailabilitySet() ? "" : " (weekly hours not set)"));
         }
+        facts.add(r.getWorkmanshipScore() == null ? "work photos not rated yet"
+                : "workmanship " + r.getWorkmanshipScore() + "/100 from their work photos");
 
         String strongest = null;
         String weakest = null;

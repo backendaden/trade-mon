@@ -288,6 +288,19 @@ CREATE TABLE IF NOT EXISTS project_photos (
     PRIMARY KEY (project_id, position)
 );
 
+-- "How I want it to look" photos; project_photos are the space as it is now.
+CREATE TABLE IF NOT EXISTS project_inspiration_photos (
+    project_id INTEGER NOT NULL REFERENCES project_requests(id) ON DELETE CASCADE,
+    position INTEGER NOT NULL CHECK (position BETWEEN 0 AND 3),
+    data_url TEXT NOT NULL,
+    PRIMARY KEY (project_id, position)
+);
+
+-- Claude's 0-100 review of a contractor's work photos (WorkmanshipService); NULL until rated.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS workmanship_score SMALLINT
+    CHECK (workmanship_score BETWEEN 0 AND 100);
+ALTER TABLE users ADD COLUMN IF NOT EXISTS workmanship_notes VARCHAR(500);
+
 -- ---------------------------------------------------------------------------
 -- Example data: customers, contractors in every trade, availability, projects,
 -- quotes, jobs, ratings on completed jobs, contracts, estimates and favorites.

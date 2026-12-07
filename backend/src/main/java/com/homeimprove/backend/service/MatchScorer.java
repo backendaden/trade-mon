@@ -17,6 +17,8 @@ import java.util.Map;
  *   track record accepted quotes (jobs won) on TRADE-MON, capped at 10 jobs = 100
  *   availability free working days in the two weeks from the customer's start date,
  *                capped at 10 days = 100 (see AvailabilityService)
+ *   workmanship  Claude's 0 to 100 review of the contractor's work photos
+ *                (see WorkmanshipService); unrated contractors get a neutral 50
  *   skills       see SkillMatcher
  */
 public final class MatchScorer {
@@ -30,6 +32,9 @@ public final class MatchScorer {
     /** The rating prior: with no reviews a contractor counts as 3.0 stars, worth 3 reviews of weight. */
     public static final double RATING_PRIOR_STARS = 3.0;
     public static final double RATING_PRIOR_WEIGHT = 3;
+
+    /** Workmanship for a contractor whose photos are not rated (none, or no API key): neither helped nor hurt. */
+    public static final double UNRATED_WORKMANSHIP = 50;
 
     private MatchScorer() {
     }
@@ -88,6 +93,10 @@ public final class MatchScorer {
             return 0;
         }
         return Math.min(freeDays, AVAILABILITY_CAP_DAYS) / (double) AVAILABILITY_CAP_DAYS * 100;
+    }
+
+    public static double workmanshipScore(Integer rated) {
+        return rated == null ? UNRATED_WORKMANSHIP : Math.max(0, Math.min(100, rated));
     }
 
     /**

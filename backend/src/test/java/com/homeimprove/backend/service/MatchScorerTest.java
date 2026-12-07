@@ -79,4 +79,11 @@ class MatchScorerTest {
         Map<String, Double> scores = Map.of("distance", 80.0);
         assertEquals(80.0, MatchScorer.sum(MatchScorer.combine(weights, scores)), 0.001);
     }
+
+    @org.junit.jupiter.api.Test
+    void unratedWorkmanshipIsNeutralAndRatedIsClamped() {
+        assertEquals(50, MatchScorer.workmanshipScore(null), 0.001);
+        assertEquals(82, MatchScorer.workmanshipScore(82), 0.001);
+        assertEquals(100, MatchScorer.workmanshipScore(130), 0.001);
+    }
 }

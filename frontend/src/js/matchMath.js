@@ -1,7 +1,7 @@
 /**
  * The weighting step of matching, in the browser.
  *
- * The server scores each contractor on six criteria (0 to 100 each) and
+ * The server scores each contractor on seven criteria (0 to 100 each) and
  * sends those scores with every result. Moving a weight slider only changes
  * how much each score counts, so the page can re-rank instantly with the same
  * arithmetic the server uses (MatchWeights and MatchScorer.combine). A server
@@ -15,10 +15,11 @@ export const CRITERIA = [
   { key: 'rating', label: 'Reviews', help: 'Average stars, pulled toward 3.0 until there are several reviews.' },
   { key: 'trackRecord', label: 'Track record', help: 'Quotes accepted on TRADE-MON; 10 or more is full marks.' },
   { key: 'availability', label: 'Availability', help: 'Free working days in the two weeks from your start date; 10 or more is full marks.' },
+  { key: 'workmanship', label: 'Workmanship', help: 'An AI review of their work photos: paint edges, tile alignment, gaps and seams, finish. Unrated contractors count as 50.' },
 ];
 
-/** Importance 3, 2, 2, 2, 1, 2 (each step is 20). Same as MatchWeights.defaults() on the server. */
-export const DEFAULT_WEIGHTS = { distance: 60, skills: 40, experience: 40, rating: 40, trackRecord: 20, availability: 40 };
+/** Importance 3, 2, 2, 2, 1, 2, 2 (each step is 20). Same as MatchWeights.defaults() on the server. */
+export const DEFAULT_WEIGHTS = { distance: 60, skills: 40, experience: 40, rating: 40, trackRecord: 20, availability: 40, workmanship: 40 };
 
 /** One step of the 1 to 5 importance rating is worth this much weight (importance 5 = 100). */
 export const POINTS_PER_IMPORTANCE = 20;
@@ -58,7 +59,7 @@ export function normalizeWeights(weights, skillsUsed = true) {
   let total = CRITERIA.reduce((sum, { key }) => sum + (Number(raw[key]) || 0), 0);
   if (total <= 0) {
     // Nothing left to count: fall back to distance alone.
-    return { distance: 100, skills: 0, experience: 0, rating: 0, trackRecord: 0, availability: 0 };
+    return { distance: 100, skills: 0, experience: 0, rating: 0, trackRecord: 0, availability: 0, workmanship: 0 };
   }
   const scaled = {};
   CRITERIA.forEach(({ key }) => { scaled[key] = ((Number(raw[key]) || 0) * 100) / total; });

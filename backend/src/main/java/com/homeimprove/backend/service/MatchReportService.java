@@ -37,8 +37,8 @@ public class MatchReportService {
     static final String[] HEADER = {"runId", "createdAt", "userId", "trade", "zip", "radiusMiles", "sort", "rank",
             "contractorId", "username", "score", "distanceMiles", "experienceYears", "averageRating", "reviewCount",
             "acceptedJobs", "matchedSkills", "distancePts", "skillsPts", "experiencePts", "ratingPts",
-            "trackRecordPts", "explanation", "availabilityPts", "freeDays", "nextAvailable"};
-    /** Rows written before availability was added have the first 23 columns only. */
+            "trackRecordPts", "explanation", "availabilityPts", "freeDays", "nextAvailable", "workmanshipPts"};
+    /** Rows written before availability was added have the first 23 columns only (26 before workmanship). */
     private static final int OLD_ROW_LENGTH = 23;
     private static final Pattern RUN_ID = Pattern.compile("[a-f0-9]{8}");
 
@@ -178,9 +178,9 @@ public class MatchReportService {
             out.append(r.getRank()).append(". ").append(r.getUsername()).append('\n')
                     .append("   ").append(r.getExplanation()).append('\n');
             Map<String, Double> pts = r.getScoreContributions();
-            out.append(String.format(Locale.US, "   Points: distance %.1f, skills %.1f, experience %.1f, rating %.1f, track record %.1f, availability %.1f%n",
+            out.append(String.format(Locale.US, "   Points: distance %.1f, skills %.1f, experience %.1f, rating %.1f, track record %.1f, availability %.1f, workmanship %.1f%n",
                     pts.get("distance"), pts.get("skills"), pts.get("experience"), pts.get("rating"), pts.get("trackRecord"),
-                    pts.getOrDefault("availability", 0.0)));
+                    pts.getOrDefault("availability", 0.0), pts.getOrDefault("workmanship", 0.0)));
         }
         out.append('\n').append("Credentials and ratings are reported by contractors and customers; TRADE-MON has not verified them.\n");
         return out.toString();
@@ -202,7 +202,8 @@ public class MatchReportService {
                 String.valueOf(pts.get("trackRecord")), r.getExplanation(),
                 String.valueOf(pts.getOrDefault("availability", 0.0)),
                 r.getFreeDays() == null ? "" : r.getFreeDays().toString(),
-                r.getNextAvailableDate() == null ? "" : r.getNextAvailableDate()};
+                r.getNextAvailableDate() == null ? "" : r.getNextAvailableDate(),
+                String.valueOf(pts.getOrDefault("workmanship", 0.0))};
         List<String> escaped = new ArrayList<>();
         for (String cell : cells) {
             escaped.add(csvCell(cell));
@@ -270,9 +271,10 @@ public class MatchReportService {
                     continue;
                 }
                 String[] row = parseCsvLine(lines.get(i));
-                if (row.length == OLD_ROW_LENGTH) {
-                    row = java.util.Arrays.copyOf(row, HEADER.length); // older row: no availability columns
-                    for (int c = OLD_ROW_LENGTH; c < row.length; c++) {
+                if (row.length >= OLD_ROW_LENGTH && row.length < HEADER.length) {
+                    int had = row.length;
+                    row = java.util.Arrays.copyOf(row, HEADER.length); // older row: no availability/workmanship columns
+                    for (int c = had; c < row.length; c++) {
                         row[c] = "";
                     }
                 }

@@ -27,6 +27,7 @@ async function requestRun({ trade, zip, description, radius, sort, weights, star
     trade, zip, sort,
     wDistance: weights.distance, wSkills: weights.skills, wExperience: weights.experience,
     wRating: weights.rating, wTrack: weights.trackRecord, wAvailability: weights.availability,
+    wWorkmanship: weights.workmanship,
   });
   if (startDate) params.set('start', startDate);
   if (description && description.trim()) params.set('description', description.trim());
