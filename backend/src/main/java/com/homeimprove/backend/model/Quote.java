@@ -52,6 +52,9 @@ public class Quote {
     private Integer hours;
     @Column(name = "start_date", nullable = true)
     private LocalDate startDate;
+    /** Contract terms, one per line, used to build the contract when the customer accepts. Null on quotes from before this was added. */
+    @Column(name = "terms", nullable = true, length = 4000)
+    private String terms;
     @Column(name = "status", nullable = false, length = 20)
     private String status;
     @Column(name = "created_at", nullable = false)
@@ -97,6 +100,9 @@ public class Quote {
 
     public LocalDate getStartDate() { return startDate; }
     public void setStartDate(LocalDate startDate) { this.startDate = startDate; }
+
+    public String getTerms() { return terms; }
+    public void setTerms(String terms) { this.terms = terms; }
 
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }

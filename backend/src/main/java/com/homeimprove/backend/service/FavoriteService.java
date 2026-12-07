@@ -3,10 +3,8 @@ package com.homeimprove.backend.service;
 import com.homeimprove.backend.model.Favorite;
 import com.homeimprove.backend.model.FavoriteContractor;
 import com.homeimprove.backend.model.FavoriteRequest;
-import com.homeimprove.backend.model.Rating;
 import com.homeimprove.backend.model.User;
 import com.homeimprove.backend.repository.FavoriteRepository;
-import com.homeimprove.backend.repository.RatingRepository;
 import com.homeimprove.backend.repository.UserRepository;
 import org.springframework.stereotype.Service;
 
@@ -24,14 +22,14 @@ public class FavoriteService {
 
     private final FavoriteRepository favoriteRepository;
     private final UserRepository userRepository;
-    private final RatingRepository ratingRepository;
+    private final RatingService ratingService;
 
     public FavoriteService(FavoriteRepository favoriteRepository,
                            UserRepository userRepository,
-                           RatingRepository ratingRepository) {
+                           RatingService ratingService) {
         this.favoriteRepository = favoriteRepository;
         this.userRepository = userRepository;
-        this.ratingRepository = ratingRepository;
+        this.ratingService = ratingService;
     }
 
     public FavoriteContractor save(FavoriteRequest request) {
@@ -82,20 +80,8 @@ public class FavoriteService {
         saved.setTrade(contractor.getTrade());
         saved.setServiceArea(contractor.getServiceArea());
         saved.setExperienceYears(contractor.getExperienceYears());
-        saved.setAverageRating(averageStars(contractor.getId()));
+        saved.setAverageRating(ratingService.averageStars(contractor.getId()));
         return saved;
-    }
-
-    private Double averageStars(Long contractorId) {
-        List<Rating> ratings = ratingRepository.findByContractorId(contractorId);
-        if (ratings.isEmpty()) {
-            return null;
-        }
-        double sum = 0;
-        for (Rating rating : ratings) {
-            sum += rating.getStars();
-        }
-        return sum / ratings.size();
     }
 
     private User requireCustomer(Long customerId) {

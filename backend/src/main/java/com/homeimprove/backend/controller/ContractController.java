@@ -1,6 +1,5 @@
 package com.homeimprove.backend.controller;
 
-import com.homeimprove.backend.model.ContractRequest;
 import com.homeimprove.backend.service.ContractService;
 import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
@@ -33,11 +32,6 @@ public class ContractController {
 
     public ContractController(ContractService contractService) {
         this.contractService = contractService;
-    }
-
-    @PostMapping(consumes = "application/json", headers = "X-Requested-With=TradeMon")
-    public ResponseEntity<?> create(@RequestBody ContractRequest body, HttpServletRequest request) {
-        return respond(request, userId -> contractService.create(userId, body));
     }
 
     @GetMapping
@@ -86,8 +80,7 @@ public class ContractController {
     }
 
     private static Long sessionUserId(HttpServletRequest request) {
-        var session = request.getSession(false);
-        return session == null ? null : (Long) session.getAttribute("userId");
+        return SessionUser.idOf(request);
     }
 
     private ResponseEntity<?> respond(HttpServletRequest request, Function<Long, Object> action) {

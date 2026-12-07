@@ -7,6 +7,7 @@ import com.homeimprove.backend.controller.UserController;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.transaction.annotation.Transactional;
 import jakarta.persistence.EntityManager;
 import java.math.BigDecimal;
@@ -16,6 +17,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 @SpringBootTest
 @Transactional
+@TestPropertySource(properties = "docuseal.api-key=")  // contracts sign by typed name in tests; never call the real DocuSeal API
 class V4PersistenceTest {
     @Autowired UserRepository users;
     @Autowired ProjectRequestService projects;
@@ -36,7 +38,8 @@ class V4PersistenceTest {
     QuoteResponse quote(User contractor, Long project) {
         var r = new QuoteRequest();r.setContractorId(contractor.getId());r.setProjectRequestId(project);
         r.setJobTitle("Repair");r.setDescription("Repair sink");r.setPrice(new BigDecimal("100.00"));
-        r.setEstimatedDays(1);r.setStartDate(LocalDate.now().plusDays(10));return quotes.submit(r);
+        r.setEstimatedDays(1);r.setStartDate(LocalDate.now().plusDays(10));
+        r.setTerms("Half due at start.\nBalance on completion.");return quotes.submit(r);
     }
     MaterialEstimate estimate(User contractor, Long project, String cost) {
         return estimates.submit(contractor.getId(), new MaterialEstimateRequest(project, List.of(
@@ -94,20 +97,15 @@ class V4PersistenceTest {
         quotes.accept(q.getId(),owner.getId());
         assertThrows(IllegalArgumentException.class,()->estimate(contractor,project.getId(),"50.00"));
     }
-    @Test void contractUsesInclusiveQuoteTotalAndRejectsDoubleCountedMaterials() {
+    @Test void acceptingAQuoteCreatesAContractWithTheInclusiveQuoteTotal() {
         var owner=user("customer"); owner.setFullName("Test Customer"); users.saveAndFlush(owner);
         var contractor=user("contractor"); contractor.setFullName("Test Contractor"); users.saveAndFlush(contractor);
         var project=projects.open(request(owner)); var q=quote(contractor,project.getId());
-        estimate(contractor,project.getId(),"80.00"); // $10 materials already included in the $100 quote.
-        var request=new ContractRequest(); request.setQuoteId(q.getId());
-        request.setCustomerUsername(owner.getUsername());request.setCustomerName("Test Customer");
-        request.setContractorName("Test Contractor");request.setProjectName("Repair");request.setDescription("Repair sink");
-        request.setStartDate(LocalDate.now().plusDays(10).toString());request.setEndDate(LocalDate.now().plusDays(11).toString());
-        request.setTerms("Payment on completion");request.setCost("110.00");
-        assertThrows(IllegalArgumentException.class,()->contracts.create(contractor.getId(),request));
-        request.setCost("100.00");var contract=contracts.create(contractor.getId(),request);
+        estimate(contractor,project.getId(),"80.00"); // materials already included in the $100 quote; never added again.
+        quotes.accept(q.getId(), owner.getId());  // accepting builds the contract from the quote
         em.flush();em.clear();
-        assertEquals(new BigDecimal("100.00"),contractRows.findById(contract.getId()).orElseThrow().getCost());
+        var contract=contractRows.findByQuoteId(q.getId()).orElseThrow();
+        assertEquals(new BigDecimal("100.00"),contract.getCost());
         assertEquals(new BigDecimal("100.00"),quotes.findById(q.getId()).orElseThrow().getPrice());
     }
     @Test void projectPhotosPersistAndInvalidPhotosAreRejected() {

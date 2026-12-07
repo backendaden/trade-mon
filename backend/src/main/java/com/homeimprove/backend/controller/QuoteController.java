@@ -36,8 +36,7 @@ public class QuoteController {
     }
 
     private static Long sessionUserId(HttpServletRequest request) {
-        var session = request.getSession(false);
-        return session == null ? null : (Long) session.getAttribute("userId");
+        return SessionUser.idOf(request);
     }
 
     @CrossOrigin(origins = "http://localhost:5173", allowCredentials = "true")
@@ -105,14 +104,17 @@ public class QuoteController {
     @CrossOrigin(origins = "http://localhost:5173", allowCredentials = "true")
     @PostMapping(value = "/{id}/accept", consumes = "application/json", headers = "X-Requested-With=TradeMon")
     public ResponseEntity<?> accept(@PathVariable Long id, HttpServletRequest request) {
-        var session = request.getSession(false);
-        if (session == null || !(session.getAttribute("userId") instanceof Long customerId)) {
+        Long customerId = SessionUser.idOf(request);
+        if (customerId == null) {
             return ResponseEntity.status(401).body(Map.of("message", "Log in to accept a quote."));
         }
         try {
             return ResponseEntity.ok(quoteService.accept(id, customerId));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+        } catch (IllegalStateException e) {
+            // DocuSeal rejected the contract built from this quote; the acceptance was rolled back.
+            return ResponseEntity.status(502).body(Map.of("message", e.getMessage()));
         }
     }
 

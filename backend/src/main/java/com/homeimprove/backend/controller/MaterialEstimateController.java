@@ -32,8 +32,7 @@ public class MaterialEstimateController {
     public MaterialEstimateController(MaterialEstimateService service) { this.service = service; }
 
     private Long userId(HttpServletRequest request) {
-        var session = request.getSession(false);
-        return session == null ? null : (Long) session.getAttribute("userId");
+        return SessionUser.idOf(request);
     }
 
     @GetMapping

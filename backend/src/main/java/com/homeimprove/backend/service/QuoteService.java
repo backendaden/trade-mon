@@ -4,11 +4,9 @@ import com.homeimprove.backend.model.ProjectRequest;
 import com.homeimprove.backend.model.Quote;
 import com.homeimprove.backend.model.QuoteRequest;
 import com.homeimprove.backend.model.QuoteResponse;
-import com.homeimprove.backend.model.Rating;
 import com.homeimprove.backend.model.User;
 import com.homeimprove.backend.repository.ProjectRequestRepository;
 import com.homeimprove.backend.repository.QuoteRepository;
-import com.homeimprove.backend.repository.RatingRepository;
 import com.homeimprove.backend.repository.UserRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -37,22 +35,28 @@ public class QuoteService {
     private static final int MAX_ESTIMATED_DAYS = 365;
     private static final int MAX_HOURS = 2000;
 
+    private static final int MAX_TERMS = 4000;
+    private static final int MAX_TERM_LINES = 30;
+
     private final com.homeimprove.backend.repository.MaterialEstimateRepository materialEstimates;
     private final QuoteRepository quoteRepository;
     private final UserRepository userRepository;
-    private final RatingRepository ratingRepository;
+    private final RatingService ratingService;
     private final ProjectRequestRepository projectRequestRepository;
+    private final ContractService contractService;
 
     public QuoteService(QuoteRepository quoteRepository,
                         UserRepository userRepository,
-                        RatingRepository ratingRepository,
+                        RatingService ratingService,
                         ProjectRequestRepository projectRequestRepository,
-                        com.homeimprove.backend.repository.MaterialEstimateRepository materialEstimates) {
+                        com.homeimprove.backend.repository.MaterialEstimateRepository materialEstimates,
+                        ContractService contractService) {
         this.materialEstimates = materialEstimates;
         this.quoteRepository = quoteRepository;
         this.userRepository = userRepository;
-        this.ratingRepository = ratingRepository;
+        this.ratingService = ratingService;
         this.projectRequestRepository = projectRequestRepository;
+        this.contractService = contractService;
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
@@ -126,6 +130,13 @@ public class QuoteService {
 
         quote.setStatus(Quote.ACCEPTED);
         quoteRepository.save(quote);
+
+        // Build the signing-ready contract from the quote and its terms. Runs in
+        // this transaction, so if DocuSeal rejects it the whole accept rolls back
+        // and the customer can try again rather than being left without a contract.
+        // Shortcut: this holds the quote/project row locks during the DocuSeal HTTP
+        // call; fine at prototype scale, revisit if accepts ever run concurrently.
+        contractService.createFromQuote(quote);
 
         if (quote.getProjectRequestId() != null) {
             for (Quote other : quoteRepository.findByProjectRequestIdOrderByIdDesc(quote.getProjectRequestId())) {
@@ -235,6 +246,26 @@ public class QuoteService {
         quote.setEstimatedDays(requireEstimatedDays(request.getEstimatedDays()));
         quote.setHours(optionalHours(request.getHours()));
         quote.setStartDate(requireStartDate(request.getStartDate()));
+        quote.setTerms(requireTerms(request.getTerms()));
+    }
+
+    /**
+     * Contract terms the customer agrees to if they accept. Required, one term
+     * per line; blank lines are dropped. Same limits the contract itself uses.
+     */
+    private String requireTerms(String value) {
+        if (value == null || value.isBlank()) {
+            throw new IllegalArgumentException("Enter the contract terms the customer agrees to if they accept this quote.");
+        }
+        String trimmed = value.trim();
+        if (trimmed.length() > MAX_TERMS) {
+            throw new IllegalArgumentException("Keep the contract terms to " + MAX_TERMS + " characters or fewer.");
+        }
+        List<String> lines = trimmed.lines().map(String::trim).filter(line -> !line.isEmpty()).toList();
+        if (lines.size() > MAX_TERM_LINES) {
+            throw new IllegalArgumentException("Keep the contract to " + MAX_TERM_LINES + " terms or fewer, one per line.");
+        }
+        return String.join("\n", lines);
     }
 
     private QuoteResponse toResponse(Quote quote) {
@@ -249,7 +280,7 @@ public class QuoteService {
         response.setContractorId(quote.getContractorId());
         response.setContractorUsername(contractor == null ? "Unknown contractor" : contractor.getUsername());
         response.setContractorTrade(contractor == null ? null : contractor.getTrade());
-        response.setContractorRating(averageStars(quote.getContractorId()));
+        response.setContractorRating(ratingService.averageStars(quote.getContractorId()));
         response.setCustomerId(quote.getCustomerId());
         response.setCustomerUsername(customer == null ? "Unknown customer" : customer.getUsername());
         response.setJobTitle(quote.getJobTitle());
@@ -258,6 +289,7 @@ public class QuoteService {
         response.setEstimatedDays(quote.getEstimatedDays());
         response.setHours(quote.getHours());
         response.setStartDate(quote.getStartDate());
+        response.setTerms(quote.getTerms());
         response.setStatus(quote.getStatus() == null ? Quote.SENT : quote.getStatus());
         response.setProjectRequestId(quote.getProjectRequestId());
         response.setCreatedAt(quote.getCreatedAt());
@@ -275,21 +307,6 @@ public class QuoteService {
         }
 
         return response;
-    }
-
-    /** Same calculation MatchingService uses, so a rating reads the same everywhere. */
-    private Double averageStars(Long contractorId) {
-        List<Rating> ratings = ratingRepository.findByContractorId(contractorId);
-        if (ratings.isEmpty()) return null;
-        double sum = 0;
-        int counted = 0;
-        for (Rating rating : ratings) {
-            if (rating.getStars() != null) {
-                sum += rating.getStars();
-                counted++;
-            }
-        }
-        return counted == 0 ? null : sum / counted;
     }
 
     private User requireContractor(Long contractorId) {

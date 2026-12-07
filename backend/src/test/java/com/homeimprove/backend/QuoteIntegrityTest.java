@@ -21,7 +21,8 @@ import static org.junit.jupiter.api.Assertions.*;
     "spring.datasource.url=${TRADEMON_TEST_DB_URL}",
     "spring.datasource.username=${TRADEMON_TEST_DB_USER:postgres}",
     "spring.datasource.password=${TRADEMON_TEST_DB_PASSWORD:}",
-    "spring.jpa.hibernate.ddl-auto=none"
+    "spring.jpa.hibernate.ddl-auto=none",
+    "docuseal.api-key="  // typed-name signing in tests; never call the real DocuSeal API
 })
 class QuoteIntegrityTest {
     @Autowired QuoteService service;

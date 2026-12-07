@@ -170,10 +170,9 @@ function ContractReview() {
   ];
 
   let waitingText = '';
-  if (contract.status === 'awaiting_contractor' && !contract.yourTurn) {
-    waitingText = 'The contractor signs first. This page will let you sign once they have.';
-  } else if (contract.status === 'awaiting_customer' && !contract.yourTurn) {
-    waitingText = 'You have signed. The customer can now open this contract from their account and sign.';
+  const awaitingSignature = contract.status === 'awaiting_contractor' || contract.status === 'awaiting_customer';
+  if (awaitingSignature && !contract.yourTurn) {
+    waitingText = 'You have signed. Waiting for the other party to sign — they can sign whenever they are ready.';
   }
 
   return (
@@ -185,7 +184,7 @@ function ContractReview() {
         <p className="form-success" role="status">
           {contract.status === 'signed'
             ? 'Signed. Both of you have now signed this contract.'
-            : 'Signed. The customer can now sign from their account.'}
+            : 'Signed. Waiting for the other party to sign — they can sign whenever they are ready.'}
         </p>
       )}
 

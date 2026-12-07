@@ -37,8 +37,7 @@ public class RatingController {
     /** The rating belongs to the logged-in customer. A customerId in the body is ignored. */
     @PostMapping(headers = "X-Requested-With=TradeMon")
     public ResponseEntity<?> submitRating(@RequestBody Rating body, HttpServletRequest request) {
-        var session = request.getSession(false);
-        Long userId = session == null ? null : (Long) session.getAttribute("userId");
+        Long userId = SessionUser.idOf(request);
         Rating saved = ratingService.submit(userId, body.getContractorId(), body.getStars(), body.getComment());
         return ResponseEntity.ok(saved);
     }
@@ -62,8 +61,7 @@ public class RatingController {
     }
 
     private static Long userId(HttpServletRequest request) {
-        var session = request.getSession(false);
-        return session == null ? null : (Long) session.getAttribute("userId");
+        return SessionUser.idOf(request);
     }
 
     @ExceptionHandler(SecurityException.class)

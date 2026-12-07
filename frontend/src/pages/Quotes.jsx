@@ -99,7 +99,7 @@ function Quotes() {
         // Accepting one declines the rest on that project, so reload the set
         // rather than guessing which rows changed.
         setQuotes(await loadQuotes(user.id));
-        setMessage(`You accepted ${quote.contractorUsername}'s quote for ${money(quote.price)}.`);
+        setMessage(`You accepted ${quote.contractorUsername}'s quote for ${money(quote.price)}. The contract is ready in Contracts for you both to sign.`);
       } else {
         setError(body.message || 'That quote could not be accepted.');
       }
@@ -300,7 +300,8 @@ function Quotes() {
 
           {hasAccepted && (
             <p className="muted">
-              Accepting a quote declines the others on the same project and closes it to new quotes.
+              Accepting a quote declines the others on the same project, closes it to new quotes, and creates the contract. Open{' '}
+              <Link to="/contracts" state={{ user }}>Contracts</Link> to sign it.
             </p>
           )}
         </>

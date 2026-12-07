@@ -22,4 +22,5 @@ public interface ContractRepository extends JpaRepository<Contract, Long> {
 
     List<Contract> findByContractorIdOrderByIdDesc(Long contractorId);
     List<Contract> findByCustomerIdOrderByIdDesc(Long customerId);
+    Optional<Contract> findByQuoteId(Long quoteId);
 }

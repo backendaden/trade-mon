@@ -20,8 +20,10 @@ The project is three independent pieces:
 Install these first:
 
 - **Java 21** (JDK) — check with `java -version`
-- **Node.js 20+** and npm — check with `node -v`
+- **Node.js 22.12 or later** (within the 22.x series, or a compatible newer release) and npm — check with `node -v`
 - **PostgreSQL 14+** running locally on port 5432, with a `postgres` superuser
+
+Maven itself is not needed separately (the backend ships the Maven Wrapper, below).
 
 Maven is **not** required separately — the backend ships the Maven Wrapper
 (`mvnw` / `mvnw.cmd`).
@@ -42,7 +44,7 @@ downloads the frontend ones (from `frontend/package.json`).
 | spring-security-crypto | 7.1.x (Boot-managed) | BCrypt password hashing only (no full Spring Security) |
 | spring-boot-starter-data-jpa-test, spring-boot-starter-webmvc-test | 4.1.1 (Boot) | Tests: JUnit 5, Mockito, MockMvc |
 
-**Frontend** (Node.js 20+):
+**Frontend** (Node.js 22.12+):
 
 | Library | Version | Used for |
 |---|---|---|
@@ -78,14 +80,31 @@ quotes, contracts, favorites, ratings, material estimates, job status,
 scheduling, availability, work photos), all constraints, and the example data
 in `database/sample_data.sql` (see [Example data](#example-data)).
 
-For an existing database, do not rerun the fresh schema or seed scripts.
-Apply the additive schedule migration (keeps every existing row):
+For an existing database, do not rerun the fresh schema or seed scripts. Apply
+only the `add_*.sql` migrations your database does not already have, **in this
+order** (each is additive and keeps existing rows; every one is also folded into
+`schema.sql`, so a fresh database already has them all):
 
 ```bash
+psql -U YOUR_LOCAL_DB_USER -d homeimprove -v ON_ERROR_STOP=1 -f database/add_matching_fields.sql
+psql -U YOUR_LOCAL_DB_USER -d homeimprove -v ON_ERROR_STOP=1 -f database/add_quotes_and_favorites.sql
+psql -U YOUR_LOCAL_DB_USER -d homeimprove -v ON_ERROR_STOP=1 -f database/add_projects_and_quote_details.sql
+psql -U YOUR_LOCAL_DB_USER -d homeimprove -v ON_ERROR_STOP=1 -f database/add_profile_and_credentials.sql
+psql -U YOUR_LOCAL_DB_USER -d homeimprove -v ON_ERROR_STOP=1 -f database/add_material_estimates.sql
+psql -U YOUR_LOCAL_DB_USER -d homeimprove -v ON_ERROR_STOP=1 -f database/add_contractor_skills.sql
+psql -U YOUR_LOCAL_DB_USER -d homeimprove -v ON_ERROR_STOP=1 -f database/add_contracts.sql
+psql -U YOUR_LOCAL_DB_USER -d homeimprove -v ON_ERROR_STOP=1 -f database/add_job_status.sql
+psql -U YOUR_LOCAL_DB_USER -d homeimprove -v ON_ERROR_STOP=1 -f database/add_contractor_availability.sql
+psql -U YOUR_LOCAL_DB_USER -d homeimprove -v ON_ERROR_STOP=1 -f database/add_quote_integrity.sql
+psql -U YOUR_LOCAL_DB_USER -d homeimprove -v ON_ERROR_STOP=1 -f database/add_scheduled_jobs.sql
+psql -U YOUR_LOCAL_DB_USER -d homeimprove -v ON_ERROR_STOP=1 -f database/add_v4_record_integrity.sql
+psql -U YOUR_LOCAL_DB_USER -d homeimprove -v ON_ERROR_STOP=1 -f database/add_project_photos.sql
 psql -U YOUR_LOCAL_DB_USER -d homeimprove -v ON_ERROR_STOP=1 -f database/add_schedule_cancellation.sql
+psql -U YOUR_LOCAL_DB_USER -d homeimprove -v ON_ERROR_STOP=1 -f database/add_quote_terms.sql
 ```
 
-Older installations still need their applicable `add_*.sql` migrations first.
+The newest, `add_quote_terms.sql`, adds the `quotes.terms` column used when a
+contract is created from an accepted quote.
 
 To check an existing database for records that break the integrity rules
 (read-only, changes nothing): `psql -U postgres -d homeimprove -f database/check_v4_record_integrity.sql`.
@@ -139,22 +158,29 @@ npm run dev
 
 Open **http://localhost:5173** in your browser.
 
-### 4. (Optional) Contract e-signing
+### 4. Contract e-signing (DocuSeal)
 
-Contracts can be signed two ways. With **no configuration**, each party signs by
-typing the full name on their account — this works out of the box. To use
-DocuSeal's hosted e-signature flow instead, set a free test-mode key before
-starting the backend:
+Contracts are e-signed through DocuSeal's hosted test API. A free **test-mode
+key ships as the default** in `application.properties`, so e-signing works with
+no extra setup: when a customer accepts a quote, the contract is created in
+DocuSeal and both parties sign it in an embedded form on the contract page.
+**Either party can sign first** — the order is not fixed.
+
+To use your own key (or an EU account), set these before starting the backend;
+environment values override the default:
 
 ```bash
 # PowerShell
 $env:DOCUSEAL_API_KEY = "your-test-key"
+$env:DOCUSEAL_BASE_URL = "https://api.docuseal.eu"   # EU accounts only
 # bash
 export DOCUSEAL_API_KEY=your-test-key
 ```
 
-(Get a free test key from https://console.docuseal.com/api — test documents are
-watermarked and not legally binding.)
+Get a free test key from https://console.docuseal.com/api. Test documents are
+watermarked and not legally binding. The key is a server-side secret and never
+reaches the browser. If the key is cleared, contracts fall back to signing by
+typing the full name on your account.
 
 ---
 
@@ -201,7 +227,8 @@ one private window).
 **As a customer:** sign up, post a project (with photos), edit or delete it
 while it is open, find matches (by trade, ZIP, start date, radius and how
 important each part of the match is to you), save favorites, compare quotes,
-accept or decline them, sign the contract, follow job status, and **rate a
+accept or decline them (accepting a quote creates the contract to sign), sign
+the contract, follow job status, and **rate a
 contractor once they finish a job for you** (update or delete the rating later).
 Either role can delete their account from **Profile** (password required; not
 possible while they have accepted jobs or contracts).

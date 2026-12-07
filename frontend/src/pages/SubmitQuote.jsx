@@ -28,6 +28,7 @@ function SubmitQuote() {
   const [estimatedDays, setEstimatedDays] = useState('');
   const [hours, setHours] = useState('');
   const [startDate, setStartDate] = useState('');
+  const [terms, setTerms] = useState('');
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [sending, setSending] = useState(false);
@@ -61,6 +62,7 @@ function SubmitQuote() {
             setEstimatedDays(String(body.estimatedDays));
             setHours(body.hours == null ? '' : String(body.hours));
             setStartDate(body.startDate || '');
+            setTerms(body.terms || '');
             setCustomerUsername(body.customerUsername);
           } else {
             setError(body.message || 'That quote could not be loaded.');
@@ -126,6 +128,14 @@ function SubmitQuote() {
       setError('Enter a start date that is today or later.');
       return;
     }
+    if (!terms.trim()) {
+      setError('Add the contract terms. These become the contract the customer signs if they accept.');
+      return;
+    }
+    if (terms.split('\n').map((line) => line.trim()).filter(Boolean).length > 30) {
+      setError('Keep the contract to 30 terms or fewer, one per line.');
+      return;
+    }
 
     const payload = {
       contractorId: user.id,
@@ -135,6 +145,7 @@ function SubmitQuote() {
       estimatedDays: Number(estimatedDays),
       hours: hours ? Number(hours) : null,
       startDate,
+      terms: terms.trim(),
     };
 
     if (projectId) payload.projectRequestId = Number(projectId);
@@ -167,6 +178,7 @@ function SubmitQuote() {
           setEstimatedDays('');
           setHours('');
           setStartDate('');
+          setTerms('');
         }
       } else {
         setError(body.message || 'The quote could not be sent. Check the fields and try again.');
@@ -185,8 +197,8 @@ function SubmitQuote() {
       user={user}
       title={title}
       lede={projectId
-        ? 'Quote this project request. The customer sees it alongside any others.'
-        : 'Quote a customer for a job. They see it on their quotes page.'}
+        ? 'Quote this project request and set the contract terms. If the customer accepts, the contract is created for you both to sign.'
+        : 'Quote a customer and set the contract terms. If they accept, the contract is created for you both to sign.'}
     >
       {loading && <p className="empty">Loading...</p>}
 
@@ -265,6 +277,18 @@ function SubmitQuote() {
                 onChange={(e) => setStartDate(e.target.value)}
               />
             </div>
+          </div>
+
+          <div className="field">
+            <label htmlFor="terms">Contract terms</label>
+            <p className="field-hint">One term per line (up to 30). If the customer accepts this quote, these become the contract you both sign. The price above is the contract total, and the completion date is the start date plus the days to complete.</p>
+            <textarea
+              id="terms"
+              rows="6"
+              placeholder={'Half of the total is due before work starts.\nThe balance is due on completion.\nWork is guaranteed for one year.'}
+              value={terms}
+              onChange={(e) => setTerms(e.target.value)}
+            />
           </div>
 
           {error && <p className="form-error" role="alert">{error}</p>}

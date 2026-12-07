@@ -109,6 +109,28 @@ class AccountServiceTest {
     }
 
     @Test
+    void contractorSignupStoresTradeAndExperienceAndHashesPassword() {
+        SignupRequest contractor = customer();
+        contractor.setRole("contractor");
+        contractor.setTrade("Plumbing");
+        contractor.setExperienceYears(8);
+        contractor.setLicenseNumber("PA-12345");
+
+        UserResponse created = service.signup(contractor, null);
+
+        assertEquals("contractor", created.getRole());
+        assertEquals("Plumbing", created.getTrade());
+        assertEquals(Integer.valueOf(8), created.getExperienceYears());
+        assertEquals("PA-12345", created.getLicenseNumber());
+        verify(users).saveAndFlush(argThat(u ->
+                "contractor".equals(u.getRole())
+                        && "Plumbing".equals(u.getTrade())
+                        && Integer.valueOf(8).equals(u.getExperienceYears())
+                        && u.getPassword().startsWith("$2")
+                        && !u.getPassword().equals("longenough")));
+    }
+
+    @Test
     void contractorNeedsBothInsuranceFieldsOrNeither() {
         SignupRequest contractor = customer();
         contractor.setRole("contractor");

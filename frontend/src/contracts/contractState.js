@@ -1,23 +1,6 @@
-// Contracts live on the server now (/api/contracts); these helpers only check
-// the form and label statuses. The server repeats every check.
-
-export function validateContract(fields) {
-  const required = ['projectName', 'customerUsername', 'customerName', 'contractorName',
-    'description', 'cost', 'startDate', 'endDate', 'terms'];
-  if (required.some(key => !String(fields[key] ?? '').trim())) {
-    return 'Complete every field before creating the contract.';
-  }
-  if (!/^\d+(\.\d{1,2})?$/.test(fields.cost) || Number(fields.cost) <= 0 ||
-      !Number.isFinite(Number(fields.cost))) {
-    return 'Enter a total cost greater than zero with at most two decimal places.';
-  }
-  const validDate = value => /^\d{4}-\d{2}-\d{2}$/.test(value) &&
-    Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value;
-  if (!validDate(fields.startDate) || !validDate(fields.endDate) || fields.endDate < fields.startDate) {
-    return 'Enter valid dates with completion on or after the start date.';
-  }
-  return '';
-}
+// Contracts live on the server (/api/contracts) and are created when a customer
+// accepts a quote. These helpers only label statuses and format values for
+// display; the server does all validation.
 
 /** Short status label for a contract, from the viewer's side. */
 export function statusLabel(contract) {

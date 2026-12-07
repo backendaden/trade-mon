@@ -40,8 +40,7 @@ public class WorkPhotoController {
     }
 
     private static Long sessionUserId(HttpServletRequest request) {
-        var session = request.getSession(false);
-        return session == null ? null : (Long) session.getAttribute("userId");
+        return SessionUser.idOf(request);
     }
 
     @GetMapping("/{id}")

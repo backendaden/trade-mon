@@ -1,6 +1,5 @@
 import { Routes, Route } from 'react-router-dom';
 import Contracts from './pages/Contracts';
-import CreateContract from './pages/CreateContract';
 import RolePicker from './pages/RolePicker';
 import Signup from './pages/Signup';
 import Login from './pages/Login';
@@ -37,7 +36,6 @@ function App() {
       <Route path="/material-estimate" element={<MaterialEstimate />} />
       <Route path="/material-estimates" element={<MaterialEstimateView />} />
       <Route path="/contracts" element={<Contracts />} />
-      <Route path="/contracts/new" element={<CreateContract />} />
       <Route path="/contract-review" element={<ContractReview />} />
       <Route path="/submit-quote" element={<SubmitQuote />} />
       <Route path="/quotes" element={<Quotes />} />

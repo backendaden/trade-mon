@@ -174,8 +174,7 @@ public class MatchController {
     }
 
     private Long userId(HttpServletRequest request) {
-        var session = request.getSession(false);
-        return session == null ? null : (Long) session.getAttribute("userId");
+        return SessionUser.idOf(request);
     }
 
     private void throttle(HttpServletRequest request) {

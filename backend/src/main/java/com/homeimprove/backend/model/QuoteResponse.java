@@ -26,6 +26,7 @@ public class QuoteResponse {
     private Integer estimatedDays;
     private Integer hours;
     private LocalDate startDate;
+    private String terms;
     private String status;
     private Long projectRequestId;
     private String projectTitle;
@@ -69,6 +70,9 @@ public class QuoteResponse {
 
     public LocalDate getStartDate() { return startDate; }
     public void setStartDate(LocalDate startDate) { this.startDate = startDate; }
+
+    public String getTerms() { return terms; }
+    public void setTerms(String terms) { this.terms = terms; }
 
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }

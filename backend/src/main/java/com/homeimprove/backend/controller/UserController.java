@@ -121,7 +121,7 @@ public class UserController {
             return ResponseEntity.status(403).body(Map.of("message", "This request could not be verified. Reload the page and try again."));
         }
         var session = httpRequest.getSession(false);
-        Long sessionUserId = session == null ? null : (Long) session.getAttribute("userId");
+        Long sessionUserId = SessionUser.idOf(httpRequest);
         String password = body == null ? null : body.get("password");
         var files = accountDeletion.delete(sessionUserId, id, password);
         workPhotoService.deleteQuietly(files);
@@ -144,8 +144,7 @@ public class UserController {
         if (!"TradeMon".equals(httpRequest.getHeader("X-Requested-With"))) {
             return ResponseEntity.status(403).body(Map.of("message", "This request could not be verified. Reload the page and try again."));
         }
-        var session = httpRequest.getSession(false);
-        Long sessionUserId = session == null ? null : (Long) session.getAttribute("userId");
+        Long sessionUserId = SessionUser.idOf(httpRequest);
         if (sessionUserId == null) {
             return ResponseEntity.status(401).body(Map.of("message", "Your login has expired. Log in again to edit your profile."));
         }

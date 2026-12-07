@@ -19,6 +19,7 @@ public class QuoteRequest {
     private Integer estimatedDays;
     private Integer hours;
     private LocalDate startDate;
+    private String terms;
 
     public Long getContractorId() { return contractorId; }
     public void setContractorId(Long contractorId) { this.contractorId = contractorId; }
@@ -46,4 +47,7 @@ public class QuoteRequest {
 
     public LocalDate getStartDate() { return startDate; }
     public void setStartDate(LocalDate startDate) { this.startDate = startDate; }
+
+    public String getTerms() { return terms; }
+    public void setTerms(String terms) { this.terms = terms; }
 }

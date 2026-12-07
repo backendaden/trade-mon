@@ -84,6 +84,18 @@ function QuoteDetails() {
             <h3>What the job includes</h3>
             <p className="prewrap">{quote.description}</p>
           </div>
+
+          {quote.terms && (
+            <div className="band">
+              <h3>Contract terms</h3>
+              <p className="prewrap">{quote.terms}</p>
+              <p className="muted">
+                {quote.status === 'accepted'
+                  ? 'You accepted this quote, so the contract is in Contracts for you both to sign.'
+                  : 'If you accept this quote, these terms become the contract you both sign.'}
+              </p>
+            </div>
+          )}
         </article>
       )}
 

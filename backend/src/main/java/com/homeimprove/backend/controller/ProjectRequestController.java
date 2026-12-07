@@ -41,16 +41,14 @@ public class ProjectRequestController {
     }
 
     private static Long sessionUserId(jakarta.servlet.http.HttpServletRequest request) {
-        var session = request.getSession(false);
-        return session == null ? null : (Long) session.getAttribute("userId");
+        return SessionUser.idOf(request);
     }
 
     @CrossOrigin(origins = "http://localhost:5173", allowCredentials = "true")
     @PostMapping(value = "/{id}/photos/import", consumes = "application/json", headers = "X-Requested-With=TradeMon")
     public ResponseEntity<?> importPhotos(@PathVariable Long id, @RequestBody java.util.List<String> photos,
                                          jakarta.servlet.http.HttpServletRequest request) {
-        var session = request.getSession(false);
-        Long userId = session == null ? null : (Long) session.getAttribute("userId");
+        Long userId = SessionUser.idOf(request);
         try { return ResponseEntity.ok(projectRequestService.importPhotos(id, userId, photos)); }
         catch (IllegalArgumentException e) { return ResponseEntity.badRequest().body(Map.of("message", e.getMessage())); }
     }

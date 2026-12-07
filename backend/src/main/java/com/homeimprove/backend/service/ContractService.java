@@ -1,30 +1,27 @@
 package com.homeimprove.backend.service;
 
 import com.homeimprove.backend.model.Contract;
-import com.homeimprove.backend.model.ContractRequest;
 import com.homeimprove.backend.model.ContractResponse;
 import com.homeimprove.backend.model.Quote;
 import com.homeimprove.backend.model.User;
 import com.homeimprove.backend.repository.ContractRepository;
-import com.homeimprove.backend.repository.QuoteRepository;
 import com.homeimprove.backend.repository.UserRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.regex.Pattern;
 
 /**
- * Contracts between a contractor and a customer. The contractor signs first,
- * the customer second.
+ * Contracts between a contractor and a customer. Either party may sign in any
+ * order; the contract is fully signed once both have.
  *
  * When DOCUSEAL_API_KEY is set, each new contract is sent to DocuSeal and both
  * parties sign in DocuSeal's form; the signed PDF and audit trail come from
@@ -49,63 +46,66 @@ public class ContractService {
     public record SignedFiles(List<DocusealClient.Document> documents, String auditLogUrl) {
     }
 
-    private static final Pattern MONEY = Pattern.compile("\\d{1,8}(\\.\\d{1,2})?");
     private static final Pattern CONTROL_CHARS = Pattern.compile("[\\p{Cntrl}&&[^\\n\\r\\t]]");
 
     private final ContractRepository contractRepository;
     private final UserRepository userRepository;
-    private final QuoteRepository quoteRepository;
     private final DocusealClient docuseal;
 
     public ContractService(ContractRepository contractRepository, UserRepository userRepository,
-                           QuoteRepository quoteRepository, DocusealClient docuseal) {
+                           DocusealClient docuseal) {
         this.contractRepository = contractRepository;
         this.userRepository = userRepository;
-        this.quoteRepository = quoteRepository;
         this.docuseal = docuseal;
     }
 
-    public ContractResponse create(Long contractorId, ContractRequest request) {
-        if (request == null) {
-            throw new IllegalArgumentException("Fill in the contract form first.");
+    /**
+     * Builds and sends the contract for an accepted quote. The quote already
+     * carries the project, price, dates and terms; both parties' names come from
+     * their accounts. Returns null for a quote saved before terms existed (no
+     * terms to contract on), and no-ops if a contract for this quote already
+     * exists. Called from QuoteService.accept inside its transaction, so a
+     * DocuSeal failure rolls the acceptance back.
+     */
+    @Transactional
+    public ContractResponse createFromQuote(Quote quote) {
+        if (quote == null || trim(quote.getTerms()) == null) {
+            return null;
         }
-        User contractor = requireUser(contractorId, "contractor",
-                "Log in as a contractor to create a contract.");
+        if (quote.getId() != null) {
+            Optional<Contract> existing = contractRepository.findByQuoteId(quote.getId());
+            if (existing.isPresent()) {
+                return toResponse(existing.get(), quote.getContractorId());
+            }
+        }
 
-        String customerUsername = trim(request.getCustomerUsername());
-        if (customerUsername == null) {
-            throw new IllegalArgumentException("Enter the customer's username.");
-        }
-        User customer = userRepository.findByUsernameIgnoreCase(customerUsername)
-                .filter(user -> "customer".equalsIgnoreCase(user.getRole()))
-                .orElseThrow(() -> new IllegalArgumentException("No customer account has the username \""
-                        + customerUsername + "\". Check the spelling with the customer."));
+        User contractor = requireUser(quote.getContractorId(), "contractor",
+                "The contractor on this quote no longer exists.");
+        User customer = requireUser(quote.getCustomerId(), "customer",
+                "The customer on this quote no longer exists.");
 
         Contract contract = new Contract();
         contract.setContractorId(contractor.getId());
         contract.setCustomerId(customer.getId());
-        Quote linkedQuote = checkQuote(request.getQuoteId(), contractor, customer);
-        contract.setQuoteId(linkedQuote == null ? null : linkedQuote.getId());
-        contract.setProjectName(requireText(request.getProjectName(), 100, "Project name"));
-        contract.setContractorName(requireText(request.getContractorName(), 100, "Contractor name"));
-        contract.setCustomerName(requireCustomerName(request.getCustomerName(), customer));
-        contract.setDescription(requireText(request.getDescription(), 2000, "Work description"));
-        BigDecimal cost = requireCost(request.getCost());
-        if (linkedQuote != null && cost.compareTo(linkedQuote.getPrice()) != 0) {
-            throw new IllegalArgumentException("The contract total must match the selected quote, which already includes labor and materials. Reload and select the quote again.");
-        }
-        contract.setCost(linkedQuote == null ? cost : linkedQuote.getPrice());
+        contract.setQuoteId(quote.getId());
+        contract.setProjectName(requireText(quote.getJobTitle(), 100, "Project name"));
+        contract.setContractorName(nameFor(contractor));
+        contract.setCustomerName(nameFor(customer));
+        contract.setDescription(requireText(quote.getDescription(), 2000, "Work description"));
+        contract.setCost(quote.getPrice());
 
-        LocalDate start = requireDate(request.getStartDate(), "start date");
-        LocalDate end = requireDate(request.getEndDate(), "completion date");
-        if (end.isBefore(start)) {
-            throw new IllegalArgumentException("The completion date can't be before the start date.");
-        }
+        LocalDate start = quote.getStartDate() == null ? LocalDate.now() : quote.getStartDate();
+        int days = quote.getEstimatedDays() == null ? 1 : quote.getEstimatedDays();
         contract.setStartDate(start);
-        contract.setEndDate(end);
-        contract.setTerms(requireTerms(request.getTerms()));
+        contract.setEndDate(start.plusDays(days));
+        contract.setTerms(requireTerms(quote.getTerms()));
         contract.setStatus(Contract.AWAITING_CONTRACTOR);
 
+        return persist(contract, contractor, customer);
+    }
+
+    /** Sends the built contract to DocuSeal when configured, then saves it. */
+    private ContractResponse persist(Contract contract, User contractor, User customer) {
         if (docuseal.isConfigured()) {
             // Send to DocuSeal before saving, so a failure there leaves no half-made contract behind.
             DocusealClient.CreatedSubmission sent = docuseal.createSubmission(
@@ -123,6 +123,12 @@ public class ContractService {
 
         Contract saved = contractRepository.save(contract);
         return toResponse(saved, contractor.getId());
+    }
+
+    /** The name shown on the contract: the account's full name, or the username if it has none. */
+    private static String nameFor(User user) {
+        String name = trim(user.getFullName());
+        return name != null ? name : user.getUsername();
     }
 
     public List<ContractResponse> listFor(Long userId) {
@@ -164,9 +170,7 @@ public class ContractService {
             throw new IllegalArgumentException("This contract was declined, so it can't be signed. Create a new one.");
         }
         if (!isTurnOf(contract, userId)) {
-            throw new IllegalArgumentException(Contract.AWAITING_CONTRACTOR.equals(contract.getStatus())
-                    ? "The contractor signs first. You can sign once they have."
-                    : "You have already signed. The customer signs next.");
+            throw new IllegalArgumentException("You have already signed this contract. It is waiting for the other party to sign.");
         }
         return Objects.equals(contract.getContractorId(), userId)
                 ? contract.getContractorSigningUrl()
@@ -209,13 +213,21 @@ public class ContractService {
         if (userId.equals(contract.getContractorId())) {
             contract.setContractorSignature(signature);
             contract.setContractorSignedAt(Instant.now());
-            contract.setStatus(Contract.AWAITING_CUSTOMER);
         } else {
             contract.setCustomerSignature(signature);
             contract.setCustomerSignedAt(Instant.now());
-            contract.setStatus(Contract.SIGNED);
         }
+        contract.setStatus(statusFromSignatures(contract));
         return toResponse(contractRepository.save(contract), userId);
+    }
+
+    /** The status that matches who has signed. Either party may sign in any order. */
+    private static String statusFromSignatures(Contract contract) {
+        boolean contractorSigned = contract.getContractorSignedAt() != null;
+        boolean customerSigned = contract.getCustomerSignedAt() != null;
+        if (contractorSigned && customerSigned) return Contract.SIGNED;
+        if (contractorSigned) return Contract.AWAITING_CUSTOMER;
+        return Contract.AWAITING_CONTRACTOR;  // nobody yet, or only the customer so far: still waiting on the contractor
     }
 
     @Transactional
@@ -280,9 +292,18 @@ public class ContractService {
         return ContractResponse.from(contract, contractorUsername, customerUsername, isTurnOf(contract, viewerId));
     }
 
+    /** A party may sign while the contract is open and they have not signed yet. Order does not matter. */
     private static boolean isTurnOf(Contract contract, Long userId) {
-        return (Contract.AWAITING_CONTRACTOR.equals(contract.getStatus()) && Objects.equals(contract.getContractorId(), userId))
-                || (Contract.AWAITING_CUSTOMER.equals(contract.getStatus()) && Objects.equals(contract.getCustomerId(), userId));
+        if (Contract.SIGNED.equals(contract.getStatus()) || Contract.DECLINED.equals(contract.getStatus())) {
+            return false;
+        }
+        if (Objects.equals(contract.getContractorId(), userId)) {
+            return contract.getContractorSignedAt() == null;
+        }
+        if (Objects.equals(contract.getCustomerId(), userId)) {
+            return contract.getCustomerSignedAt() == null;
+        }
+        return false;
     }
 
     private static void checkParty(Contract contract, Long userId) {
@@ -303,20 +324,6 @@ public class ContractService {
         return user;
     }
 
-    /** A quote is optional, but if one is named it must be between these two people. */
-    private Quote checkQuote(Long quoteId, User contractor, User customer) {
-        if (quoteId == null) {
-            return null;
-        }
-        Quote quote = quoteRepository.findById(quoteId)
-                .orElseThrow(() -> new IllegalArgumentException("That quote no longer exists. Pick another or leave it blank."));
-        if (!Objects.equals(quote.getContractorId(), contractor.getId())
-                || !Objects.equals(quote.getCustomerId(), customer.getId())) {
-            throw new IllegalArgumentException("That quote is not between you and this customer. Pick another or leave it blank.");
-        }
-        return quote;
-    }
-
     private static String requireText(String value, int max, String label) {
         String text = trim(value);
         if (text == null) {
@@ -331,30 +338,6 @@ public class ContractService {
         return text;
     }
 
-    private static BigDecimal requireCost(String value) {
-        String text = trim(value);
-        if (text == null || !MONEY.matcher(text).matches()) {
-            throw new IllegalArgumentException("Enter the total cost in dollars, for example 4500 or 4500.50.");
-        }
-        BigDecimal cost = new BigDecimal(text);
-        if (cost.signum() <= 0) {
-            throw new IllegalArgumentException("The total cost must be more than zero.");
-        }
-        return cost;
-    }
-
-    private static LocalDate requireDate(String value, String label) {
-        String text = trim(value);
-        if (text == null) {
-            throw new IllegalArgumentException("Choose the " + label + ".");
-        }
-        try {
-            return LocalDate.parse(text);
-        } catch (DateTimeParseException e) {
-            throw new IllegalArgumentException("The " + label + " isn't a real date. Pick it again.");
-        }
-    }
-
     private static String requireTerms(String value) {
         String text = requireText(value, 4000, "Contract terms");
         List<String> lines = text.lines().map(String::trim).filter(line -> !line.isEmpty()).toList();
@@ -362,30 +345,6 @@ public class ContractService {
             throw new IllegalArgumentException("Keep the contract to 30 terms or fewer.");
         }
         return String.join("\n", lines);
-    }
-
-    /**
-     * The customer's full name as the contractor typed it must match the full
-     * name on that customer's account (ignoring case and extra spaces), so the
-     * contract is tied to the right person. The account's spelling is stored.
-     * The account name is never echoed back, so a wrong guess reveals nothing.
-     */
-    private static String requireCustomerName(String typed, User customer) {
-        String name = requireText(typed, 100, "Customer's full name");
-        String accountName = trim(customer.getFullName());
-        if (accountName == null) {
-            throw new IllegalArgumentException("The customer \"" + customer.getUsername()
-                    + "\" has no full name on their account, so this contract can't be linked to them.");
-        }
-        if (!collapseSpaces(name).equalsIgnoreCase(collapseSpaces(accountName))) {
-            throw new IllegalArgumentException("That name doesn't match the full name on the customer \""
-                    + customer.getUsername() + "\"'s account. Check the spelling with the customer.");
-        }
-        return accountName;
-    }
-
-    private static String collapseSpaces(String value) {
-        return value.trim().replaceAll("\\s+", " ");
     }
 
     private static String trim(String value) {

@@ -86,6 +86,7 @@ CREATE TABLE quotes (
     estimated_days INT NOT NULL CHECK (estimated_days BETWEEN 1 AND 365),
     hours INT,
     start_date DATE,
+    terms VARCHAR(4000),                     -- contract terms, one per line; the contract is built from this when accepted
     status VARCHAR(20) NOT NULL DEFAULT 'sent',
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );

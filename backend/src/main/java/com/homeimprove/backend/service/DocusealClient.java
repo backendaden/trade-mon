@@ -27,7 +27,7 @@ import java.util.Map;
 @Component
 public class DocusealClient {
 
-    /** One person who signs, in signing order. */
+    /** One person who signs. Either party may sign in any order. */
     public record Signer(String role, String name, String email, String externalId) {
     }
 
@@ -61,7 +61,7 @@ public class DocusealClient {
 
     /**
      * Creates a one-off signing request from HTML. Emails are switched off:
-     * both people sign inside TRADE-MON, in order.
+     * both people sign inside TRADE-MON, and either may sign first.
      */
     public CreatedSubmission createSubmission(String name, String html, List<Signer> signers) {
         List<Map<String, Object>> submitters = new ArrayList<>();
@@ -80,7 +80,8 @@ public class DocusealClient {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("name", name);
         body.put("send_email", false);
-        body.put("order", "preserved");
+        // "random" lets either party sign whenever they want, rather than in a fixed order.
+        body.put("order", "random");
         body.put("documents", List.of(Map.of("name", name, "html", html)));
         body.put("submitters", submitters);
 

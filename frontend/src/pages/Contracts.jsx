@@ -58,15 +58,9 @@ function Contracts() {
       user={user}
       title="Contracts"
       lede={isContractor
-        ? 'Write a contract for a customer. You sign first, then the customer signs.'
-        : 'Contracts from your contractors. Read each one, then sign once the contractor has.'}
+        ? 'A contract is created when a customer accepts one of your quotes. Either of you can sign, in any order.'
+        : 'Contracts from your contractors. Read each one and sign — either of you can sign first.'}
     >
-      {isContractor && (
-        <div className="actions actions-inline">
-          <Link className="btn btn-primary" to="/contracts/new" state={{ user }}>New contract</Link>
-        </div>
-      )}
-
       {loading && <p className="muted" role="status">Loading your contracts...</p>}
       {error && <p className="form-error" role="alert">{error}</p>}
 
@@ -74,7 +68,7 @@ function Contracts() {
         <div className="card">
           <p className="empty">
             {isContractor
-              ? 'No contracts yet. Create one when a customer accepts your quote.'
+              ? 'No contracts yet. One is created automatically when a customer accepts a quote you sent.'
               : 'No contracts yet. When a contractor sends you one, it shows up here.'}
           </p>
         </div>

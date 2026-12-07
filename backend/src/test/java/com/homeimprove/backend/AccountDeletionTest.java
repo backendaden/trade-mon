@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -19,6 +20,7 @@ import static org.junit.jupiter.api.Assertions.*;
 /** Deleting an account against the real database: what is removed, and what blocks it. */
 @SpringBootTest
 @Transactional
+@TestPropertySource(properties = "docuseal.api-key=")  // contracts sign by typed name in tests; never call the real DocuSeal API
 class AccountDeletionTest {
     @Autowired UserRepository users;
     @Autowired ProjectRequestService projects;
@@ -39,7 +41,8 @@ class AccountDeletionTest {
     QuoteResponse quote(User contractor, Long project) {
         var r = new QuoteRequest(); r.setContractorId(contractor.getId()); r.setProjectRequestId(project);
         r.setJobTitle("Leak"); r.setDescription("Fix the leak"); r.setPrice(new BigDecimal("150.00"));
-        r.setEstimatedDays(1); r.setStartDate(LocalDate.now().plusDays(5)); return quotes.submit(r);
+        r.setEstimatedDays(1); r.setStartDate(LocalDate.now().plusDays(5));
+        r.setTerms("Half due at start.\nBalance on completion."); return quotes.submit(r);
     }
 
     long count(String sql, Long id) {

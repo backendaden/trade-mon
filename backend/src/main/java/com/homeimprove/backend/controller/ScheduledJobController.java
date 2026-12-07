@@ -34,8 +34,7 @@ public class ScheduledJobController {
     private Long userId(HttpServletRequest request) {
         if (!request.getParameterMap().isEmpty())
             throw new IllegalArgumentException("Schedule endpoints do not accept query parameters.");
-        var session = request.getSession(false);
-        return session == null ? null : (Long) session.getAttribute("userId");
+        return SessionUser.idOf(request);
     }
 
     private Long writer(HttpServletRequest request) {

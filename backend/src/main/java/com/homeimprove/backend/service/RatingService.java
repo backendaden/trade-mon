@@ -128,6 +128,24 @@ public class RatingService {
         ratings.delete(rating);
     }
 
+    /**
+     * A contractor's average star rating (1 to 5), or null when they have no
+     * ratings yet. The one place this average is computed, so it reads the same
+     * on the quotes page, the favorites page and anywhere else it is shown.
+     */
+    @Transactional(readOnly = true)
+    public Double averageStars(Long contractorId) {
+        double sum = 0;
+        int counted = 0;
+        for (Rating rating : ratings.findByContractorId(contractorId)) {
+            if (rating.getStars() != null) {
+                sum += rating.getStars();
+                counted++;
+            }
+        }
+        return counted == 0 ? null : sum / counted;
+    }
+
     private void requireCustomer(Long customerId) {
         if (customerId == null) {
             throw new SecurityException("Log in as a customer to manage your ratings.");

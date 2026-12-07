@@ -8,7 +8,6 @@ import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -44,20 +43,17 @@ class ContractControllerTest {
     }
 
     @Test
-    void createNeedsTheAppHeaderAndHidesDatabaseErrors() throws Exception {
-        mvc.perform(post("/api/contracts").session(session).contentType("application/json").content("{}"))
-                .andExpect(status().isNotFound());
-
-        when(contracts.create(eq(7L), any())).thenThrow(new DataAccessResourceFailureException("private details"));
-        mvc.perform(post("/api/contracts").session(session).header("X-Requested-With", "TradeMon")
-                        .contentType("application/json").content("{\"customerUsername\":\"dana\"}"))
+    void hidesDatabaseErrorsBehindAGenericMessage() throws Exception {
+        when(contracts.listFor(7L)).thenThrow(new DataAccessResourceFailureException("private details"));
+        mvc.perform(get("/api/contracts").session(session))
                 .andExpect(status().isInternalServerError())
                 .andExpect(jsonPath("$.message").value("Could not save or load the contract. Please try again."));
     }
 
     @Test
     void rejectsMalformedJsonAndInvalidContractId() throws Exception {
-        mvc.perform(post("/api/contracts").session(session)
+        // Malformed body on a signing request is turned into a 400 with a safe message.
+        mvc.perform(post("/api/contracts/12/sign").session(session)
                         .header("X-Requested-With", "TradeMon").contentType("application/json").content("{"))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.message").exists());
         mvc.perform(get("/api/contracts/abc").session(session))

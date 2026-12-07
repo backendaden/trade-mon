@@ -9,9 +9,10 @@ import static org.junit.jupiter.api.Assertions.*;
 class QuoteTotalTest {
     @Test void materialBreakdownNeverIncreasesTheInclusiveQuotePrice() {
         var quotes=mock(QuoteRepository.class);var users=mock(UserRepository.class);
-        var ratings=mock(RatingRepository.class);var projects=mock(ProjectRequestRepository.class);
+        var ratings=mock(RatingService.class);var projects=mock(ProjectRequestRepository.class);
         var estimates=mock(MaterialEstimateRepository.class);
-        var service=new QuoteService(quotes,users,ratings,projects,estimates);
+        var contracts=mock(ContractService.class);
+        var service=new QuoteService(quotes,users,ratings,projects,estimates,contracts);
         var quote=new Quote();quote.setId(1L);quote.setContractorId(2L);quote.setCustomerId(3L);
         quote.setProjectRequestId(4L);quote.setPrice(new BigDecimal("100.00"));
         when(quotes.findById(1L)).thenReturn(Optional.of(quote));
