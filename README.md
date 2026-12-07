@@ -156,7 +156,7 @@ export DOCUSEAL_API_KEY=your-test-key
 (Get a free test key from https://console.docuseal.com/api — test documents are
 watermarked and not legally binding.)
 
-### 5. (Optional) AI features: photo suggestions and workmanship scores
+### 5. (Optional) AI features: photo suggestions, materials estimates and workmanship scores
 
 On **New project**, a customer who adds photos can click **Suggest trade and details
 from photos**. Claude (`claude-opus-5-5`) reads the photos and pre-fills the trade
@@ -179,8 +179,15 @@ Claude reviews them in the background (paint edges, tile alignment, gaps and sea
 and the 0 to 100 score becomes the seventh matching criterion. Contractors without rated
 photos count as a neutral 50. Code: `WorkmanshipService`; details in `docs/MATCHING.md`.
 
+It also powers **AI materials estimates**: on **My projects**, the owner clicks **Estimate
+materials with AI** and Claude lists the materials with a low-to-high cost for each, from both
+photo sets and the description (materials only, not labor, not a quote). The server totals the
+range itself and saves it; contractors see it under the project in **Open projects**.
+Code: `ProjectSuggestionService.estimateMaterials`, `POST /api/project-requests/{id}/ai-materials`.
+
 Existing databases need `database/add_photos_and_workmanship.sql` (workmanship columns and
-the "how I want it to look" project photo table); a fresh `schema.sql` already has them.
+the "how I want it to look" project photo table) and then `database/add_ai_materials.sql`;
+a fresh `schema.sql` already has them.
 
 ---
 

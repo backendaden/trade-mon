@@ -3,6 +3,7 @@ import { API_BASE } from '../js/api';
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate, Link } from 'react-router-dom';
 import AppShell from '../components/AppShell';
+import { AiMaterials, ProjectPhotoSets } from '../components/ProjectExtras';
 
 const TRADES = ['General Carpentry', 'Electrical', 'Plumbing', 'HVAC', 'Tiling/Flooring'];
 const HEADERS = { 'Content-Type': 'application/json', 'X-Requested-With': 'TradeMon' };
@@ -164,7 +165,9 @@ function Projects() {
               {!project.photos?.length && loadPhotos(project.id).length > 0 && <button className="btn btn-secondary" disabled={importing === project.id} onClick={() => importPhotos(project)}>
                 {importing === project.id ? 'Importing photos...' : 'Import photos saved in this browser'}
               </button>}
-              {project.photos?.length > 0 && <ul className="work-photos">{project.photos.map((src, index) => <li className="work-photo" key={index}><img className="work-photo-img" src={src} alt={`Project photo ${index + 1}`} /></li>)}</ul>}
+              <ProjectPhotoSets project={project} goalHeading="How you want it to look" />
+              <AiMaterials project={project} canRequest
+                onUpdated={(updated) => setProjects((all) => all.map((item) => (item.id === updated.id ? updated : item)))} />
 
               <div className="stat-row">
                 <div className="stat">

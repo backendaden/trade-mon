@@ -48,7 +48,11 @@ export function matchCriteria(contractor) {
   const info = {
     distance,
     skills,
-    experience: numberValue(contractor.experienceYears, ' years'),
+    experience: [
+      numberValue(contractor.experienceYears, ' years'),
+      ...[['licenseProvided', 'license'], ['insuranceProvided', 'insurance'], ['registrationProvided', 'registration']]
+        .filter(([flag]) => contractor[flag]).map(([, label]) => label),
+    ].join(', '),
     rating: reviews,
     trackRecord: hasNumber(contractor.acceptedJobs) ? `${plural(contractor.acceptedJobs, 'accepted job')}` : NOT_AVAILABLE,
     availability: hasNumber(contractor.freeDays)
@@ -62,7 +66,7 @@ export function matchCriteria(contractor) {
   return [
     { key: 'distance', label: 'Distance' },
     { key: 'skills', label: 'Skills' },
-    { key: 'experience', label: 'Experience' },
+    { key: 'experience', label: 'Experience & credentials' },
     { key: 'rating', label: 'Reviews' },
     { key: 'trackRecord', label: 'Track record' },
     { key: 'availability', label: 'Availability' },

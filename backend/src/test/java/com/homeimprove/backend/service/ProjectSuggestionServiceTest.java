@@ -54,10 +54,40 @@ class ProjectSuggestionServiceTest {
         when(users.findById(1L)).thenReturn(Optional.of(contractor));
         when(users.findById(2L)).thenReturn(Optional.of(customer));
 
-        var service = new ProjectSuggestionService("", users);
+        var service = new ProjectSuggestionService("", users, mock(com.homeimprove.backend.repository.ProjectRequestRepository.class));
         assertFalse(service.isConfigured());
         assertThrows(SecurityException.class, () -> service.suggest(1L, List.of(JPEG), null, ""));
         assertThrows(SecurityException.class, () -> service.suggest(null, List.of(JPEG), null, ""));
         assertThrows(IllegalStateException.class, () -> service.suggest(2L, List.of(JPEG), null, ""));
+    }
+
+    @Test
+    void materialsEstimateIsCleanedAndTotalledByTheServer() {
+        var draft = new ProjectSuggestionService.MaterialsDraft(java.util.Arrays.asList(
+                new ProjectSuggestionService.MaterialItem("Tile", "60 sq ft", 180.004, 120),   // swapped range
+                new ProjectSuggestionService.MaterialItem("Grout", "1 bag", -5, 25),           // negative low
+                new ProjectSuggestionService.MaterialItem(" ", "x", 10, 10),                    // no name: dropped
+                null), " Assumes a 6x10 floor. ");
+        var estimate = ProjectSuggestionService.cleaned(draft, "now");
+        assertEquals(2, estimate.items().size());
+        assertEquals(120, estimate.items().get(0).lowCost(), 0.001);
+        assertEquals(180, estimate.items().get(0).highCost(), 0.001);
+        assertEquals(0, estimate.items().get(1).lowCost(), 0.001);
+        assertEquals(120, estimate.lowTotal(), 0.001);
+        assertEquals(205, estimate.highTotal(), 0.001);
+        assertEquals("Assumes a 6x10 floor.", estimate.notes());
+    }
+
+    @Test
+    void onlyTheOwnerCanAskForAMaterialsEstimate() {
+        var projects = mock(com.homeimprove.backend.repository.ProjectRequestRepository.class);
+        var project = new com.homeimprove.backend.model.ProjectRequest();
+        project.setCustomerId(2L);
+        when(projects.findById(5L)).thenReturn(Optional.of(project));
+        var service = new ProjectSuggestionService("", mock(UserRepository.class), projects);
+        assertThrows(SecurityException.class, () -> service.estimateMaterials(5L, 3L));
+        assertThrows(SecurityException.class, () -> service.estimateMaterials(5L, null));
+        assertThrows(IllegalArgumentException.class, () -> service.estimateMaterials(6L, 2L));
+        assertThrows(IllegalStateException.class, () -> service.estimateMaterials(5L, 2L)); // owner, but no API key
     }
 }

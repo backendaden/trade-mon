@@ -28,8 +28,10 @@ function today() {
  * the six settings into a weighted average, so a part rated 5 counts five
  * times as much as a part rated 1.
  */
+const WEEKDAYS = [['mon', 'Mon'], ['tue', 'Tue'], ['wed', 'Wed'], ['thu', 'Thu'], ['fri', 'Fri'], ['sat', 'Sat'], ['sun', 'Sun']];
+
 export default function MatchControls({
-  weights, onWeights, radius, onRadius, sort, onSort, skillsUsed, startDate, onStartDate,
+  weights, onWeights, radius, onRadius, sort, onSort, skillsUsed, startDate, onStartDate, days = [], onDays,
 }) {
   const setOne = (key, value) => onWeights({ ...weights, [key]: value });
 
@@ -67,6 +69,24 @@ export default function MatchControls({
           </div>
         )}
       </div>
+      {onDays && (
+        <fieldset className="field">
+          <legend>Days that suit you (leave all unticked for any day)</legend>
+          <div className="importance-buttons">
+            {WEEKDAYS.map(([key, label]) => (
+              <label key={key}>
+                <input
+                  type="checkbox"
+                  checked={days.includes(key)}
+                  onChange={(e) => onDays(e.target.checked ? [...days, key] : days.filter((d) => d !== key))}
+                />
+                {' '}{label}
+              </label>
+            ))}
+          </div>
+          <span className="field-hint">Only days when you and the contractor are both free count.</span>
+        </fieldset>
+      )}
 
       <p className="section-label" id="importance-label">How important is each part? (1 = a little, 5 = most)</p>
       <div className="weight-grid">

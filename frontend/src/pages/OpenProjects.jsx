@@ -2,6 +2,7 @@ import { API_BASE } from '../js/api';
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate, Link } from 'react-router-dom';
 import AppShell from '../components/AppShell';
+import { AiMaterials, ProjectPhotoSets } from '../components/ProjectExtras';
 
 /** Open project requests in the contractor's own trade, ready to quote on. */
 function OpenProjects() {
@@ -85,7 +86,8 @@ function OpenProjects() {
               </div>
 
               <p>{project.description}</p>
-              {project.photos?.length > 0 && <ul className="work-photos">{project.photos.map((src, index) => <li className="work-photo" key={index}><img className="work-photo-img" src={src} alt={`Project photo ${index + 1}`} /></li>)}</ul>}
+              <ProjectPhotoSets project={project} />
+              <AiMaterials project={project} />
 
               <div className="stat-row">
                 <div className="stat">

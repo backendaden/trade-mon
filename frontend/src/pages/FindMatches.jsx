@@ -22,7 +22,7 @@ const CUSTOMER_TABS = [
 ];
 
 /** Runs the matching process on the server. Sends the login cookie so the run can be saved to the user's history. */
-async function requestRun({ trade, zip, description, radius, sort, weights, startDate }) {
+async function requestRun({ trade, zip, description, radius, sort, weights, startDate, days }) {
   const params = new URLSearchParams({
     trade, zip, sort,
     wDistance: weights.distance, wSkills: weights.skills, wExperience: weights.experience,
@@ -30,6 +30,7 @@ async function requestRun({ trade, zip, description, radius, sort, weights, star
     wWorkmanship: weights.workmanship,
   });
   if (startDate) params.set('start', startDate);
+  if (days?.length) params.set('days', days.join(','));
   if (description && description.trim()) params.set('description', description.trim());
   if (radius) params.set('radius', radius);
 
@@ -56,6 +57,7 @@ function FindMatches() {
   const [sort, setSort] = useState('score');
   const [weights, setWeights] = useState({ ...DEFAULT_WEIGHTS });
   const [startDate, setStartDate] = useState('');
+  const [days, setDays] = useState([]);
   const [run, setRun] = useState(null);
   const [error, setError] = useState('');
   const [searched, setSearched] = useState(false);
@@ -181,7 +183,7 @@ function FindMatches() {
     setSearched(false);
 
     try {
-      const result = await requestRun({ trade, zip, description, radius, sort, weights, startDate });
+      const result = await requestRun({ trade, zip, description, radius, sort, weights, startDate, days });
       setRun(result);
       setSearched(true);
     } catch (err) {
@@ -301,6 +303,7 @@ function FindMatches() {
             sort={sort} onSort={setSort}
             skillsUsed={skillsUsed}
             startDate={startDate} onStartDate={setStartDate}
+            days={days} onDays={setDays}
           />
 
           {error && <p className="form-error" role="alert">{error}</p>}

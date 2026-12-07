@@ -13,6 +13,8 @@ import com.anthropic.models.messages.StopReason;
 import com.anthropic.models.messages.StructuredMessage;
 import com.anthropic.models.messages.TextBlockParam;
 import com.fasterxml.jackson.annotation.JsonPropertyDescription;
+import com.homeimprove.backend.model.ProjectRequest;
+import com.homeimprove.backend.repository.ProjectRequestRepository;
 import com.homeimprove.backend.repository.UserRepository;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -25,7 +27,8 @@ import java.util.List;
  * kind of project and its scope, so the New project form can be pre-filled.
  * The customer always confirms or corrects the suggestion before saving.
  *
- * The only class that talks to the Claude API. The key comes from the
+ * Also builds the rough AI materials list and cost range for a saved project
+ * ({@link #estimateMaterials}). The key comes from the
  * ANTHROPIC_API_KEY environment variable and never reaches the browser.
  * With no key the feature is simply off and the form works as before.
  */
@@ -65,12 +68,123 @@ public class ProjectSuggestionService {
 
     private final AnthropicClient client;
     private final UserRepository users;
+    private final ProjectRequestRepository projects;
     private final MatchRateLimiter limiter = new MatchRateLimiter(10, 60_000);
 
-    public ProjectSuggestionService(@Value("${anthropic.api-key:${ANTHROPIC_API_KEY:}}") String apiKey, UserRepository users) {
+    public ProjectSuggestionService(@Value("${anthropic.api-key:${ANTHROPIC_API_KEY:}}") String apiKey, UserRepository users,
+                                    ProjectRequestRepository projects) {
         String key = apiKey == null ? "" : apiKey.trim();
         this.client = key.isEmpty() ? null : AnthropicOkHttpClient.builder().apiKey(key).build();
         this.users = users;
+        this.projects = projects;
+    }
+
+    /** One line of the AI materials list. Costs are the total for that line, in US dollars. */
+    public record MaterialItem(
+            @JsonPropertyDescription("Material name, for example \"Porcelain floor tile 12x24\".") String name,
+            @JsonPropertyDescription("Amount with unit, for example \"60 sq ft\" or \"2 tubes\".") String quantity,
+            @JsonPropertyDescription("Low end of the cost for this whole line, in US dollars.") double lowCost,
+            @JsonPropertyDescription("High end of the cost for this whole line, in US dollars.") double highCost) {
+    }
+
+    /** What Claude returns for a materials estimate. */
+    public record MaterialsDraft(
+            List<MaterialItem> items,
+            @JsonPropertyDescription("One or two sentences: what the estimate assumes and what could change it.") String notes) {
+    }
+
+    /** What is stored on the project and shown: totals are added up here, not taken from the model. */
+    public record MaterialsEstimate(List<MaterialItem> items, double lowTotal, double highTotal, String notes,
+                                    String createdAt) {
+    }
+
+    private static final String MATERIALS_INSTRUCTIONS = """
+            You estimate materials for a home-improvement job posted by a homeowner, before any contractor
+            has quoted. From the trade, the description and the photos (the space now, and how they want it
+            to look), list the materials a small contractor would buy, with quantities you can justify from
+            what is visible, and a realistic low-to-high cost for each line at typical US home-improvement
+            store prices. Materials only: no labor, tools, permits or delivery. Keep it to the main items
+            (at most 20 lines). If the photos do not show enough to size the job, say what you assumed.""";
+
+    /**
+     * The project owner asks Claude for a rough materials list and cost range. The result is saved on
+     * the project, so the customer and contractors in the trade can see it without another call.
+     *
+     * @throws IllegalArgumentException the project does not exist
+     * @throws SecurityException        not the project's owner
+     * @throws IllegalStateException    feature off, too many requests, or the AI call failed
+     */
+    public MaterialsEstimate estimateMaterials(Long projectId, Long userId) {
+        ProjectRequest project = projects.findById(projectId)
+                .orElseThrow(() -> new IllegalArgumentException("That project no longer exists."));
+        if (userId == null || !project.getCustomerId().equals(userId)) {
+            throw new SecurityException("Only the project's owner can ask for a materials estimate.");
+        }
+        if (!isConfigured()) {
+            throw new IllegalStateException("AI estimates are turned off on this server.");
+        }
+        List<ContentBlockParam> content = new ArrayList<>();
+        content.add(label("Trade: " + project.getTrade() + "\nDescription: " + project.getDescription()));
+        if (!project.getPhotos().isEmpty()) {
+            content.add(label("Photos of the space as it is now:"));
+            content.addAll(toImageBlocks(project.getPhotos()));
+        }
+        if (!project.getInspirationPhotos().isEmpty()) {
+            content.add(label("Photos of how the homeowner wants it to look:"));
+            content.addAll(toImageBlocks(project.getInspirationPhotos()));
+        }
+        if (!limiter.tryAcquire("customer:" + userId)) {
+            throw new IllegalStateException("Too many AI requests in a minute. Wait a moment and try again.");
+        }
+        var params = MessageCreateParams.builder()
+                .model(MODEL)
+                .maxTokens(8000L)
+                .system(MATERIALS_INSTRUCTIONS)
+                .outputConfig(MaterialsDraft.class)
+                .addUserMessageOfContentBlockParams(content)
+                .putAdditionalHeader("anthropic-beta", "server-side-fallback-2026-07-01")
+                .putAdditionalBodyProperty("fallbacks", JsonValue.from("default"))
+                .build();
+        try {
+            StructuredMessage<MaterialsDraft> message = client.messages().create(params);
+            if (message.stopReason().filter(StopReason.REFUSAL::equals).isPresent()) {
+                throw new IllegalStateException("No estimate could be made for this project.");
+            }
+            MaterialsDraft draft = message.content().stream().flatMap(block -> block.text().stream())
+                    .map(text -> text.text()).findFirst()
+                    .orElseThrow(() -> new IllegalStateException("No estimate came back. Try again."));
+            MaterialsEstimate estimate = cleaned(draft, java.time.Instant.now().toString());
+            projects.saveAiMaterials(projectId, JSON.writeValueAsString(estimate));
+            return estimate;
+        } catch (AnthropicServiceException e) {
+            throw new IllegalStateException("The AI estimate service is unavailable right now. Try again later.", e);
+        } catch (AnthropicException e) {
+            throw new IllegalStateException("Could not reach the AI estimate service. Try again later.", e);
+        }
+    }
+
+    private static final tools.jackson.databind.json.JsonMapper JSON = tools.jackson.databind.json.JsonMapper.builder().build();
+
+    /** Drops empty lines, fixes negative or swapped costs, rounds to cents and adds up the totals. */
+    static MaterialsEstimate cleaned(MaterialsDraft draft, String createdAt) {
+        List<MaterialItem> items = new ArrayList<>();
+        double low = 0;
+        double high = 0;
+        for (MaterialItem item : draft.items() == null ? List.<MaterialItem>of() : draft.items()) {
+            if (item == null || item.name() == null || item.name().isBlank() || items.size() == 20) continue;
+            double a = cents(item.lowCost());
+            double b = cents(item.highCost());
+            MaterialItem clean = new MaterialItem(clip(item.name(), 80), clip(item.quantity(), 40), Math.min(a, b), Math.max(a, b));
+            items.add(clean);
+            low += clean.lowCost();
+            high += clean.highCost();
+        }
+        return new MaterialsEstimate(items, cents(low), cents(high), clip(draft.notes(), 500), createdAt);
+    }
+
+    private static double cents(double dollars) {
+        if (Double.isNaN(dollars) || dollars < 0) return 0;
+        return Math.round(Math.min(dollars, 1_000_000) * 100) / 100.0;
     }
 
     public boolean isConfigured() {

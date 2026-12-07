@@ -101,7 +101,8 @@ public class MatchingService {
                 removedByRadius++;
                 continue;
             }
-            AvailabilityService.Window window = availabilityService.windowFor(contractor.getId(), query.startDate());
+            AvailabilityService.Window window = availabilityService.windowFor(contractor.getId(), query.startDate(),
+                    query.customerDays());
             if (window.fullyScheduled()) {
                 removedUnavailable++;
                 continue;
@@ -128,6 +129,7 @@ public class MatchingService {
             steps.add("No search radius set, so no one was removed for distance.");
         }
         steps.add("Checked availability for the " + AvailabilityService.WINDOW_DAYS + " days from " + query.startDate()
+                + (query.customerDays() == null ? "" : " on your days (" + describeDays(query.customerDays()) + ")")
                 + " (working days, days off and scheduled jobs): removed " + removedUnavailable + " contractor"
                 + (removedUnavailable == 1 ? "" : "s") + " with no free day"
                 + (assumedHours > 0 ? "; " + assumedHours + " had not set weekly hours, so Monday to Friday was assumed." : "."));
@@ -173,7 +175,11 @@ public class MatchingService {
                 ? MatchScorer.distanceScore(miles.get())
                 : MatchScorer.estimatedDistanceScore(query.zip(), contractor.getServiceArea())));
         scores.put("skills", MatchScorer.round1(fit.score()));
-        scores.put("experience", MatchScorer.round1(MatchScorer.experienceScore(contractor.getExperienceYears())));
+        boolean license = contractor.getLicenseNumber() != null;
+        boolean insurance = contractor.getInsuranceCompany() != null && contractor.getInsurancePolicy() != null;
+        boolean registration = contractor.getBusinessRegistration() != null;
+        int credentials = (license ? 1 : 0) + (insurance ? 1 : 0) + (registration ? 1 : 0);
+        scores.put("experience", MatchScorer.round1(MatchScorer.experienceScore(contractor.getExperienceYears(), credentials)));
         scores.put("rating", MatchScorer.round1(MatchScorer.ratingScore(ratings.sum(), ratings.count())));
         scores.put("trackRecord", MatchScorer.round1(MatchScorer.trackRecordScore(acceptedJobs)));
         scores.put("availability", MatchScorer.round1(MatchScorer.availabilityScore(window.freeDays())));
@@ -203,10 +209,10 @@ public class MatchingService {
         result.setWorkmanshipScore(contractor.getWorkmanshipScore());
         result.setWorkmanshipNotes(contractor.getWorkmanshipNotes());
 
-        // Credentials are shown to customers but do not change the score: they are unverified claims.
-        result.setLicenseProvided(contractor.getLicenseNumber() != null);
-        result.setInsuranceProvided(contractor.getInsuranceCompany() != null && contractor.getInsurancePolicy() != null);
-        result.setRegistrationProvided(contractor.getBusinessRegistration() != null);
+        // Credentials are self-reported and unverified; they add to the experience score and are labelled so.
+        result.setLicenseProvided(license);
+        result.setInsuranceProvided(insurance);
+        result.setRegistrationProvided(registration);
         List<Long> photoIds = workPhotoService.idsFor(contractor.getId());
         result.setWorkPhotoIds(photoIds.subList(0, Math.min(PHOTOS_PER_MATCH, photoIds.size())));
         result.setSkills(skills);
@@ -298,6 +304,11 @@ public class MatchingService {
                     .append(", weakest on ").append(LABELS.get(weakest)).append('.');
         }
         return text.toString();
+    }
+
+    private static String describeDays(java.util.Set<java.time.DayOfWeek> days) {
+        return days.stream().map(d -> d.getDisplayName(java.time.format.TextStyle.SHORT, Locale.US))
+                .collect(java.util.stream.Collectors.joining(", "));
     }
 
     private static String describeWeights(MatchWeights weights) {

@@ -301,6 +301,9 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS workmanship_score SMALLINT
     CHECK (workmanship_score BETWEEN 0 AND 100);
 ALTER TABLE users ADD COLUMN IF NOT EXISTS workmanship_notes VARCHAR(500);
 
+-- Claude's rough materials list and cost range for a project (JSON); NULL until the owner asks for one.
+ALTER TABLE project_requests ADD COLUMN IF NOT EXISTS ai_materials TEXT;
+
 -- ---------------------------------------------------------------------------
 -- Example data: customers, contractors in every trade, availability, projects,
 -- quotes, jobs, ratings on completed jobs, contracts, estimates and favorites.

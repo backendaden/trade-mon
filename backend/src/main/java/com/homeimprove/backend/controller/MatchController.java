@@ -79,13 +79,15 @@ public class MatchController {
             @RequestParam(required = false) Double wWorkmanship,
             @RequestParam(required = false) String importance,
             @RequestParam(required = false) java.time.LocalDate start,
+            @RequestParam(required = false) String days,
             HttpServletRequest request) {
         throttle(request);
         // Either 0-100 weights (the sliders) or 0-5 importance ratings, e.g. importance=5,3,3,4,1,2,2
         MatchWeights weights = importance != null
                 ? parseImportance(importance)
                 : MatchWeights.fromOptional(wDistance, wSkills, wExperience, wRating, wTrack, wAvailability, wWorkmanship);
-        MatchRun run = matchingService.run(new MatchQuery(trade, zip, description, weights, radius, sort, start));
+        MatchRun run = matchingService.run(new MatchQuery(trade, zip, description, weights, radius, sort, start,
+                MatchQuery.parseDays(days)));
 
         Long userId = SessionAuthentication.userId(request);
         if (userId != null) {
@@ -107,7 +109,8 @@ public class MatchController {
         Map<String, String> meaning = new LinkedHashMap<>();
         meaning.put("distance", "100 points at 0 miles, falling to 0 at " + (int) MatchScorer.SCORING_MILES + " miles.");
         meaning.put("skills", "How well the contractor's skills and bio fit the words in the project description.");
-        meaning.put("experience", "Years of experience; " + MatchScorer.EXPERIENCE_CAP_YEARS + " years or more is full marks.");
+        meaning.put("experience", "Years of experience (" + MatchScorer.EXPERIENCE_CAP_YEARS + " or more = 70 points) plus 10 each "
+                + "for a license, insurance and a business registration (self-reported, not verified).");
         meaning.put("rating", "Average stars, pulled toward 3.0 until a contractor has several reviews.");
         meaning.put("trackRecord", "Quotes accepted on TRADE-MON; " + MatchScorer.TRACK_RECORD_CAP_JOBS + " or more is full marks.");
         meaning.put("availability", "Free working days in the two weeks from your start date; "

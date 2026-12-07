@@ -67,7 +67,7 @@ class MatchingServiceTest {
         ReflectionTestUtils.setField(service, "workPhotoService", photos);
         ReflectionTestUtils.setField(service, "availabilityService", availability);
         // Everyone has the same free time unless a test says otherwise.
-        when(availability.windowFor(anyLong(), any())).thenAnswer(call ->
+        when(availability.windowFor(anyLong(), any(), any())).thenAnswer(call ->
                 new AvailabilityService.Window(call.getArgument(1), 10, 10, call.getArgument(1), true));
         ReflectionTestUtils.setField(service, "zipLocator", ZipLocator.fromText("""
                 16001,40.8607,-79.9000
@@ -219,7 +219,7 @@ class MatchingServiceTest {
         when(users.findByRoleAndTrade("contractor", "Plumbing")).thenReturn(List.of(
                 contractor(1, "free_pipes", "16001", 5, null),
                 contractor(2, "scheduled_pipes", "16001", 20, null)));
-        when(availability.windowFor(org.mockito.ArgumentMatchers.eq(2L), any())).thenAnswer(call ->
+        when(availability.windowFor(org.mockito.ArgumentMatchers.eq(2L), any(), any())).thenAnswer(call ->
                 new AvailabilityService.Window(call.getArgument(1), 0, 10, null, true));
 
         MatchRun run = service.run(query(null, null, "score"));
@@ -236,9 +236,9 @@ class MatchingServiceTest {
                 contractor(1, "busy", "16001", 10, null),
                 contractor(2, "open", "16001", 10, null)));
         java.time.LocalDate today = java.time.LocalDate.now();
-        when(availability.windowFor(org.mockito.ArgumentMatchers.eq(1L), any())).thenReturn(
+        when(availability.windowFor(org.mockito.ArgumentMatchers.eq(1L), any(), any())).thenReturn(
                 new AvailabilityService.Window(today, 2, 10, today.plusDays(9), true));
-        when(availability.windowFor(org.mockito.ArgumentMatchers.eq(2L), any())).thenReturn(
+        when(availability.windowFor(org.mockito.ArgumentMatchers.eq(2L), any(), any())).thenReturn(
                 new AvailabilityService.Window(today, 10, 10, today, true));
 
         MatchRun byScore = service.run(query(null, null, "score"));

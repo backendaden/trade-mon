@@ -25,7 +25,8 @@ import java.util.Set;
  *
  * A day counts as free when it is a working day, is not a day off and has no
  * scheduled job on it. A contractor who has never filled in their weekly days is
- * treated as working Monday to Friday, and the result says so.
+ * treated as working Monday to Friday, and the result says so. When the customer
+ * says which weekdays suit them, only days that suit both count.
  *
  * Matching uses this twice: contractors with no free day at all in the window
  * are filtered out before scoring, and the number of free days becomes the
@@ -57,7 +58,8 @@ public class AvailabilityService {
         this.jobs = jobs;
     }
 
-    public Window windowFor(long contractorId, LocalDate start) {
+    /** @param customerDays weekdays that suit the customer; null or empty means any day. */
+    public Window windowFor(long contractorId, LocalDate start, Set<DayOfWeek> customerDays) {
         List<ContractorAvailability> slots = weekly.findByContractorId(contractorId);
         Set<DayOfWeek> workingDays = new HashSet<>();
         if (slots.isEmpty()) {
@@ -69,6 +71,9 @@ public class AvailabilityService {
                     workingDays.add(DayOfWeek.of(DAY_KEYS.indexOf(slot.dayOfWeek()) + 1));
                 }
             }
+        }
+        if (customerDays != null && !customerDays.isEmpty()) {
+            workingDays.retainAll(customerDays);
         }
         Set<LocalDate> daysOff = new HashSet<>();
         for (ContractorTimeOff day : timeOff.findByContractorId(contractorId)) {

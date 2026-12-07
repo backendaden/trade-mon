@@ -17,6 +17,7 @@ import java.util.Optional;
  * <ul>
  *   <li>POST: a customer posts a project</li>
  *   <li>POST /suggest: Claude suggests trade, project type and scope from the photos (customer confirms)</li>
+ *   <li>POST /{id}/ai-materials: the owner asks Claude for a rough materials list and cost range</li>
  *   <li>GET ?customerId= / ?openForContractorId=: my projects, or open projects in my trade</li>
  *   <li>GET /{id}: one project</li>
  *   <li>PUT /{id} and DELETE /{id}: the owner edits or deletes an open project</li>
@@ -64,6 +65,23 @@ public class ProjectRequestController {
         }
         try {
             return ResponseEntity.ok(projectSuggestionService.suggest(userId, body.photos(), body.inspirationPhotos(), body.description()));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+        } catch (SecurityException e) {
+            return ResponseEntity.status(403).body(Map.of("message", e.getMessage()));
+        } catch (IllegalStateException e) {
+            return ResponseEntity.status(503).body(Map.of("message", e.getMessage()));
+        }
+    }
+
+    @PostMapping(value = "/{id}/ai-materials", headers = "X-Requested-With=TradeMon")
+    public ResponseEntity<?> aiMaterials(@PathVariable Long id, jakarta.servlet.http.HttpServletRequest request) {
+        Long userId = SessionAuthentication.userId(request);
+        if (userId == null) {
+            return ResponseEntity.status(401).body(Map.of("message", "Log in to get a materials estimate."));
+        }
+        try {
+            return ResponseEntity.ok(projectSuggestionService.estimateMaterials(id, userId));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
         } catch (SecurityException e) {

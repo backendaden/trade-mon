@@ -62,4 +62,17 @@ class AvailabilityServiceTest {
         assertEquals(50, MatchScorer.availabilityScore(5), 0.001);
         assertEquals(0, MatchScorer.availabilityScore(0), 0.001);
     }
+
+    @Test
+    void onlyDaysThatSuitTheCustomerCount() {
+        var service = new AvailabilityService(
+                org.mockito.Mockito.mock(com.homeimprove.backend.repository.ContractorAvailabilityRepository.class),
+                org.mockito.Mockito.mock(com.homeimprove.backend.repository.ContractorTimeOffRepository.class),
+                org.mockito.Mockito.mock(ScheduledJobRepository.class));
+        // No weekly hours set, so Monday to Friday is assumed: 10 free days in two weeks.
+        assertEquals(10, service.windowFor(1, MONDAY, null).freeDays());
+        assertEquals(2, service.windowFor(1, MONDAY, Set.of(DayOfWeek.MONDAY)).freeDays());
+        var weekendOnly = service.windowFor(1, MONDAY, Set.of(DayOfWeek.SATURDAY, DayOfWeek.SUNDAY));
+        assertTrue(weekendOnly.fullyScheduled());
+    }
 }

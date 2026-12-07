@@ -12,7 +12,8 @@ import java.util.Map;
  * criterion's "points" are exactly what it added to that total.
  *
  *   distance     100 at 0 miles, falling in a straight line to 0 at 50 miles
- *   experience   years of experience, capped at 20 years = 100
+ *   experience   years of experience (capped at 20 years = 70) plus 10 each for a license,
+ *                insurance and a business registration, so the profile alone can reach 100
  *   rating       average stars, pulled toward 3.0 until there are several reviews
  *   track record accepted quotes (jobs won) on TRADE-MON, capped at 10 jobs = 100
  *   availability free working days in the two weeks from the customer's start date,
@@ -26,6 +27,8 @@ public final class MatchScorer {
     /** A contractor this far away or farther scores 0 for distance. */
     public static final double SCORING_MILES = 50;
     public static final int EXPERIENCE_CAP_YEARS = 20;
+    public static final double YEARS_SHARE = 70;
+    public static final double POINTS_PER_CREDENTIAL = 10;
     public static final int TRACK_RECORD_CAP_JOBS = 10;
     public static final int AVAILABILITY_CAP_DAYS = 10;
 
@@ -60,11 +63,11 @@ public final class MatchScorer {
         }
     }
 
-    public static double experienceScore(Integer years) {
-        if (years == null || years < 0) {
-            return 0;
-        }
-        return Math.min(years, EXPERIENCE_CAP_YEARS) / (double) EXPERIENCE_CAP_YEARS * 100;
+    /** Fixed when the account is created: years in the trade plus self-reported credentials. */
+    public static double experienceScore(Integer years, int credentials) {
+        double fromYears = years == null || years < 0 ? 0
+                : Math.min(years, EXPERIENCE_CAP_YEARS) / (double) EXPERIENCE_CAP_YEARS * YEARS_SHARE;
+        return fromYears + POINTS_PER_CREDENTIAL * Math.max(0, Math.min(3, credentials));
     }
 
     /**

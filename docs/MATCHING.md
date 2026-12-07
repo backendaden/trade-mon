@@ -65,7 +65,7 @@ simple and errs on the side of not promising time the contractor may not have.
 |---|---|---|
 | Distance | 100 at 0 miles, falling in a straight line to 0 at 50 miles or more | 3 |
 | Skills | 70 points for the first skill that matches the job description, +15 for each extra skill, plus up to 30 for words shared with the contractor's bio (capped at 100) | 2 |
-| Experience | years of experience, with 20 years or more = 100 | 2 |
+| Experience & credentials | years of experience (20 years or more = 70) plus 10 each for a license, insurance and a business registration on the profile | 2 |
 | Reviews | smoothed average stars (below) as a share of 5 | 2 |
 | Track record | quotes accepted on Trade-Mon, with 10 or more = 100 | 1 |
 | Availability | free working days in the two weeks from the start date, with 10 or more = 100 | 2 |
@@ -137,14 +137,14 @@ experience, reviews, availability and workmanship, and 7.1% for track record.
 |---|---|---|---|---|
 | Distance | 16.1 miles | 67.8 | 21.4% | 14.5 |
 | Skills | matches "Leak repair" | 80 | 14.3% | 11.4 |
-| Experience | 12 years | 60 | 14.3% | 8.6 |
+| Experience & credentials | 12 years + license, insurance, registration | 72 | 14.3% | 10.3 |
 | Reviews | one 5-star review → smoothed 3.5 stars | 70 | 14.3% | 10.0 |
 | Track record | 1 accepted job | 10 | 7.1% | 0.7 |
 | Availability | 8 free days | 80 | 14.3% | 11.4 |
 | Workmanship | no rated work photos (neutral) | 50 | 14.3% | 7.1 |
-| **Total** | | | | **63.8** |
+| **Total** | | | | **65.5** |
 
-The Matches page explains it in words: "Ranked #1 with 63.8 out of 100: 16.1 miles away;
+The Matches page explains it in words: "Ranked #1 with 65.5 out of 100: 16.1 miles away;
 matches Leak repair; 12 years of experience; 5.0 stars from 1 review; 1 accepted job; 8 free
 days in the next two weeks, first on ...; work photos not rated yet. Strongest on skills, weakest on track record."
 
@@ -173,7 +173,7 @@ return the logged-in user's own runs. Rows saved before availability was added a
 
 | Endpoint | Purpose |
 |---|---|
-| `GET /api/match/run?trade&zip&description&radius&sort&start&wDistance&wSkills&wExperience&wRating&wTrack&wAvailability` | Full run with 0 to 100 weights |
+| `GET /api/match/run?trade&zip&description&radius&sort&start&wDistance&wSkills&wExperience&wRating&wTrack&wAvailability&wWorkmanship&days` | Full run with 0 to 100 weights |
 | `GET /api/match/run?trade&zip&importance=3,2,2,2,1,2,2` | Full run with 0 to 5 importance ratings, in the order distance, skills, experience, rating, track record, availability, workmanship (six ratings still work; workmanship then uses its default) |
 | `GET /api/match?trade&zip` | Plain ranked list (older pages) |
 | `GET /api/match/weights` | Default weights, default importance and what each criterion means |
@@ -183,7 +183,8 @@ return the logged-in user's own runs. Rows saved before availability was added a
 | `GET /api/project-requests/{id}/matches` | Matching for a saved project |
 
 `sort` is one of `score`, `distance`, `rating`, `experience`, `availability`. `start` is a date
-such as `2026-12-07`.
+such as `2026-12-07`. `days` is the customer's own days, such as `mon,sat`: only those days count
+as free (blank means any day). The Matches page sets it from the "Days that suit you" checkboxes.
 
 ## Tests
 

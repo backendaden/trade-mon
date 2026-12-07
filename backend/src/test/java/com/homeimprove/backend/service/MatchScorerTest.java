@@ -30,11 +30,15 @@ class MatchScorerTest {
 
     @Test
     void experienceIsCappedAtTwentyYears() {
-        assertEquals(0, MatchScorer.experienceScore(null), 0.001);
-        assertEquals(0, MatchScorer.experienceScore(0), 0.001);
-        assertEquals(50, MatchScorer.experienceScore(10), 0.001);
-        assertEquals(100, MatchScorer.experienceScore(20), 0.001);
-        assertEquals(100, MatchScorer.experienceScore(45), 0.001);
+        assertEquals(0, MatchScorer.experienceScore(null, 0), 0.001);
+        assertEquals(0, MatchScorer.experienceScore(0, 0), 0.001);
+        assertEquals(35, MatchScorer.experienceScore(10, 0), 0.001);
+        assertEquals(70, MatchScorer.experienceScore(20, 0), 0.001);
+        assertEquals(70, MatchScorer.experienceScore(45, 0), 0.001);
+        // Each self-reported credential (license, insurance, registration) adds 10.
+        assertEquals(72, MatchScorer.experienceScore(12, 3), 0.001);
+        assertEquals(100, MatchScorer.experienceScore(20, 3), 0.001);
+        assertEquals(30, MatchScorer.experienceScore(null, 5), 0.001);
     }
 
     @Test

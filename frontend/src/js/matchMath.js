@@ -11,7 +11,7 @@
 export const CRITERIA = [
   { key: 'distance', label: 'Distance', help: '100 points at 0 miles, falling to 0 at 50 miles.' },
   { key: 'skills', label: 'Skills', help: 'How well their skills and bio fit your project description.' },
-  { key: 'experience', label: 'Experience', help: 'Years of experience; 20 years or more is full marks.' },
+  { key: 'experience', label: 'Experience & credentials', help: 'Years of experience (20 or more = 70 points), plus 10 each for a license, insurance and a business registration (self-reported).' },
   { key: 'rating', label: 'Reviews', help: 'Average stars, pulled toward 3.0 until there are several reviews.' },
   { key: 'trackRecord', label: 'Track record', help: 'Quotes accepted on TRADE-MON; 10 or more is full marks.' },
   { key: 'availability', label: 'Availability', help: 'Free working days in the two weeks from your start date; 10 or more is full marks.' },

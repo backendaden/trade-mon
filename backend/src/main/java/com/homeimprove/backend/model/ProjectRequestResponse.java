@@ -13,6 +13,12 @@ public class ProjectRequestResponse {
     public java.util.List<String> getInspirationPhotos() { return inspirationPhotos; }
     public void setInspirationPhotos(java.util.List<String> inspirationPhotos) { this.inspirationPhotos = inspirationPhotos; }
 
+    /** Rough AI materials estimate; JSON built by the server, sent as an object (null when none). */
+    private String aiMaterials;
+    @com.fasterxml.jackson.annotation.JsonRawValue
+    public String getAiMaterials() { return aiMaterials; }
+    public void setAiMaterials(String aiMaterials) { this.aiMaterials = aiMaterials; }
+
 
     private Long id;
     private Long customerId;
