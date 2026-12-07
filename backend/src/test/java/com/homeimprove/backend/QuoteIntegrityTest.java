@@ -23,6 +23,8 @@ import static org.junit.jupiter.api.Assertions.*;
     "spring.datasource.password=${TRADEMON_TEST_DB_PASSWORD:}",
     "spring.jpa.hibernate.ddl-auto=none"
 })
+@org.junit.jupiter.api.Tag("contractor-bids")
+@org.junit.jupiter.api.Tag("quote-comparison")
 class QuoteIntegrityTest {
     @Autowired QuoteService service;
     @Autowired JdbcClient db;

@@ -16,6 +16,8 @@ import static org.junit.jupiter.api.Assertions.*;
 
 @SpringBootTest
 @Transactional
+@org.junit.jupiter.api.Tag("project-requests")
+@org.junit.jupiter.api.Tag("contractor-bids")
 class V4PersistenceTest {
     @Autowired UserRepository users;
     @Autowired ProjectRequestService projects;

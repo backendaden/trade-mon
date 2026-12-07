@@ -21,6 +21,7 @@ import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 /** Contract creation, signing order and who may see what. */
+@org.junit.jupiter.api.Tag("e-signatures")
 class ContractServiceTest {
 
     private static final long CONTRACTOR = 2L;
@@ -230,5 +231,37 @@ class ContractServiceTest {
         service.create(CONTRACTOR, request());
         service.decline(100L, CONTRACTOR);
         assertThrows(IllegalArgumentException.class, () -> service.sign(100L, CONTRACTOR, "Taylor Smith", true));
+    }
+
+    @Test
+    void bothPartiesCanRetrieveTheSameCompletedTypedContract() {
+        service.create(CONTRACTOR, request());
+        service.sign(100L, CONTRACTOR, "Taylor Smith", true);
+        service.sign(100L, CUSTOMER, "Dana Reyes", true);
+        for (long party : List.of(CONTRACTOR, CUSTOMER)) {
+            ContractResponse reopened = service.get(100L, party);
+            assertEquals(Contract.SIGNED, reopened.getStatus());
+            assertEquals("Taylor Smith", reopened.getContractorSignature());
+            assertEquals("Dana Reyes", reopened.getCustomerSignature());
+            assertNotNull(reopened.getContractorSignedAt());
+            assertNotNull(reopened.getCustomerSignedAt());
+            assertEquals(request().getDescription(), reopened.getDescription());
+            assertFalse(reopened.isYourTurn());
+        }
+        assertThrows(ContractService.NotAPartyException.class, () -> service.get(100L, STRANGER));
+    }
+
+    @Test
+    void bothPartiesCanRetrieveCompletedDocusealFilesButOutsidersCannot() {
+        useDocuseal();
+        service.create(CONTRACTOR, request());
+        docusealReports("completed", Instant.parse("2026-11-16T10:00:00Z"), Instant.parse("2026-11-16T11:00:00Z"));
+        for (long party : List.of(CONTRACTOR, CUSTOMER)) {
+            assertEquals(Contract.SIGNED, service.get(100L, party).getStatus());
+            var files = service.signedFiles(100L, party);
+            assertEquals("https://docuseal.test/file.pdf", files.documents().getFirst().url());
+            assertEquals("https://docuseal.test/audit.pdf", files.auditLogUrl());
+        }
+        assertThrows(ContractService.NotAPartyException.class, () -> service.signedFiles(100L, STRANGER));
     }
 }

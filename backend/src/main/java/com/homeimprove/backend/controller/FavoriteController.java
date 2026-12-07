@@ -13,7 +13,7 @@ import java.util.Map;
  * never from a customerId in the request, so nobody can read or change someone
  * else's saved list by sending a different id.
  */
-@CrossOrigin(origins = "http://localhost:5173", allowCredentials = "true")
+@CrossOrigin(origins = "${app.cors.allowed-origin:http://localhost:5173}", allowCredentials = "true")
 @RestController
 @RequestMapping("/api/favorites")
 public class FavoriteController {
@@ -24,14 +24,9 @@ public class FavoriteController {
         this.favoriteService = favoriteService;
     }
 
-    private static Long sessionUserId(HttpServletRequest request) {
-        var session = request.getSession(false);
-        return session == null ? null : (Long) session.getAttribute("userId");
-    }
-
     @GetMapping
     public ResponseEntity<?> list(HttpServletRequest request) {
-        Long customerId = sessionUserId(request);
+        Long customerId = SessionAuthentication.userId(request);
         if (customerId == null) {
             return ResponseEntity.status(401).body(Map.of("message", "Log in to see your saved contractors."));
         }
@@ -44,7 +39,7 @@ public class FavoriteController {
 
     @PostMapping(headers = "X-Requested-With=TradeMon")
     public ResponseEntity<?> save(@RequestBody FavoriteRequest request, HttpServletRequest httpRequest) {
-        Long customerId = sessionUserId(httpRequest);
+        Long customerId = SessionAuthentication.userId(httpRequest);
         if (customerId == null) {
             return ResponseEntity.status(401).body(Map.of("message", "Log in to save a contractor."));
         }
@@ -58,7 +53,7 @@ public class FavoriteController {
 
     @DeleteMapping(headers = "X-Requested-With=TradeMon")
     public ResponseEntity<?> remove(@RequestBody FavoriteRequest request, HttpServletRequest httpRequest) {
-        Long customerId = sessionUserId(httpRequest);
+        Long customerId = SessionAuthentication.userId(httpRequest);
         if (customerId == null) {
             return ResponseEntity.status(401).body(Map.of("message", "Log in to change your saved list."));
         }

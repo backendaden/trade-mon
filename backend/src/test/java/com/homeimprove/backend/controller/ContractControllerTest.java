@@ -14,6 +14,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
+@org.junit.jupiter.api.Tag("e-signatures")
 class ContractControllerTest {
     private final ContractService contracts = mock(ContractService.class);
     private final MockHttpSession session = new MockHttpSession();

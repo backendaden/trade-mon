@@ -19,6 +19,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+@org.junit.jupiter.api.Tag("ratings-reviews")
 class RatingServiceTest {
 
     private final RatingRepository ratings = mock(RatingRepository.class);

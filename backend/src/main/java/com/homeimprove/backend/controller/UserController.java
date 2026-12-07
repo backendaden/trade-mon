@@ -29,7 +29,7 @@ import java.util.Optional;
  * controllers read the user from. A user can only change or delete their own
  * account: the id in the URL must match the session.
  */
-@CrossOrigin(origins = "http://localhost:5173", allowCredentials = "true")
+@CrossOrigin(origins = "${app.cors.allowed-origin:http://localhost:5173}", allowCredentials = "true")
 @RestController
 @RequestMapping("/api/users")
 public class UserController {
@@ -62,7 +62,7 @@ public class UserController {
                                     HttpServletRequest httpRequest) {
         try {
             UserResponse user = accountService.signup(request, photos);
-            startSession(httpRequest, user.getId());
+            SessionAuthentication.start(httpRequest, user.getId());
             return ResponseEntity.ok(user);
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
@@ -73,12 +73,11 @@ public class UserController {
 
     @PostMapping("/login")
     public ResponseEntity<?> login(@RequestBody LoginRequest request, HttpServletRequest httpRequest) {
-        if ("TradeMon".equals(httpRequest.getHeader("X-Requested-With")) && httpRequest.getSession(false) != null)
-            httpRequest.getSession(false).invalidate();
+        if (SessionAuthentication.isAppRequest(httpRequest)) SessionAuthentication.end(httpRequest);
         try {
             Optional<UserResponse> user = accountService.login(request);
             if (user.isPresent()) {
-                startSession(httpRequest, user.get().getId());
+                SessionAuthentication.start(httpRequest, user.get().getId());
                 return ResponseEntity.ok(user.get());
             }
             return ResponseEntity.status(401).body(Map.of("message",
@@ -88,20 +87,11 @@ public class UserController {
         }
     }
 
-    private void startSession(HttpServletRequest request, Long userId) {
-        // Only the real browser client opts in; preserve existing API responses.
-        if (!"TradeMon".equals(request.getHeader("X-Requested-With"))) return;
-        if (request.getSession(false) != null) request.getSession(false).invalidate();
-        var session = request.getSession(true);
-        session.setAttribute("userId", userId);
-        session.setMaxInactiveInterval(30 * 60);
-    }
-
     @PostMapping("/logout")
     public ResponseEntity<?> logout(HttpServletRequest request,
                                    @RequestHeader(value = "X-Requested-With", defaultValue = "") String client) {
         if (!"TradeMon".equals(client)) return ResponseEntity.status(403).build();
-        if (request.getSession(false) != null) request.getSession(false).invalidate();
+        SessionAuthentication.end(request);
         return ResponseEntity.noContent().build();
     }
 
@@ -117,15 +107,14 @@ public class UserController {
     @DeleteMapping("/{id}")
     public ResponseEntity<?> deleteAccount(@PathVariable Long id, @RequestBody(required = false) Map<String, String> body,
                                            HttpServletRequest httpRequest) {
-        if (!"TradeMon".equals(httpRequest.getHeader("X-Requested-With"))) {
+        if (!SessionAuthentication.isAppRequest(httpRequest)) {
             return ResponseEntity.status(403).body(Map.of("message", "This request could not be verified. Reload the page and try again."));
         }
-        var session = httpRequest.getSession(false);
-        Long sessionUserId = session == null ? null : (Long) session.getAttribute("userId");
+        Long sessionUserId = SessionAuthentication.userId(httpRequest);
         String password = body == null ? null : body.get("password");
         var files = accountDeletion.delete(sessionUserId, id, password);
         workPhotoService.deleteQuietly(files);
-        if (session != null) session.invalidate();
+        SessionAuthentication.end(httpRequest);
         return ResponseEntity.ok(Map.of("message", "Your account was deleted."));
     }
 
@@ -141,11 +130,10 @@ public class UserController {
                                            HttpServletRequest httpRequest) {
         // Only the signed-in owner may edit a profile, and only the real browser
         // client (which sends this header), so a stray id in the URL changes nothing.
-        if (!"TradeMon".equals(httpRequest.getHeader("X-Requested-With"))) {
+        if (!SessionAuthentication.isAppRequest(httpRequest)) {
             return ResponseEntity.status(403).body(Map.of("message", "This request could not be verified. Reload the page and try again."));
         }
-        var session = httpRequest.getSession(false);
-        Long sessionUserId = session == null ? null : (Long) session.getAttribute("userId");
+        Long sessionUserId = SessionAuthentication.userId(httpRequest);
         if (sessionUserId == null) {
             return ResponseEntity.status(401).body(Map.of("message", "Your login has expired. Log in again to edit your profile."));
         }
@@ -196,7 +184,10 @@ public class UserController {
                 user.setEmail(email);
             }
             if ((user.getPhone() == null || user.getPhone().isBlank()) && changes.getPhone() != null && !changes.getPhone().isBlank()) {
-                String phone = changes.getPhone().replaceAll("\\D", "");
+                String rawPhone = changes.getPhone().trim();
+                if (!rawPhone.matches("[0-9+()\\-.\\s]+"))
+                    throw new IllegalArgumentException("Phone numbers can only contain digits, spaces, dashes, dots and brackets.");
+                String phone = rawPhone.replaceAll("\\D", "");
                 if (phone.length() != 10) throw new IllegalArgumentException("Enter a 10 digit phone number.");
                 user.setPhone(phone);
             }

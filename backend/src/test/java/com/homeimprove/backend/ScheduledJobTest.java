@@ -34,6 +34,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /** Real PostgreSQL tests. Use a disposable database initialized with database/schema.sql. */
 @SpringBootTest
 @Transactional
+@org.junit.jupiter.api.Tag("availability-calendar")
 class ScheduledJobTest {
     @Autowired ScheduledJobService service;
     @Autowired ContractorScheduleService availability;

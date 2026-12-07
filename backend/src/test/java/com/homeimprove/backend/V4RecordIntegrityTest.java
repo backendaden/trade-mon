@@ -23,6 +23,8 @@ import static org.junit.jupiter.api.Assertions.*;
     "spring.datasource.password=${TRADEMON_TEST_DB_PASSWORD:}",
     "spring.jpa.hibernate.ddl-auto=none"
 })
+@org.junit.jupiter.api.Tag("project-requests")
+@org.junit.jupiter.api.Tag("contractor-bids")
 class V4RecordIntegrityTest {
     @Autowired JdbcClient db;
     @Autowired RatingService ratings;

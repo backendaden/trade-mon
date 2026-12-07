@@ -4,7 +4,6 @@ import com.homeimprove.backend.model.MatchQuery;
 import com.homeimprove.backend.model.MatchResult;
 import com.homeimprove.backend.model.MatchRun;
 import com.homeimprove.backend.model.Quote;
-import com.homeimprove.backend.model.Rating;
 import com.homeimprove.backend.model.User;
 import com.homeimprove.backend.repository.QuoteRepository;
 import com.homeimprove.backend.repository.RatingRepository;
@@ -158,11 +157,7 @@ public class MatchingService {
 
     private MatchResult buildMatchResult(User contractor, MatchQuery query, Optional<Double> miles,
                                          AvailabilityService.Window window, MatchWeights applied, boolean useSkills) {
-        List<Rating> ratings = ratingRepository.findByContractorId(contractor.getId());
-        double starSum = 0;
-        for (Rating rating : ratings) {
-            starSum += rating.getStars();
-        }
+        RatingSummary ratings = RatingSummary.from(ratingRepository.findByContractorId(contractor.getId()));
         int acceptedJobs = (int) quoteRepository.findByContractorIdOrderByIdDesc(contractor.getId()).stream()
                 .filter(quote -> Quote.ACCEPTED.equals(quote.getStatus()))
                 .count();
@@ -178,7 +173,7 @@ public class MatchingService {
                 : MatchScorer.estimatedDistanceScore(query.zip(), contractor.getServiceArea())));
         scores.put("skills", MatchScorer.round1(fit.score()));
         scores.put("experience", MatchScorer.round1(MatchScorer.experienceScore(contractor.getExperienceYears())));
-        scores.put("rating", MatchScorer.round1(MatchScorer.ratingScore(starSum, ratings.size())));
+        scores.put("rating", MatchScorer.round1(MatchScorer.ratingScore(ratings.sum(), ratings.count())));
         scores.put("trackRecord", MatchScorer.round1(MatchScorer.trackRecordScore(acceptedJobs)));
         scores.put("availability", MatchScorer.round1(MatchScorer.availabilityScore(window.freeDays())));
 
@@ -192,8 +187,8 @@ public class MatchingService {
         result.setTrade(contractor.getTrade());
         result.setServiceArea(contractor.getServiceArea());
         result.setExperienceYears(contractor.getExperienceYears());
-        result.setAverageRating(ratings.isEmpty() ? null : MatchScorer.round1(starSum / ratings.size()));
-        result.setReviewCount(ratings.size());
+        result.setAverageRating(ratings.average() == null ? null : MatchScorer.round1(ratings.average()));
+        result.setReviewCount(ratings.count());
         result.setAcceptedJobs(acceptedJobs);
         result.setDistanceMiles(miles.map(MatchScorer::round1).orElse(null));
         result.setDistanceEstimated(miles.isEmpty());

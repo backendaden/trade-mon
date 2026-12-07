@@ -7,7 +7,6 @@ import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -24,7 +23,7 @@ import java.util.Optional;
  * </ul>
  * The acting user always comes from the login session, never from the request body.
  */
-@CrossOrigin(origins = "http://localhost:5173", allowCredentials = "true")
+@CrossOrigin(origins = "${app.cors.allowed-origin:http://localhost:5173}", allowCredentials = "true")
 @RestController
 @RequestMapping("/api/quotes")
 public class QuoteController {
@@ -35,15 +34,9 @@ public class QuoteController {
         this.quoteService = quoteService;
     }
 
-    private static Long sessionUserId(HttpServletRequest request) {
-        var session = request.getSession(false);
-        return session == null ? null : (Long) session.getAttribute("userId");
-    }
-
-    @CrossOrigin(origins = "http://localhost:5173", allowCredentials = "true")
     @PostMapping(headers = "X-Requested-With=TradeMon")
     public ResponseEntity<?> submit(@RequestBody QuoteRequest request, HttpServletRequest httpRequest) {
-        Long contractorId = sessionUserId(httpRequest);
+        Long contractorId = SessionAuthentication.userId(httpRequest);
         if (contractorId == null) {
             return ResponseEntity.status(401).body(Map.of("message", "Log in as a contractor to send a quote."));
         }
@@ -65,7 +58,7 @@ public class QuoteController {
     public ResponseEntity<?> list(@RequestParam(required = false) Long customerId,
                                   @RequestParam(required = false) Long contractorId,
                                   HttpServletRequest request) {
-        Long userId = sessionUserId(request);
+        Long userId = SessionAuthentication.userId(request);
         if (userId == null) {
             return ResponseEntity.status(401).body(Map.of("message", "Log in to see your quotes."));
         }
@@ -84,11 +77,10 @@ public class QuoteController {
     }
 
     /** A contractor editing a quote they already sent. Only the sender, from the session. */
-    @CrossOrigin(origins = "http://localhost:5173", allowCredentials = "true")
     @PutMapping(value = "/{id}", headers = "X-Requested-With=TradeMon")
     public ResponseEntity<?> update(@PathVariable Long id, @RequestBody QuoteRequest request,
                                     HttpServletRequest httpRequest) {
-        Long contractorId = sessionUserId(httpRequest);
+        Long contractorId = SessionAuthentication.userId(httpRequest);
         if (contractorId == null) {
             return ResponseEntity.status(401).body(Map.of("message", "Log in to edit your quote."));
         }
@@ -102,11 +94,10 @@ public class QuoteController {
     }
 
     /** The customer accepts this quote; the rest on that project are declined. */
-    @CrossOrigin(origins = "http://localhost:5173", allowCredentials = "true")
     @PostMapping(value = "/{id}/accept", consumes = "application/json", headers = "X-Requested-With=TradeMon")
     public ResponseEntity<?> accept(@PathVariable Long id, HttpServletRequest request) {
-        var session = request.getSession(false);
-        if (session == null || !(session.getAttribute("userId") instanceof Long customerId)) {
+        Long customerId = SessionAuthentication.userId(request);
+        if (customerId == null) {
             return ResponseEntity.status(401).body(Map.of("message", "Log in to accept a quote."));
         }
         try {
@@ -120,7 +111,7 @@ public class QuoteController {
     @DeleteMapping(value = "/{id}", headers = "X-Requested-With=TradeMon")
     public ResponseEntity<?> withdraw(@PathVariable Long id, HttpServletRequest request) {
         try {
-            quoteService.withdraw(id, sessionUserId(request));
+            quoteService.withdraw(id, SessionAuthentication.userId(request));
             return ResponseEntity.ok(Map.of("message", "Your quote was withdrawn."));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
@@ -131,7 +122,7 @@ public class QuoteController {
     @PostMapping(value = "/{id}/decline", headers = "X-Requested-With=TradeMon")
     public ResponseEntity<?> decline(@PathVariable Long id, HttpServletRequest request) {
         try {
-            return ResponseEntity.ok(quoteService.decline(id, sessionUserId(request)));
+            return ResponseEntity.ok(quoteService.decline(id, SessionAuthentication.userId(request)));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
         }
@@ -140,7 +131,7 @@ public class QuoteController {
     /** One quote, visible only to the two parties on it. */
     @GetMapping("/{id}")
     public ResponseEntity<?> findOne(@PathVariable Long id, HttpServletRequest request) {
-        Long userId = sessionUserId(request);
+        Long userId = SessionAuthentication.userId(request);
         if (userId == null) {
             return ResponseEntity.status(401).body(Map.of("message", "Log in to view this quote."));
         }

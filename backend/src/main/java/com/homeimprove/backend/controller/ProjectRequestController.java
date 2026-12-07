@@ -23,7 +23,7 @@ import java.util.Optional;
  *   <li>POST /{id}/photos/import: move photos saved in the browser onto the project</li>
  * </ul>
  */
-@CrossOrigin(origins = "http://localhost:5173", allowCredentials = "true")
+@CrossOrigin(origins = "${app.cors.allowed-origin:http://localhost:5173}", allowCredentials = "true")
 @RestController
 @RequestMapping("/api/project-requests")
 public class ProjectRequestController {
@@ -40,17 +40,11 @@ public class ProjectRequestController {
         this.quoteService = quoteService;
     }
 
-    private static Long sessionUserId(jakarta.servlet.http.HttpServletRequest request) {
-        var session = request.getSession(false);
-        return session == null ? null : (Long) session.getAttribute("userId");
-    }
-
-    @CrossOrigin(origins = "http://localhost:5173", allowCredentials = "true")
+    @CrossOrigin(origins = "${app.cors.allowed-origin:http://localhost:5173}", allowCredentials = "true")
     @PostMapping(value = "/{id}/photos/import", consumes = "application/json", headers = "X-Requested-With=TradeMon")
     public ResponseEntity<?> importPhotos(@PathVariable Long id, @RequestBody java.util.List<String> photos,
                                          jakarta.servlet.http.HttpServletRequest request) {
-        var session = request.getSession(false);
-        Long userId = session == null ? null : (Long) session.getAttribute("userId");
+        Long userId = SessionAuthentication.userId(request);
         try { return ResponseEntity.ok(projectRequestService.importPhotos(id, userId, photos)); }
         catch (IllegalArgumentException e) { return ResponseEntity.badRequest().body(Map.of("message", e.getMessage())); }
     }
@@ -58,7 +52,7 @@ public class ProjectRequestController {
     @PostMapping(headers = "X-Requested-With=TradeMon")
     public ResponseEntity<?> open(@RequestBody ProjectRequestRequest request,
                                   jakarta.servlet.http.HttpServletRequest httpRequest) {
-        Long customerId = sessionUserId(httpRequest);
+        Long customerId = SessionAuthentication.userId(httpRequest);
         if (customerId == null) {
             return ResponseEntity.status(401).body(Map.of("message", "Log in to post a project."));
         }
@@ -80,7 +74,7 @@ public class ProjectRequestController {
     public ResponseEntity<?> list(@RequestParam(required = false) Long customerId,
                                   @RequestParam(required = false) Long openForContractorId,
                                   jakarta.servlet.http.HttpServletRequest request) {
-        Long userId = sessionUserId(request);
+        Long userId = SessionAuthentication.userId(request);
         if (userId == null) {
             return ResponseEntity.status(401).body(Map.of("message", "Log in to see your projects."));
         }
@@ -117,7 +111,7 @@ public class ProjectRequestController {
         try {
             return ResponseEntity.ok(matchingService.findMatches(
                     project.get().getTrade(), project.get().getLocation(), project.get().getDescription()));
-        } catch (RuntimeException e) {
+        } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest()
                     .body(Map.of("message", "Matching could not run for that project."));
         }
@@ -128,7 +122,7 @@ public class ProjectRequestController {
     public ResponseEntity<?> update(@PathVariable Long id, @RequestBody ProjectRequestRequest body,
                                     jakarta.servlet.http.HttpServletRequest request) {
         try {
-            return ResponseEntity.ok(projectRequestService.update(id, sessionUserId(request), body));
+            return ResponseEntity.ok(projectRequestService.update(id, SessionAuthentication.userId(request), body));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
         } catch (org.springframework.web.server.ResponseStatusException e) {
@@ -140,7 +134,7 @@ public class ProjectRequestController {
     @DeleteMapping(value = "/{id}", headers = "X-Requested-With=TradeMon")
     public ResponseEntity<?> delete(@PathVariable Long id, jakarta.servlet.http.HttpServletRequest request) {
         try {
-            projectRequestService.delete(id, sessionUserId(request));
+            projectRequestService.delete(id, SessionAuthentication.userId(request));
             return ResponseEntity.ok(Map.of("message", "Your project request was deleted."));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
@@ -152,7 +146,7 @@ public class ProjectRequestController {
     /** A project's quotes: only for its owner and the contractors who quoted it. */
     @GetMapping("/{id}/quotes")
     public ResponseEntity<?> quotes(@PathVariable Long id, jakarta.servlet.http.HttpServletRequest request) {
-        if (!projectRequestService.canSeeQuotes(id, sessionUserId(request))) {
+        if (!projectRequestService.canSeeQuotes(id, SessionAuthentication.userId(request))) {
             return ResponseEntity.status(403).body(Map.of("message", "Only the project owner can see its quotes."));
         }
         try {

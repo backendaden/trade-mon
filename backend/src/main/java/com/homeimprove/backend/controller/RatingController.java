@@ -21,7 +21,7 @@ import java.util.Map;
  * </ul>
  * Error handlers below turn each failure into a JSON message with the right status.
  */
-@CrossOrigin(origins = "http://localhost:5173", allowCredentials = "true")
+@CrossOrigin(origins = "${app.cors.allowed-origin:http://localhost:5173}", allowCredentials = "true")
 @RestController
 @RequestMapping("/api/ratings")
 public class RatingController {
@@ -37,8 +37,7 @@ public class RatingController {
     /** The rating belongs to the logged-in customer. A customerId in the body is ignored. */
     @PostMapping(headers = "X-Requested-With=TradeMon")
     public ResponseEntity<?> submitRating(@RequestBody Rating body, HttpServletRequest request) {
-        var session = request.getSession(false);
-        Long userId = session == null ? null : (Long) session.getAttribute("userId");
+        Long userId = SessionAuthentication.userId(request);
         Rating saved = ratingService.submit(userId, body.getContractorId(), body.getStars(), body.getComment());
         return ResponseEntity.ok(saved);
     }
@@ -46,7 +45,7 @@ public class RatingController {
     /** The logged-in customer's finished jobs and the rating given for each. */
     @GetMapping("/mine")
     public ResponseEntity<?> mine(HttpServletRequest request) {
-        return ResponseEntity.ok(ratingService.rateableJobs(userId(request)));
+        return ResponseEntity.ok(ratingService.rateableJobs(SessionAuthentication.userId(request)));
     }
 
     /** Public reviews of one contractor. */
@@ -57,18 +56,13 @@ public class RatingController {
 
     @DeleteMapping(value = "/{id}", headers = "X-Requested-With=TradeMon")
     public ResponseEntity<?> delete(@PathVariable Long id, HttpServletRequest request) {
-        ratingService.delete(userId(request), id);
+        ratingService.delete(SessionAuthentication.userId(request), id);
         return ResponseEntity.ok(Map.of("message", "Your rating was deleted."));
     }
 
-    private static Long userId(HttpServletRequest request) {
-        var session = request.getSession(false);
-        return session == null ? null : (Long) session.getAttribute("userId");
-    }
-
     @ExceptionHandler(SecurityException.class)
-    ResponseEntity<?> denied(SecurityException e) {
-        return ResponseEntity.status(401).body(Map.of("message", e.getMessage()));
+    ResponseEntity<?> denied(SecurityException e, HttpServletRequest request) {
+        return ResponseEntity.status(SessionAuthentication.userId(request) == null ? 401 : 403).body(Map.of("message", e.getMessage()));
     }
 
     @ExceptionHandler(IllegalArgumentException.class)

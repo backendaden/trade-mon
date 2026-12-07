@@ -24,7 +24,7 @@ import java.util.Map;
  */
 @RestController
 @RequestMapping("/api/scheduled-jobs")
-@CrossOrigin(origins = "http://localhost:5173", allowCredentials = "true")
+@CrossOrigin(origins = "${app.cors.allowed-origin:http://localhost:5173}", allowCredentials = "true")
 public class ScheduledJobController {
     private static final Logger log = LoggerFactory.getLogger(ScheduledJobController.class);
     private final ScheduledJobService service;
@@ -34,12 +34,11 @@ public class ScheduledJobController {
     private Long userId(HttpServletRequest request) {
         if (!request.getParameterMap().isEmpty())
             throw new IllegalArgumentException("Schedule endpoints do not accept query parameters.");
-        var session = request.getSession(false);
-        return session == null ? null : (Long) session.getAttribute("userId");
+        return SessionAuthentication.userId(request);
     }
 
     private Long writer(HttpServletRequest request) {
-        if (!"TradeMon".equals(request.getHeader("X-Requested-With")))
+        if (!SessionAuthentication.isAppRequest(request))
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Use the Trade-mon client to change your schedule.");
         return userId(request);
     }

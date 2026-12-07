@@ -2,6 +2,8 @@ package com.homeimprove.backend.service;
 
 import com.homeimprove.backend.model.WorkPhoto;
 import com.homeimprove.backend.repository.WorkPhotoRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
@@ -30,6 +32,8 @@ import java.util.UUID;
  */
 @Service
 public class WorkPhotoService {
+
+    private static final Logger log = LoggerFactory.getLogger(WorkPhotoService.class);
 
     public static final int MAX_PHOTOS = 5;
     public static final long MAX_BYTES = 5L * 1024 * 1024;
@@ -176,8 +180,9 @@ public class WorkPhotoService {
         for (Path file : files) {
             try {
                 Files.deleteIfExists(file);
-            } catch (IOException ignored) {
+            } catch (IOException error) {
                 // Best effort: an orphaned file is harmless, it is never linked to an account.
+                log.warn("Work photo cleanup failed; an unreferenced file may remain", error);
             }
         }
     }

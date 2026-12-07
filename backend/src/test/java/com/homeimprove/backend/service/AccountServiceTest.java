@@ -22,6 +22,8 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.*;
 
 /** Signup validation, BCrypt hashing and the plaintext-to-hash upgrade, without a database. */
+@org.junit.jupiter.api.Tag("customer-registration-profile")
+@org.junit.jupiter.api.Tag("contractor-registration-profile")
 class AccountServiceTest {
 
     @TempDir
@@ -165,5 +167,63 @@ class AccountServiceTest {
         request.setLogin("nobody");
         request.setPassword("whatever1");
         assertTrue(service.login(request).isEmpty());
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings = {"Plumbing", "Electrical", "HVAC", "General Carpentry", "Tiling/Flooring"})
+    void contractorRegistrationStoresEachSupportedTradeAndCredentials(String trade) {
+        SignupRequest request = customer();
+        request.setRole("contractor");
+        request.setTrade(trade);
+        request.setExperienceYears(12);
+        request.setLicenseNumber(" LIC-123 ");
+        request.setBusinessRegistration("REG-456");
+        request.setInsuranceCompany("Example Insurance");
+        request.setInsurancePolicy("POL-789");
+        request.setSkills(List.of("repairs"));
+        request.setBio("Experienced local contractor.");
+        var result = service.signup(request, List.of(new MockMultipartFile("photos", "../work.jpg", "image/jpeg",
+                new byte[] {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, 0, 0})));
+        assertEquals("contractor", result.getRole());
+        verify(users).saveAndFlush(argThat(u -> trade.equals(u.getTrade()) && u.getExperienceYears() == 12
+                && "LIC-123".equals(u.getLicenseNumber()) && "REG-456".equals(u.getBusinessRegistration())
+                && "POL-789".equals(u.getInsurancePolicy()) && "repairs".equals(u.getSkills())));
+        verify(photos).save(argThat(photo -> photo.getContractorId().equals(42L)
+                && !photo.getFileName().contains("..") && java.nio.file.Files.exists(uploads.resolve(photo.getFileName()))));
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(ints = {-1, 61})
+    void contractorRegistrationRejectsExperienceOutsideRange(int years) {
+        SignupRequest request = customer();
+        request.setRole("contractor");
+        request.setTrade("Plumbing");
+        request.setExperienceYears(years);
+        assertTrue(assertThrows(IllegalArgumentException.class, () -> service.signup(request, null))
+                .getMessage().contains("between 0 and 60"));
+        verify(users, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void contractorRegistrationRejectsUnsupportedTrade() {
+        SignupRequest request = customer();
+        request.setRole("contractor");
+        request.setTrade("Unsupported");
+        assertThrows(IllegalArgumentException.class, () -> service.signup(request, null));
+        verify(users, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void failedPhotoPersistenceRemovesWrittenFiles() throws Exception {
+        SignupRequest request = customer();
+        request.setRole("contractor");
+        request.setTrade("Plumbing");
+        when(photos.save(any())).thenThrow(new IllegalStateException("storage unavailable"));
+        var photo = new MockMultipartFile("photos", "work.jpg", "image/jpeg",
+                new byte[] {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, 0, 0});
+        assertThrows(IllegalStateException.class, () -> service.signup(request, List.of(photo)));
+        try (var files = java.nio.file.Files.list(uploads)) {
+            assertEquals(0, files.count());
+        }
     }
 }

@@ -37,7 +37,7 @@ import java.util.Map;
  * exists) but is rate limited. History and exports need a login and only ever
  * return the logged-in user's own runs.
  */
-@CrossOrigin(origins = "http://localhost:5173", allowCredentials = "true")
+@CrossOrigin(origins = "${app.cors.allowed-origin:http://localhost:5173}", allowCredentials = "true")
 @RestController
 @RequestMapping("/api/match")
 public class MatchController {
@@ -86,7 +86,7 @@ public class MatchController {
                 : MatchWeights.fromOptional(wDistance, wSkills, wExperience, wRating, wTrack, wAvailability);
         MatchRun run = matchingService.run(new MatchQuery(trade, zip, description, weights, radius, sort, start));
 
-        Long userId = userId(request);
+        Long userId = SessionAuthentication.userId(request);
         if (userId != null) {
             try {
                 reportService.save(run, userId);
@@ -119,7 +119,7 @@ public class MatchController {
 
     @GetMapping("/history")
     public ResponseEntity<?> history(@RequestParam(defaultValue = "20") int limit, HttpServletRequest request) {
-        Long userId = userId(request);
+        Long userId = SessionAuthentication.userId(request);
         if (userId == null) {
             return ResponseEntity.status(401).body(Map.of("message", "Log in to see your match history."));
         }
@@ -129,7 +129,7 @@ public class MatchController {
 
     @GetMapping("/history/{runId}/export")
     public ResponseEntity<?> export(@PathVariable String runId, HttpServletRequest request) {
-        Long userId = userId(request);
+        Long userId = SessionAuthentication.userId(request);
         if (userId == null) {
             return ResponseEntity.status(401).body(Map.of("message", "Log in to export a match run."));
         }
@@ -145,7 +145,7 @@ public class MatchController {
 
     @GetMapping("/history/{runId}/report")
     public ResponseEntity<?> report(@PathVariable String runId, HttpServletRequest request) {
-        Long userId = userId(request);
+        Long userId = SessionAuthentication.userId(request);
         if (userId == null) {
             return ResponseEntity.status(401).body(Map.of("message", "Log in to read a match report."));
         }
@@ -171,11 +171,6 @@ public class MatchController {
             }
         }
         return MatchWeights.fromImportance(levels[0], levels[1], levels[2], levels[3], levels[4], levels[5]);
-    }
-
-    private Long userId(HttpServletRequest request) {
-        var session = request.getSession(false);
-        return session == null ? null : (Long) session.getAttribute("userId");
     }
 
     private void throttle(HttpServletRequest request) {

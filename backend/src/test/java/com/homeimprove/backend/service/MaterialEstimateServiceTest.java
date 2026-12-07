@@ -13,6 +13,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 import static org.mockito.ArgumentMatchers.any;
 
+@org.junit.jupiter.api.Tag("material-cost-entry")
 class MaterialEstimateServiceTest {
     private MaterialEstimateRepository estimates;
     private UserRepository users;

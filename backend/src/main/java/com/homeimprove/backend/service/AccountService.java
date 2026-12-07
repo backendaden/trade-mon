@@ -69,21 +69,7 @@ public class AccountService {
 
         List<WorkPhotoService.CheckedPhoto> checkedPhotos = List.of();
         if (contractor) {
-            user.setTrade(requireTrade(request.getTrade()));
-            user.setExperienceYears(requireExperience(request.getExperienceYears()));
-            user.setLicenseNumber(optionalText(request.getLicenseNumber(), 50, "License number"));
-            user.setBusinessRegistration(optionalText(request.getBusinessRegistration(), 50, "Business registration number"));
-
-            String insuranceCompany = optionalText(request.getInsuranceCompany(), 100, "Insurance company");
-            String insurancePolicy = optionalText(request.getInsurancePolicy(), 50, "Insurance policy number");
-            if ((insuranceCompany == null) != (insurancePolicy == null)) {
-                throw new IllegalArgumentException("Add both the insurance company and the policy number, or leave both blank.");
-            }
-            user.setInsuranceCompany(insuranceCompany);
-            user.setInsurancePolicy(insurancePolicy);
-            user.setSkills(SkillMatcher.joinSkills(SkillMatcher.cleanSkills(request.getSkills())));
-            user.setBio(SkillMatcher.cleanBio(request.getBio()));
-
+            populateContractorProfile(user, request);
             checkedPhotos = workPhotoService.check(photos);
         } else if (photos != null && photos.stream().anyMatch(p -> p != null && !p.isEmpty())) {
             throw new IllegalArgumentException("Only contractor accounts can add photos of past work.");
@@ -104,16 +90,36 @@ public class AccountService {
             throw new IllegalArgumentException("That username or email was just taken. Try a different one.");
         }
 
+        storeSignupPhotos(saved.getId(), checkedPhotos);
+        return UserResponse.from(saved, workPhotoService.idsFor(saved.getId()));
+    }
+
+    private void populateContractorProfile(User user, SignupRequest request) {
+        user.setTrade(requireTrade(request.getTrade()));
+        user.setExperienceYears(requireExperience(request.getExperienceYears()));
+        user.setLicenseNumber(optionalText(request.getLicenseNumber(), 50, "License number"));
+        user.setBusinessRegistration(optionalText(request.getBusinessRegistration(), 50, "Business registration number"));
+
+        String insuranceCompany = optionalText(request.getInsuranceCompany(), 100, "Insurance company");
+        String insurancePolicy = optionalText(request.getInsurancePolicy(), 50, "Insurance policy number");
+        if ((insuranceCompany == null) != (insurancePolicy == null)) {
+            throw new IllegalArgumentException("Add both the insurance company and the policy number, or leave both blank.");
+        }
+        user.setInsuranceCompany(insuranceCompany);
+        user.setInsurancePolicy(insurancePolicy);
+        user.setSkills(SkillMatcher.joinSkills(SkillMatcher.cleanSkills(request.getSkills())));
+        user.setBio(SkillMatcher.cleanBio(request.getBio()));
+    }
+
+    private void storeSignupPhotos(Long userId, List<WorkPhotoService.CheckedPhoto> checkedPhotos) {
         // store() records each file here as it goes, so a failure halfway can clean up what was written.
         List<Path> written = new ArrayList<>();
         try {
-            workPhotoService.store(saved.getId(), checkedPhotos, written);
+            workPhotoService.store(userId, checkedPhotos, written);
         } catch (IOException | RuntimeException e) {
             workPhotoService.deleteQuietly(written);
             throw new IllegalStateException("Your photos could not be saved. Try again, or sign up without them.", e);
         }
-
-        return UserResponse.from(saved, workPhotoService.idsFor(saved.getId()));
     }
 
     /** Returns the account if the login and password match, otherwise empty. */
@@ -174,7 +180,7 @@ public class AccountService {
         if (email.length() > 254 || !EMAIL.matcher(email).matches()) {
             throw new IllegalArgumentException("That email address doesn't look right. Check it, for example name@example.com.");
         }
-        return email.toLowerCase();
+        return email.toLowerCase(java.util.Locale.ROOT);
     }
 
     /** Accepts 412-555-0134, (412) 555 0134, +1 412.555.0134 and so on; stores 412-555-0134. */

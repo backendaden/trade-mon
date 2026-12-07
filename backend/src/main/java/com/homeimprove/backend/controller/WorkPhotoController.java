@@ -26,7 +26,7 @@ import java.util.Optional;
  * contractor can only change their own photos. Files are only ever found by
  * their database id, never by a path or name from the request.
  */
-@CrossOrigin(origins = "http://localhost:5173", allowCredentials = "true")
+@CrossOrigin(origins = "${app.cors.allowed-origin:http://localhost:5173}", allowCredentials = "true")
 @RestController
 @RequestMapping("/api/work-photos")
 public class WorkPhotoController {
@@ -37,11 +37,6 @@ public class WorkPhotoController {
     public WorkPhotoController(WorkPhotoService workPhotoService, UserRepository userRepository) {
         this.workPhotoService = workPhotoService;
         this.userRepository = userRepository;
-    }
-
-    private static Long sessionUserId(HttpServletRequest request) {
-        var session = request.getSession(false);
-        return session == null ? null : (Long) session.getAttribute("userId");
     }
 
     @GetMapping("/{id}")
@@ -62,7 +57,7 @@ public class WorkPhotoController {
     /** A signed-in contractor adds photos of their own past work (up to five in total). */
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE, headers = "X-Requested-With=TradeMon")
     public ResponseEntity<?> add(@RequestPart("photos") List<MultipartFile> photos, HttpServletRequest request) {
-        Long userId = sessionUserId(request);
+        Long userId = SessionAuthentication.userId(request);
         if (userId == null) {
             return ResponseEntity.status(401).body(Map.of("message", "Log in to add photos of your work."));
         }
@@ -82,7 +77,7 @@ public class WorkPhotoController {
     /** A signed-in contractor removes one of their own photos. */
     @DeleteMapping(value = "/{id}", headers = "X-Requested-With=TradeMon")
     public ResponseEntity<?> remove(@PathVariable Long id, HttpServletRequest request) {
-        Long userId = sessionUserId(request);
+        Long userId = SessionAuthentication.userId(request);
         if (userId == null) {
             return ResponseEntity.status(401).body(Map.of("message", "Log in to remove a photo."));
         }

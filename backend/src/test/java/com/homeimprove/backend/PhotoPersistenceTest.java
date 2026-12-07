@@ -21,6 +21,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /** Committed fixtures live only in the explicitly configured disposable test database. */
 @org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable(named = "TRADEMON_DISPOSABLE_DB", matches = "true")
+@org.junit.jupiter.api.Tag("contractor-registration-profile")
+@org.junit.jupiter.api.Tag("project-requests")
 class PhotoPersistenceTest {
     @TempDir Path uploads;
     private ConfigurableApplicationContext start() {

@@ -25,26 +25,21 @@ import java.util.Map;
  */
 @RestController
 @RequestMapping("/api/job-status")
-@CrossOrigin(origins = "http://localhost:5173", allowCredentials = "true")
+@CrossOrigin(origins = "${app.cors.allowed-origin:http://localhost:5173}", allowCredentials = "true")
 public class JobStatusController {
     private static final Logger log = LoggerFactory.getLogger(JobStatusController.class);
     private final JobStatusService service;
 
     public JobStatusController(JobStatusService service) { this.service = service; }
 
-    private Long userId(HttpServletRequest request) {
-        var session = request.getSession(false);
-        return session == null ? null : (Long) session.getAttribute("userId");
-    }
-
     @GetMapping
     public ResponseEntity<List<JobStatusService.Job>> list(HttpServletRequest request) {
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(service.list(userId(request)));
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(service.list(SessionAuthentication.userId(request)));
     }
 
     @GetMapping("/view")
     public ResponseEntity<JobStatusService.View> view(HttpServletRequest request) {
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(service.view(userId(request)));
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(service.view(SessionAuthentication.userId(request)));
     }
 
     @PutMapping(value = "/{id}", consumes = "application/json")
@@ -54,7 +49,7 @@ public class JobStatusController {
         if (!"TradeMon".equals(client)) {
             return ResponseEntity.status(403).body(Map.of("message", "Use the Trade-mon job status form."));
         }
-        return ResponseEntity.ok(service.update(userId(request), id, change));
+        return ResponseEntity.ok(service.update(SessionAuthentication.userId(request), id, change));
     }
 
     @ExceptionHandler(ResponseStatusException.class)

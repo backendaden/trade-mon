@@ -25,16 +25,11 @@ import java.util.Map;
  */
 @RestController
 @RequestMapping("/api/material-estimates")
-@CrossOrigin(origins = "http://localhost:5173", allowCredentials = "true")
+@CrossOrigin(origins = "${app.cors.allowed-origin:http://localhost:5173}", allowCredentials = "true")
 public class MaterialEstimateController {
     private static final Logger log = LoggerFactory.getLogger(MaterialEstimateController.class);
     private final MaterialEstimateService service;
     public MaterialEstimateController(MaterialEstimateService service) { this.service = service; }
-
-    private Long userId(HttpServletRequest request) {
-        var session = request.getSession(false);
-        return session == null ? null : (Long) session.getAttribute("userId");
-    }
 
     @GetMapping
     public ResponseEntity<?> view(HttpServletRequest request) {
@@ -42,12 +37,12 @@ public class MaterialEstimateController {
             throw new IllegalArgumentException("The estimates list does not accept query parameters.");
         }
         return ResponseEntity.ok().cacheControl(org.springframework.http.CacheControl.noStore())
-                .body(service.visibleEstimates(userId(request)));
+                .body(service.visibleEstimates(SessionAuthentication.userId(request)));
     }
 
     @GetMapping("/projects")
     public ResponseEntity<?> projects(HttpServletRequest request) {
-        return ResponseEntity.ok(service.availableProjects(userId(request)));
+        return ResponseEntity.ok(service.availableProjects(SessionAuthentication.userId(request)));
     }
 
     // JSON plus a required custom header prevents cross-site form submissions.
@@ -58,7 +53,7 @@ public class MaterialEstimateController {
         if (!"TradeMon".equals(client)) {
             return ResponseEntity.status(403).body(Map.of("message", "Submit estimates using the Trade-mon form."));
         }
-        var saved = service.submit(userId(request), body);
+        var saved = service.submit(SessionAuthentication.userId(request), body);
         return ResponseEntity.status(201).body(Map.of("id", saved.getId(), "totalCost", saved.getTotalCost(),
                 "projectRequestId", saved.getProjectRequestId(), "message", "Material estimate submitted successfully."));
     }
@@ -68,7 +63,7 @@ public class MaterialEstimateController {
             @RequestHeader(value = "X-Requested-With", defaultValue = "") String client,
             HttpServletRequest request) {
         if (!"TradeMon".equals(client)) return ResponseEntity.status(403).build();
-        var saved = service.update(userId(request), id, body);
+        var saved = service.update(SessionAuthentication.userId(request), id, body);
         return ResponseEntity.ok(Map.of("id", saved.getId(), "totalCost", saved.getTotalCost(),
                 "projectRequestId", saved.getProjectRequestId()));
     }
@@ -80,7 +75,7 @@ public class MaterialEstimateController {
         if (!"TradeMon".equals(client)) {
             return ResponseEntity.status(403).body(Map.of("message", "Delete estimates using the Trade-mon pages."));
         }
-        service.delete(userId(request), id);
+        service.delete(SessionAuthentication.userId(request), id);
         return ResponseEntity.ok(Map.of("message", "Material estimate deleted."));
     }
 

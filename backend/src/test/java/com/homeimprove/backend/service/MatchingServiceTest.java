@@ -26,6 +26,8 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+@org.junit.jupiter.api.Tag("trade-availability-filtering")
+@org.junit.jupiter.api.Tag("matching-scoring")
 class MatchingServiceTest {
 
     private final UserRepository users = mock(UserRepository.class);

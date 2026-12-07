@@ -4,7 +4,6 @@ import com.homeimprove.backend.model.ProjectRequest;
 import com.homeimprove.backend.model.Quote;
 import com.homeimprove.backend.model.QuoteRequest;
 import com.homeimprove.backend.model.QuoteResponse;
-import com.homeimprove.backend.model.Rating;
 import com.homeimprove.backend.model.User;
 import com.homeimprove.backend.repository.ProjectRequestRepository;
 import com.homeimprove.backend.repository.QuoteRepository;
@@ -249,7 +248,7 @@ public class QuoteService {
         response.setContractorId(quote.getContractorId());
         response.setContractorUsername(contractor == null ? "Unknown contractor" : contractor.getUsername());
         response.setContractorTrade(contractor == null ? null : contractor.getTrade());
-        response.setContractorRating(averageStars(quote.getContractorId()));
+        response.setContractorRating(RatingSummary.from(ratingRepository.findByContractorId(quote.getContractorId())).average());
         response.setCustomerId(quote.getCustomerId());
         response.setCustomerUsername(customer == null ? "Unknown customer" : customer.getUsername());
         response.setJobTitle(quote.getJobTitle());
@@ -277,20 +276,6 @@ public class QuoteService {
         return response;
     }
 
-    /** Same calculation MatchingService uses, so a rating reads the same everywhere. */
-    private Double averageStars(Long contractorId) {
-        List<Rating> ratings = ratingRepository.findByContractorId(contractorId);
-        if (ratings.isEmpty()) return null;
-        double sum = 0;
-        int counted = 0;
-        for (Rating rating : ratings) {
-            if (rating.getStars() != null) {
-                sum += rating.getStars();
-                counted++;
-            }
-        }
-        return counted == 0 ? null : sum / counted;
-    }
 
     private User requireContractor(Long contractorId) {
         if (contractorId == null) {

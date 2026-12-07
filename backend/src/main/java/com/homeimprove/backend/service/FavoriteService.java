@@ -3,7 +3,6 @@ package com.homeimprove.backend.service;
 import com.homeimprove.backend.model.Favorite;
 import com.homeimprove.backend.model.FavoriteContractor;
 import com.homeimprove.backend.model.FavoriteRequest;
-import com.homeimprove.backend.model.Rating;
 import com.homeimprove.backend.model.User;
 import com.homeimprove.backend.repository.FavoriteRepository;
 import com.homeimprove.backend.repository.RatingRepository;
@@ -55,6 +54,7 @@ public class FavoriteService {
         if (request.getCustomerId() == null || request.getContractorId() == null) {
             throw new IllegalArgumentException("Both a customer and a contractor are required to remove a saved contractor.");
         }
+        requireCustomer(request.getCustomerId());
         favoriteRepository
                 .findByCustomerIdAndContractorId(request.getCustomerId(), request.getContractorId())
                 .ifPresent(favoriteRepository::delete);
@@ -64,6 +64,7 @@ public class FavoriteService {
         if (customerId == null) {
             throw new IllegalArgumentException("A customer id is required to list saved contractors.");
         }
+        requireCustomer(customerId);
         List<FavoriteContractor> saved = new ArrayList<>();
         for (Favorite favorite : favoriteRepository.findByCustomerIdOrderByIdDesc(customerId)) {
             User contractor = userRepository.findById(favorite.getContractorId()).orElse(null);
@@ -82,21 +83,10 @@ public class FavoriteService {
         saved.setTrade(contractor.getTrade());
         saved.setServiceArea(contractor.getServiceArea());
         saved.setExperienceYears(contractor.getExperienceYears());
-        saved.setAverageRating(averageStars(contractor.getId()));
+        saved.setAverageRating(RatingSummary.from(ratingRepository.findByContractorId(contractor.getId())).average());
         return saved;
     }
 
-    private Double averageStars(Long contractorId) {
-        List<Rating> ratings = ratingRepository.findByContractorId(contractorId);
-        if (ratings.isEmpty()) {
-            return null;
-        }
-        double sum = 0;
-        for (Rating rating : ratings) {
-            sum += rating.getStars();
-        }
-        return sum / ratings.size();
-    }
 
     private User requireCustomer(Long customerId) {
         if (customerId == null) {

@@ -19,6 +19,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 @SpringBootTest
 @Transactional
+@org.junit.jupiter.api.Tag("customer-cost-view")
 class MaterialEstimateViewTest {
     @Autowired MaterialEstimateService service;
     @Autowired ProjectRequestRepository projects;

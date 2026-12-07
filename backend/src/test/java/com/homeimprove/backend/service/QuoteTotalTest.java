@@ -6,6 +6,8 @@ import java.math.BigDecimal;
 import java.util.Optional;
 import static org.mockito.Mockito.*;
 import static org.junit.jupiter.api.Assertions.*;
+@org.junit.jupiter.api.Tag("contractor-bids")
+@org.junit.jupiter.api.Tag("quote-comparison")
 class QuoteTotalTest {
     @Test void materialBreakdownNeverIncreasesTheInclusiveQuotePrice() {
         var quotes=mock(QuoteRepository.class);var users=mock(UserRepository.class);

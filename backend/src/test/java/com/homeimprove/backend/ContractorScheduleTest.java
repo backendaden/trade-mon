@@ -26,6 +26,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /** Runs against the existing PostgreSQL schema; every test rolls its data back. */
 @SpringBootTest
 @Transactional
+@org.junit.jupiter.api.Tag("availability-calendar")
 class ContractorScheduleTest {
     private static final String BASE = "/api/contractor-schedule";
     private static final String SLOT = """

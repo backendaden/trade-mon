@@ -22,7 +22,7 @@ import java.util.function.Function;
  * or sign someone else's contract by changing a number. The service still
  * checks that this person is one of the two parties and that it is their turn.
  */
-@CrossOrigin(origins = "http://localhost:5173", allowCredentials = "true")
+@CrossOrigin(origins = "${app.cors.allowed-origin:http://localhost:5173}", allowCredentials = "true")
 @RestController
 @RequestMapping("/api/contracts")
 public class ContractController {
@@ -85,13 +85,8 @@ public class ContractController {
         return ResponseEntity.internalServerError().body(Map.of("message", "Could not save or load the contract. Please try again."));
     }
 
-    private static Long sessionUserId(HttpServletRequest request) {
-        var session = request.getSession(false);
-        return session == null ? null : (Long) session.getAttribute("userId");
-    }
-
     private ResponseEntity<?> respond(HttpServletRequest request, Function<Long, Object> action) {
-        Long userId = sessionUserId(request);
+        Long userId = SessionAuthentication.userId(request);
         if (userId == null) {
             return ResponseEntity.status(401).body(Map.of("message",
                     "Your login has expired. Log in again to see your contracts."));
