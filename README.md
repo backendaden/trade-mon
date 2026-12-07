@@ -158,8 +158,15 @@ watermarked and not legally binding.)
 
 ### 5. (Optional) AI features: photo suggestions, materials estimates and workmanship scores
 
-On **New project**, a customer who adds photos can click **Suggest trade and details
-from photos**. Claude (`claude-opus-5-5`) reads the photos and pre-fills the trade
+**All three work with no key and no cost.** Without `ANTHROPIC_API_KEY` the server uses free
+rules in the style of the matching algorithm (`RuleEstimator`): the trade and kind of job are
+picked from keywords in the description, the materials list comes from a fixed table of typical
+jobs and store prices per trade, and workmanship comes from quality and problem words in
+customers' reviews plus credit for posting work photos. The rules do not read the photos;
+setting a key swaps in Claude, which does.
+
+With a key, on **New project** a customer who adds photos can click **Suggest trade and
+details**. Claude (`claude-opus-5-5`) reads the photos and pre-fills the trade
 dropdown and the description; the customer checks and corrects them before saving.
 It needs a Claude API key from https://platform.claude.com, set before starting the
 backend (each suggestion is a paid API call; limited to 10 a minute per customer):
@@ -171,8 +178,7 @@ $env:ANTHROPIC_API_KEY = "your-key"
 export ANTHROPIC_API_KEY=your-key
 ```
 
-With no key, the button explains that suggestions are off and customers pick the
-trade themselves. Code: `ProjectSuggestionService`, `POST /api/project-requests/suggest`.
+With no key, the same button uses the free rules on the description instead. Code: `ProjectSuggestionService`, `POST /api/project-requests/suggest`.
 
 The same key turns on **workmanship scores**: whenever a contractor's work photos change,
 Claude reviews them in the background (paint edges, tile alignment, gaps and seams, finish)

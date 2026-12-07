@@ -18,8 +18,8 @@ import java.util.Map;
  *   track record accepted quotes (jobs won) on TRADE-MON, capped at 10 jobs = 100
  *   availability free working days in the two weeks from the customer's start date,
  *                capped at 10 days = 100 (see AvailabilityService)
- *   workmanship  Claude's 0 to 100 review of the contractor's work photos
- *                (see WorkmanshipService); unrated contractors get a neutral 50
+ *   workmanship  Claude's 0 to 100 review of the contractor's work photos (WorkmanshipService),
+ *                or without AI the review-comment rule in RuleEstimator; unrated gets a neutral 50
  *   skills       see SkillMatcher
  */
 public final class MatchScorer {

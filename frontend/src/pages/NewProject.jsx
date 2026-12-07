@@ -177,7 +177,7 @@ function NewProject() {
     if (errors[name]) setErrors((previous) => ({ ...previous, [name]: '' }));
   };
 
-  // Claude reads the photos and suggests the trade and a description; the customer confirms or corrects both.
+  // Suggests the trade (Claude reads the photos when AI is on, otherwise rules read the description); the customer confirms or corrects it.
   const suggestFromPhotos = async () => {
     setSuggestError('');
     setSuggesting(true);
@@ -360,7 +360,7 @@ function NewProject() {
               ))}
             </select>
             {suggestion?.trade === trade && (
-              <p className="field-hint">Suggested from your photos. Change it if it is wrong.</p>
+              <p className="field-hint">Suggested for you. Change it if it is wrong.</p>
             )}
           </div>
 
@@ -424,14 +424,14 @@ function NewProject() {
           />
 
           <div className="field">
-            {photos.length + goalPhotos.length > 0 && (
+            {(photos.length + goalPhotos.length > 0 || description.trim() !== '') && (
               <button
                 type="button"
                 className="btn btn-secondary btn-small"
                 onClick={suggestFromPhotos}
                 disabled={suggesting || processing}
               >
-                {suggesting ? 'Reading your photos...' : 'Suggest trade and details from photos'}
+                {suggesting ? 'Working it out...' : 'Suggest trade and details'}
               </button>
             )}
             {suggestError && <p className="field-error" role="alert">{suggestError}</p>}

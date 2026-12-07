@@ -4,6 +4,7 @@ import com.homeimprove.backend.model.MatchQuery;
 import com.homeimprove.backend.model.MatchResult;
 import com.homeimprove.backend.model.MatchRun;
 import com.homeimprove.backend.model.Quote;
+import com.homeimprove.backend.model.Rating;
 import com.homeimprove.backend.model.User;
 import com.homeimprove.backend.repository.QuoteRepository;
 import com.homeimprove.backend.repository.RatingRepository;
@@ -160,7 +161,20 @@ public class MatchingService {
 
     private MatchResult buildMatchResult(User contractor, MatchQuery query, Optional<Double> miles,
                                          AvailabilityService.Window window, MatchWeights applied, boolean useSkills) {
-        RatingSummary ratings = RatingSummary.from(ratingRepository.findByContractorId(contractor.getId()));
+        List<Rating> reviews = ratingRepository.findByContractorId(contractor.getId());
+        RatingSummary ratings = RatingSummary.from(reviews);
+        List<Long> photoIds = workPhotoService.idsFor(contractor.getId());
+        // The AI score when one exists, otherwise the free rule-based one (RuleEstimator).
+        Integer workmanship = contractor.getWorkmanshipScore();
+        String workmanshipNotes = contractor.getWorkmanshipNotes();
+        if (workmanship == null) {
+            RuleEstimator.Workmanship rule = RuleEstimator.workmanship(reviews.stream()
+                    .map(Rating::getComment).filter(c -> c != null).toList(), photoIds.size());
+            if (rule != null) {
+                workmanship = rule.score();
+                workmanshipNotes = rule.notes();
+            }
+        }
         int acceptedJobs = (int) quoteRepository.findByContractorIdOrderByIdDesc(contractor.getId()).stream()
                 .filter(quote -> Quote.ACCEPTED.equals(quote.getStatus()))
                 .count();
@@ -183,7 +197,7 @@ public class MatchingService {
         scores.put("rating", MatchScorer.round1(MatchScorer.ratingScore(ratings.sum(), ratings.count())));
         scores.put("trackRecord", MatchScorer.round1(MatchScorer.trackRecordScore(acceptedJobs)));
         scores.put("availability", MatchScorer.round1(MatchScorer.availabilityScore(window.freeDays())));
-        scores.put("workmanship", MatchScorer.round1(MatchScorer.workmanshipScore(contractor.getWorkmanshipScore())));
+        scores.put("workmanship", MatchScorer.round1(MatchScorer.workmanshipScore(workmanship)));
 
         Map<String, Double> points = MatchScorer.combine(applied, scores);
         Map<String, Double> roundedPoints = new LinkedHashMap<>();
@@ -206,14 +220,13 @@ public class MatchingService {
         result.setFreeDays(window.freeDays());
         result.setNextAvailableDate(window.nextFreeDate() == null ? null : window.nextFreeDate().toString());
         result.setAvailabilitySet(window.scheduleSet());
-        result.setWorkmanshipScore(contractor.getWorkmanshipScore());
-        result.setWorkmanshipNotes(contractor.getWorkmanshipNotes());
+        result.setWorkmanshipScore(workmanship);
+        result.setWorkmanshipNotes(workmanshipNotes);
 
         // Credentials are self-reported and unverified; they add to the experience score and are labelled so.
         result.setLicenseProvided(license);
         result.setInsuranceProvided(insurance);
         result.setRegistrationProvided(registration);
-        List<Long> photoIds = workPhotoService.idsFor(contractor.getId());
         result.setWorkPhotoIds(photoIds.subList(0, Math.min(PHOTOS_PER_MATCH, photoIds.size())));
         result.setSkills(skills);
         result.setMatchedSkills(fit.matchedSkills());
@@ -268,8 +281,8 @@ public class MatchingService {
                     + (r.getNextAvailableDate() == null ? "" : ", first on " + r.getNextAvailableDate())
                     + (r.isAvailabilitySet() ? "" : " (weekly hours not set)"));
         }
-        facts.add(r.getWorkmanshipScore() == null ? "work photos not rated yet"
-                : "workmanship " + r.getWorkmanshipScore() + "/100 from their work photos");
+        facts.add(r.getWorkmanshipScore() == null ? "workmanship not rated yet"
+                : "workmanship " + r.getWorkmanshipScore() + "/100");
 
         String strongest = null;
         String weakest = null;

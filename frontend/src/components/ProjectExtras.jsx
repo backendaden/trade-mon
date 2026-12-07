@@ -22,7 +22,8 @@ export function ProjectPhotoSets({ project, goalHeading = 'How they want it to l
 }
 
 /**
- * Claude's rough materials list and cost range for a project. The owner can ask for one
+ * A rough materials list and cost range for a project (Claude when AI is on, otherwise a standard
+ * list for the trade and description). The owner can ask for one
  * (or a fresh one); everyone else only sees it once it exists.
  */
 export function AiMaterials({ project, canRequest = false, onUpdated }) {
@@ -51,11 +52,11 @@ export function AiMaterials({ project, canRequest = false, onUpdated }) {
 
   if (!estimate && !canRequest) return null;
   return (
-    <section aria-label="AI materials estimate">
+    <section aria-label="Materials estimate">
       {estimate && (
         <>
           <p className="section-label">
-            AI materials estimate: {money(estimate.lowTotal)} to {money(estimate.highTotal)}
+            Materials estimate: {money(estimate.lowTotal)} to {money(estimate.highTotal)}
           </p>
           <div className="table-scroll"><table className="table">
             <thead><tr><th scope="col">Material</th><th scope="col">Amount</th><th scope="col">Cost range</th></tr></thead>
@@ -70,13 +71,13 @@ export function AiMaterials({ project, canRequest = false, onUpdated }) {
             </tbody>
           </table></div>
           <p className="field-hint">
-            {estimate.notes} A rough guide from the photos and description, materials only (no labor). Not a quote.
+            {estimate.notes} A rough guide, materials only (no labor). Not a quote.
           </p>
         </>
       )}
       {canRequest && (
         <button type="button" className="btn btn-secondary btn-small" onClick={request} disabled={busy}>
-          {busy ? 'Estimating materials...' : estimate ? 'Update AI materials estimate' : 'Estimate materials with AI'}
+          {busy ? 'Estimating materials...' : estimate ? 'Update materials estimate' : 'Estimate materials'}
         </button>
       )}
       {error && <p className="field-error" role="alert">{error}</p>}

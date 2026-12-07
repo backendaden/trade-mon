@@ -45,7 +45,7 @@ class ProjectSuggestionServiceTest {
     }
 
     @Test
-    void onlyCustomersAndOnlyWhenConfigured() {
+    void onlyCustomersAndRulesWithoutAKey() {
         UserRepository users = mock(UserRepository.class);
         User contractor = new User();
         contractor.setRole("contractor");
@@ -58,7 +58,9 @@ class ProjectSuggestionServiceTest {
         assertFalse(service.isConfigured());
         assertThrows(SecurityException.class, () -> service.suggest(1L, List.of(JPEG), null, ""));
         assertThrows(SecurityException.class, () -> service.suggest(null, List.of(JPEG), null, ""));
-        assertThrows(IllegalStateException.class, () -> service.suggest(2L, List.of(JPEG), null, ""));
+        // No key: the free rules read the description (photos alone are not enough).
+        assertThrows(IllegalArgumentException.class, () -> service.suggest(2L, List.of(JPEG), null, ""));
+        assertEquals("Plumbing", service.suggest(2L, List.of(), null, "Kitchen faucet is leaking").trade());
     }
 
     @Test
@@ -88,6 +90,11 @@ class ProjectSuggestionServiceTest {
         assertThrows(SecurityException.class, () -> service.estimateMaterials(5L, 3L));
         assertThrows(SecurityException.class, () -> service.estimateMaterials(5L, null));
         assertThrows(IllegalArgumentException.class, () -> service.estimateMaterials(6L, 2L));
-        assertThrows(IllegalStateException.class, () -> service.estimateMaterials(5L, 2L)); // owner, but no API key
+        project.setTrade("Plumbing");
+        project.setDescription("Leaking faucet");
+        var estimate = service.estimateMaterials(5L, 2L); // owner, no API key: rule-based list, saved
+        assertFalse(estimate.items().isEmpty());
+        assertTrue(estimate.lowTotal() > 0 && estimate.highTotal() >= estimate.lowTotal());
+        org.mockito.Mockito.verify(projects).saveAiMaterials(org.mockito.ArgumentMatchers.eq(5L), org.mockito.ArgumentMatchers.anyString());
     }
 }

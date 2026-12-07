@@ -30,7 +30,8 @@ import java.util.List;
  * Also builds the rough AI materials list and cost range for a saved project
  * ({@link #estimateMaterials}). The key comes from the
  * ANTHROPIC_API_KEY environment variable and never reaches the browser.
- * With no key the feature is simply off and the form works as before.
+ * With no key, the free rule-based versions in {@link RuleEstimator} answer instead
+ * (from the trade and description; photos are only read by the AI).
  */
 @Service
 public class ProjectSuggestionService {
@@ -121,7 +122,11 @@ public class ProjectSuggestionService {
             throw new SecurityException("Only the project's owner can ask for a materials estimate.");
         }
         if (!isConfigured()) {
-            throw new IllegalStateException("AI estimates are turned off on this server.");
+            // Free rule-based list (RuleEstimator) when no AI key is set.
+            MaterialsEstimate estimate = cleaned(RuleEstimator.materials(project.getTrade(), project.getDescription()),
+                    java.time.Instant.now().toString());
+            projects.saveAiMaterials(projectId, JSON.writeValueAsString(estimate));
+            return estimate;
         }
         List<ContentBlockParam> content = new ArrayList<>();
         content.add(label("Trade: " + project.getTrade() + "\nDescription: " + project.getDescription()));
@@ -201,7 +206,11 @@ public class ProjectSuggestionService {
                 && users.findById(customerId).map(u -> "customer".equals(u.getRole())).orElse(false);
         if (!isCustomer) throw new SecurityException("Only customers can get project suggestions.");
         if (!isConfigured()) {
-            throw new IllegalStateException("Photo suggestions are turned off on this server. Pick the trade yourself.");
+            // Free rule-based suggestion (RuleEstimator) from the description; photos need the AI.
+            if (!SkillMatcher.hasMatchableWords(description)) {
+                throw new IllegalArgumentException("Describe the job in a few words first, for example \"leaking kitchen faucet\".");
+            }
+            return cleaned(RuleEstimator.suggest(clip(description, MAX_DESCRIPTION)));
         }
         List<String> now = photos == null ? List.of() : photos;
         List<String> goal = inspirationPhotos == null ? List.of() : inspirationPhotos;

@@ -23,7 +23,7 @@ it('lets the owner ask for an estimate and shows the result', async () => {
   vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify(estimate), { status: 200 }));
   const onUpdated = vi.fn();
   render(<AiMaterials project={{ id: 4, aiMaterials: null }} canRequest onUpdated={onUpdated} />);
-  fireEvent.click(screen.getByRole('button', { name: /Estimate materials with AI/ }));
+  fireEvent.click(screen.getByRole('button', { name: /^Estimate materials$/ }));
   await waitFor(() => expect(onUpdated).toHaveBeenCalledWith({ id: 4, aiMaterials: estimate }));
   const [url, options] = globalThis.fetch.mock.calls[0];
   expect(url).toMatch(/\/api\/project-requests\/4\/ai-materials$/);
@@ -33,7 +33,7 @@ it('lets the owner ask for an estimate and shows the result', async () => {
 it('explains when estimates are off', async () => {
   vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify({ message: 'AI estimates are turned off on this server.' }), { status: 503 }));
   render(<AiMaterials project={{ id: 4, aiMaterials: null }} canRequest onUpdated={() => {}} />);
-  fireEvent.click(screen.getByRole('button', { name: /Estimate materials with AI/ }));
+  fireEvent.click(screen.getByRole('button', { name: /^Estimate materials$/ }));
   await waitFor(() => expect(screen.getByRole('alert').textContent).toMatch(/turned off/));
 });
 

@@ -59,8 +59,8 @@ export function matchCriteria(contractor) {
       ? `${plural(contractor.freeDays, 'free day')} in 2 weeks${contractor.nextAvailableDate ? `, first ${formatDay(contractor.nextAvailableDate)}` : ''}${contractor.availabilitySet === false ? ' (hours not set, Mon-Fri assumed)' : ''}`
       : NOT_AVAILABLE,
     workmanship: hasNumber(contractor.workmanshipScore)
-      ? `${contractor.workmanshipScore} out of 100 from their work photos${contractor.workmanshipNotes ? `: ${contractor.workmanshipNotes}` : ''}`
-      : 'Work photos not rated yet (counts as 50)',
+      ? `${contractor.workmanshipScore} out of 100${contractor.workmanshipNotes ? `: ${contractor.workmanshipNotes}` : ''}`
+      : 'Not rated yet (counts as 50)',
   };
 
   return [
