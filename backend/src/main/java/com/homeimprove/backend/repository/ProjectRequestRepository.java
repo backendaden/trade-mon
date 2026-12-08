@@ -23,9 +23,9 @@ public interface ProjectRequestRepository extends JpaRepository<ProjectRequest, 
     List<ProjectRequest> findByCustomerIdOrderByIdDesc(Long customerId);
     List<ProjectRequest> findByTradeAndStatusOrderByIdDesc(String trade, String status);
 
-    /** Sets only the AI materials estimate, so it never overwrites a concurrent project edit. */
+    /** Sets only the rough materials list, so it never overwrites a concurrent project edit. */
     @org.springframework.transaction.annotation.Transactional
     @org.springframework.data.jpa.repository.Modifying
-    @Query(value = "UPDATE project_requests SET ai_materials = :json WHERE id = :id", nativeQuery = true)
-    int saveAiMaterials(@Param("id") Long id, @Param("json") String json);
+    @Query(value = "UPDATE project_requests SET rough_materials = :json WHERE id = :id", nativeQuery = true)
+    int saveRoughMaterials(@Param("id") Long id, @Param("json") String json);
 }

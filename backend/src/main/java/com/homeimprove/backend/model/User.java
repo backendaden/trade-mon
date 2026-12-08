@@ -42,18 +42,6 @@ public class User {
     private String skills;
     private String bio;
 
-    // 0-100 from Claude's review of the contractor's work photos (WorkmanshipService); null until rated.
-    // Written only by UserRepository.saveWorkmanship, so a profile save never overwrites a newer score.
-    @Column(insertable = false, updatable = false)
-    private Integer workmanshipScore;
-    @Column(insertable = false, updatable = false)
-    private String workmanshipNotes;
-
-    public Integer getWorkmanshipScore() { return workmanshipScore; }
-    public void setWorkmanshipScore(Integer workmanshipScore) { this.workmanshipScore = workmanshipScore; }
-    public String getWorkmanshipNotes() { return workmanshipNotes; }
-    public void setWorkmanshipNotes(String workmanshipNotes) { this.workmanshipNotes = workmanshipNotes; }
-
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
 

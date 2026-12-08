@@ -13,9 +13,9 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * The free, rule-based versions of the AI features, used when no ANTHROPIC_API_KEY is set.
- * Like the matching algorithm, they are fixed tables and keyword rules, so the same input always
- * gives the same answer and every number can be explained.
+ * Rule-based estimates used by project suggestions, rough materials lists and matching. Like the
+ * matching algorithm, they are fixed tables and keyword rules, so the same input always gives the
+ * same answer and every number can be explained.
  *
  *   suggest      picks the trade whose keywords the description uses most, and the kind of job
  *   materials    a typical materials list for the kinds of job the description mentions
@@ -23,7 +23,7 @@ import java.util.Set;
  *                credit for posting work photos
  *
  * Words are compared with SkillMatcher's rules, so "leaking", "leaks" and "leak" all match.
- * Photos are not read: that needs the AI.
+ * Photos are not read; only the words are.
  */
 public final class RuleEstimator {
 
@@ -223,7 +223,7 @@ public final class RuleEstimator {
      * and takes 12 for each problem word ("sloppy", "crooked", "cracked"), each word counted once per
      * review, plus 2.5 per work photo up to 4 (10 points) for showing their work. Kept between 0 and 100.
      * Null (unrated, counts as 50) when no review talks about the work and there are no photos.
-     * shortcut: no negation handling ("not clean" counts as clean), upgrade to the AI review when a key is set.
+     * Known limit: no negation handling ("not clean" counts as clean).
      */
     public static Workmanship workmanship(List<String> reviewComments, int photoCount) {
         int good = 0;

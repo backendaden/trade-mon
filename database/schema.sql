@@ -296,13 +296,8 @@ CREATE TABLE IF NOT EXISTS project_inspiration_photos (
     PRIMARY KEY (project_id, position)
 );
 
--- Claude's 0-100 review of a contractor's work photos (WorkmanshipService); NULL until rated.
-ALTER TABLE users ADD COLUMN IF NOT EXISTS workmanship_score SMALLINT
-    CHECK (workmanship_score BETWEEN 0 AND 100);
-ALTER TABLE users ADD COLUMN IF NOT EXISTS workmanship_notes VARCHAR(500);
-
--- Claude's rough materials list and cost range for a project (JSON); NULL until the owner asks for one.
-ALTER TABLE project_requests ADD COLUMN IF NOT EXISTS ai_materials TEXT;
+-- Rough materials list and cost range for a project (JSON, built by RuleEstimator); NULL until the owner asks for one.
+ALTER TABLE project_requests ADD COLUMN IF NOT EXISTS rough_materials TEXT;
 
 -- ---------------------------------------------------------------------------
 -- Example data: customers, contractors in every trade, availability, projects,

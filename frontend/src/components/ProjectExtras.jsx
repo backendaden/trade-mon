@@ -22,27 +22,27 @@ export function ProjectPhotoSets({ project, goalHeading = 'How they want it to l
 }
 
 /**
- * A rough materials list and cost range for a project (Claude when AI is on, otherwise a standard
- * list for the trade and description). The owner can ask for one
+ * A rough materials list and cost range for a project: a standard list for the kinds of job the
+ * trade and description mention (RuleEstimator on the server). The owner can ask for one
  * (or a fresh one); everyone else only sees it once it exists.
  */
-export function AiMaterials({ project, canRequest = false, onUpdated }) {
+export function RoughMaterials({ project, canRequest = false, onUpdated }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const estimate = project.aiMaterials;
+  const estimate = project.roughMaterials;
 
   const request = async () => {
     setError('');
     setBusy(true);
     try {
-      const response = await fetch(`${API_BASE}/api/project-requests/${project.id}/ai-materials`, {
+      const response = await fetch(`${API_BASE}/api/project-requests/${project.id}/rough-materials`, {
         method: 'POST',
         credentials: 'include',
         headers: { 'X-Requested-With': 'TradeMon' },
       });
       const body = await response.json();
       if (!response.ok) setError(body.message || 'No estimate right now. Try again later.');
-      else onUpdated({ ...project, aiMaterials: body });
+      else onUpdated({ ...project, roughMaterials: body });
     } catch {
       setError('Could not reach the server. Try again later.');
     } finally {

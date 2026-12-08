@@ -12,6 +12,7 @@
 	<artifactId>backend</artifactId>
 	<version>0.0.1-SNAPSHOT</version>
 	<properties>
+		<argLine></argLine>
 		<java.version>21</java.version>
 	</properties>
 	<dependencies>
@@ -27,13 +28,6 @@
 		<dependency>
 			<groupId>org.springframework.security</groupId>
 			<artifactId>spring-security-crypto</artifactId>
-		</dependency>
-
-		<!-- Claude API: suggests the trade and scope of a project from its photos. -->
-		<dependency>
-			<groupId>com.anthropic</groupId>
-			<artifactId>anthropic-java</artifactId>
-			<version>3.8.0</version>
 		</dependency>
 
 		<dependency>
@@ -60,8 +54,26 @@
                 <artifactId>maven-surefire-plugin</artifactId>
                 <configuration>
                     <!-- Avoid dynamic JVM attachment, which can hang on Windows. -->
-                    <argLine>-javaagent:"${settings.localRepository}/org/mockito/mockito-core/${mockito.version}/mockito-core-${mockito.version}.jar"</argLine>
+                    <!-- @{argLine} adds the JaCoCo coverage agent (set by the plugin below) before Mockito's. -->
+                    <argLine>@{argLine} -javaagent:"${settings.localRepository}/org/mockito/mockito-core/${mockito.version}/mockito-core-${mockito.version}.jar"</argLine>
                 </configuration>
+            </plugin>
+            <!-- Test coverage: "mvnw test" writes target/site/jacoco/index.html (open it in a browser). -->
+            <plugin>
+                <groupId>org.jacoco</groupId>
+                <artifactId>jacoco-maven-plugin</artifactId>
+                <version>0.8.14</version>
+                <executions>
+                    <execution>
+                        <id>prepare-agent</id>
+                        <goals><goal>prepare-agent</goal></goals>
+                    </execution>
+                    <execution>
+                        <id>report</id>
+                        <phase>test</phase>
+                        <goals><goal>report</goal></goals>
+                    </execution>
+                </executions>
             </plugin>
 			<plugin>
 				<groupId>org.springframework.boot</groupId>

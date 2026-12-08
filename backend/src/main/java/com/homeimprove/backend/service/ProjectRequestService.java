@@ -193,7 +193,7 @@ public class ProjectRequestService {
         response.setId(project.getId());
         response.setPhotos(new ArrayList<>(project.getPhotos()));
         response.setInspirationPhotos(new ArrayList<>(project.getInspirationPhotos()));
-        response.setAiMaterials(project.getAiMaterials());
+        response.setRoughMaterials(project.getRoughMaterials());
         response.setCustomerId(project.getCustomerId());
         response.setCustomerUsername(customer == null ? "Unknown customer" : customer.getUsername());
         response.setTrade(project.getTrade());

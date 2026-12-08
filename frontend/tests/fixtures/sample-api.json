@@ -1,0 +1,856 @@
+{
+ "customer": {
+  "bio": null,
+  "businessRegistration": null,
+  "email": "testuser@example.com",
+  "experienceYears": null,
+  "fullName": "Test Customer",
+  "id": 1,
+  "insuranceCompany": null,
+  "insurancePolicy": null,
+  "licenseNumber": null,
+  "phone": "724-555-0100",
+  "role": "customer",
+  "serviceArea": null,
+  "skills": [],
+  "trade": null,
+  "username": "testuser",
+  "workPhotoIds": []
+ },
+ "favorites": [
+  {
+   "averageRating": null,
+   "contractorId": 13,
+   "experienceYears": 9,
+   "favoriteId": 4,
+   "serviceArea": "16001",
+   "trade": "Tiling/Flooring",
+   "username": "tile_masters"
+  },
+  {
+   "averageRating": 5.0,
+   "contractorId": 5,
+   "experienceYears": 12,
+   "favoriteId": 1,
+   "serviceArea": "16057",
+   "trade": "Plumbing",
+   "username": "dave_plumbing"
+  }
+ ],
+ "quotesReceived": [
+  {
+   "contractorId": 13,
+   "contractorRating": null,
+   "contractorTrade": "Tiling/Flooring",
+   "contractorUsername": "tile_masters",
+   "createdAt": "2026-12-04T01:08:53.745338Z",
+   "customerId": 1,
+   "customerUsername": "testuser",
+   "description": "Remove old tile, waterproof, retile floor and shower walls.",
+   "estimatedDays": 5,
+   "hours": 36,
+   "id": 9,
+   "jobTitle": "Bathroom floor and shower tile",
+   "materialEstimate": {
+    "id": 1,
+    "projectRequestId": 5,
+    "contractorId": 13,
+    "materials": [
+     {
+      "name": "Porcelain floor tile (sq ft)",
+      "quantity": 45.0,
+      "unitCost": 4.25,
+      "description": "12x24 matte grey",
+      "lineTotal": 191.25
+     },
+     {
+      "name": "Wall tile (sq ft)",
+      "quantity": 80.0,
+      "unitCost": 3.1,
+      "description": "3x6 white subway",
+      "lineTotal": 248.0
+     },
+     {
+      "name": "Waterproofing membrane",
+      "quantity": 1.0,
+      "unitCost": 189.0,
+      "description": "Shower wall kit",
+      "lineTotal": 189.0
+     },
+     {
+      "name": "Thinset and grout",
+      "quantity": 6.0,
+      "unitCost": 22.5,
+      "description": null,
+      "lineTotal": 135.0
+     }
+    ],
+    "totalCost": 763.25
+   },
+   "price": 3400.0,
+   "projectRequestId": 5,
+   "projectTitle": "Tiling/Flooring in 16001",
+   "startDate": "2026-12-14",
+   "status": "sent"
+  },
+  {
+   "contractorId": 14,
+   "contractorRating": null,
+   "contractorTrade": "Tiling/Flooring",
+   "contractorUsername": "floorcraft",
+   "createdAt": "2026-12-05T01:08:53.745338Z",
+   "customerId": 1,
+   "customerUsername": "testuser",
+   "description": "Retile the bathroom floor only; shower walls not included.",
+   "estimatedDays": 2,
+   "hours": 14,
+   "id": 8,
+   "jobTitle": "Bathroom floor tile",
+   "materialEstimate": null,
+   "price": 1250.0,
+   "projectRequestId": 5,
+   "projectTitle": "Tiling/Flooring in 16001",
+   "startDate": "2026-12-12",
+   "status": "sent"
+  },
+  {
+   "contractorId": 7,
+   "contractorRating": 5.0,
+   "contractorTrade": "Electrical",
+   "contractorUsername": "kellerelectric",
+   "createdAt": "2026-11-05T01:08:53.745338Z",
+   "customerId": 1,
+   "customerUsername": "testuser",
+   "description": "New 50A breaker, 240V circuit and charger mount.",
+   "estimatedDays": 2,
+   "hours": 12,
+   "id": 4,
+   "jobTitle": "EV charger circuit",
+   "materialEstimate": null,
+   "price": 1450.0,
+   "projectRequestId": 2,
+   "projectTitle": "Electrical in 16001",
+   "startDate": "2026-11-12",
+   "status": "accepted"
+  },
+  {
+   "contractorId": 8,
+   "contractorRating": null,
+   "contractorTrade": "Electrical",
+   "contractorUsername": "brightwire",
+   "createdAt": "2026-11-05T01:08:53.745338Z",
+   "customerId": 1,
+   "customerUsername": "testuser",
+   "description": "Run a 240V circuit and install a hardwired charger.",
+   "estimatedDays": 2,
+   "hours": 14,
+   "id": 3,
+   "jobTitle": "Garage EV circuit",
+   "materialEstimate": null,
+   "price": 1600.0,
+   "projectRequestId": 2,
+   "projectTitle": "Electrical in 16001",
+   "startDate": "2026-11-12",
+   "status": "declined"
+  },
+  {
+   "contractorId": 5,
+   "contractorRating": 5.0,
+   "contractorTrade": "Plumbing",
+   "contractorUsername": "dave_plumbing",
+   "createdAt": "2026-10-31T00:08:53.745338Z",
+   "customerId": 1,
+   "customerUsername": "testuser",
+   "description": "Snake the drain, replace the leaking P-trap and test.",
+   "estimatedDays": 1,
+   "hours": 3,
+   "id": 2,
+   "jobTitle": "Clear drain and replace P-trap",
+   "materialEstimate": null,
+   "price": 240.0,
+   "projectRequestId": 1,
+   "projectTitle": "Plumbing in 16001",
+   "startDate": "2026-11-07",
+   "status": "accepted"
+  },
+  {
+   "contractorId": 6,
+   "contractorRating": null,
+   "contractorTrade": "Plumbing",
+   "contractorUsername": "bergen_pipes",
+   "createdAt": "2026-11-01T00:08:53.745338Z",
+   "customerId": 1,
+   "customerUsername": "testuser",
+   "description": "Clear the clog and reseal the trap.",
+   "estimatedDays": 1,
+   "hours": 4,
+   "id": 1,
+   "jobTitle": "Drain repair",
+   "materialEstimate": null,
+   "price": 310.0,
+   "projectRequestId": 1,
+   "projectTitle": "Plumbing in 16001",
+   "startDate": "2026-11-07",
+   "status": "declined"
+  }
+ ],
+ "projects": [
+  {
+   "createdAt": "2026-12-02T01:08:53.742866Z",
+   "customerId": 1,
+   "customerUsername": "testuser",
+   "description": "Retile a small bathroom floor and the shower walls.",
+   "id": 5,
+   "inspirationPhotos": [],
+   "location": "16001",
+   "photos": [],
+   "quoteCount": 2,
+   "roughMaterials": null,
+   "status": "open",
+   "trade": "Tiling/Flooring"
+  },
+  {
+   "createdAt": "2026-11-03T01:08:53.742866Z",
+   "customerId": 1,
+   "customerUsername": "testuser",
+   "description": "Add a 240V circuit and an EV charger in the garage.",
+   "id": 2,
+   "inspirationPhotos": [],
+   "location": "16001",
+   "photos": [],
+   "quoteCount": 2,
+   "roughMaterials": null,
+   "status": "awarded",
+   "trade": "Electrical"
+  },
+  {
+   "createdAt": "2026-10-29T00:08:53.742866Z",
+   "customerId": 1,
+   "customerUsername": "testuser",
+   "description": "The kitchen sink drain is clogged and the pipe under it leaks.",
+   "id": 1,
+   "inspirationPhotos": [],
+   "location": "16001",
+   "photos": [],
+   "quoteCount": 2,
+   "roughMaterials": null,
+   "status": "awarded",
+   "trade": "Plumbing"
+  }
+ ],
+ "jobsView": {
+  "user": {
+   "bio": null,
+   "businessRegistration": null,
+   "email": "testuser@example.com",
+   "experienceYears": null,
+   "fullName": "Test Customer",
+   "id": 1,
+   "insuranceCompany": null,
+   "insurancePolicy": null,
+   "licenseNumber": null,
+   "phone": "724-555-0100",
+   "role": "customer",
+   "serviceArea": null,
+   "skills": [],
+   "trade": null,
+   "username": "testuser",
+   "workPhotoIds": []
+  },
+  "jobs": [
+   {
+    "id": 2,
+    "title": "Clear drain and replace P-trap",
+    "customerUsername": "testuser",
+    "contractorUsername": "dave_plumbing",
+    "trade": "Plumbing",
+    "scheduledDate": "2026-11-07",
+    "durationDays": 1,
+    "history": [
+     {
+      "id": 3,
+      "status": "completed",
+      "note": "New P-trap installed, no leaks.",
+      "at": "2026-11-08T01:08:53.749848Z"
+     },
+     {
+      "id": 2,
+      "status": "in_progress",
+      "note": "On site, drain cleared.",
+      "at": "2026-11-08T01:08:53.749848Z"
+     },
+     {
+      "id": 1,
+      "status": "scheduled",
+      "note": "Scheduled for the morning.",
+      "at": "2026-11-07T01:08:53.749848Z"
+     }
+    ],
+    "status": "completed"
+   },
+   {
+    "id": 4,
+    "title": "EV charger circuit",
+    "customerUsername": "testuser",
+    "contractorUsername": "kellerelectric",
+    "trade": "Electrical",
+    "scheduledDate": "2026-11-12",
+    "durationDays": 2,
+    "history": [
+     {
+      "id": 6,
+      "status": "completed",
+      "note": "Passed inspection. Charger working.",
+      "at": "2026-11-15T01:08:53.749848Z"
+     },
+     {
+      "id": 5,
+      "status": "in_progress",
+      "note": "Circuit run, charger mounted.",
+      "at": "2026-11-13T01:08:53.749848Z"
+     },
+     {
+      "id": 4,
+      "status": "scheduled",
+      "note": "Permit pulled.",
+      "at": "2026-11-12T01:08:53.749848Z"
+     }
+    ],
+    "status": "completed"
+   }
+  ]
+ },
+ "contracts": [
+  {
+   "contractorId": 7,
+   "contractorName": "Keller Electric",
+   "contractorSignature": "Keller Electric",
+   "contractorSignedAt": "2026-11-08T01:08:53.752134Z",
+   "contractorUsername": "kellerelectric",
+   "cost": 1450.0,
+   "createdAt": "2026-12-08T01:08:53.752134Z",
+   "customerId": 1,
+   "customerName": "Test Customer",
+   "customerSignature": "Test Customer",
+   "customerSignedAt": "2026-11-09T01:08:53.752134Z",
+   "customerUsername": "testuser",
+   "description": "New 50A breaker, 240V circuit and charger mount.",
+   "endDate": "2026-11-13",
+   "id": 1,
+   "projectName": "EV charger circuit",
+   "quoteId": 4,
+   "signingMethod": "typed",
+   "startDate": "2026-11-12",
+   "status": "signed",
+   "terms": [
+    "Payment due on completion.",
+    "Work guaranteed for one year.",
+    "Changes need written approval from both parties."
+   ],
+   "yourTurn": false
+  }
+ ],
+ "history": [
+  {
+   "runId": "2972bd1d",
+   "createdAt": "2026-12-08T00:29:16.015064170Z",
+   "trade": "Plumbing",
+   "zip": "16001",
+   "contractors": 1,
+   "topContractor": "dave_plumbing",
+   "topScore": 61.4
+  },
+  {
+   "runId": "e85cd8e7",
+   "createdAt": "2026-12-08T00:28:45.073773109Z",
+   "trade": "Plumbing",
+   "zip": "16001",
+   "contractors": 1,
+   "topContractor": "dave_plumbing",
+   "topScore": 67.0
+  },
+  {
+   "runId": "fe9f9f8f",
+   "createdAt": "2026-12-08T00:28:16.716874416Z",
+   "trade": "Tiling/Flooring",
+   "zip": "16001",
+   "contractors": 2,
+   "topContractor": "tile_masters",
+   "topScore": 66.9
+  }
+ ],
+ "estimates": [
+  {
+   "id": 1,
+   "projectRequestId": 5,
+   "contractorId": 13,
+   "materials": [
+    {
+     "name": "Porcelain floor tile (sq ft)",
+     "quantity": 45.0,
+     "unitCost": 4.25,
+     "description": "12x24 matte grey",
+     "lineTotal": 191.25
+    },
+    {
+     "name": "Wall tile (sq ft)",
+     "quantity": 80.0,
+     "unitCost": 3.1,
+     "description": "3x6 white subway",
+     "lineTotal": 248.0
+    },
+    {
+     "name": "Waterproofing membrane",
+     "quantity": 1.0,
+     "unitCost": 189.0,
+     "description": "Shower wall kit",
+     "lineTotal": 189.0
+    },
+    {
+     "name": "Thinset and grout",
+     "quantity": 6.0,
+     "unitCost": 22.5,
+     "description": null,
+     "lineTotal": 135.0
+    }
+   ],
+   "totalCost": 763.25
+  }
+ ],
+ "ratingsMine": [
+  {
+   "quoteId": 4,
+   "jobTitle": "EV charger circuit",
+   "contractorId": 7,
+   "contractorUsername": "kellerelectric",
+   "trade": "Electrical",
+   "rating": {
+    "id": 2,
+    "contractorId": 7,
+    "stars": 5,
+    "comment": "Handled the permit and inspection for us."
+   }
+  },
+  {
+   "quoteId": 2,
+   "jobTitle": "Clear drain and replace P-trap",
+   "contractorId": 5,
+   "contractorUsername": "dave_plumbing",
+   "trade": "Plumbing",
+   "rating": {
+    "id": 1,
+    "contractorId": 5,
+    "stars": 5,
+    "comment": "Fast, tidy and explained the fix."
+   }
+  }
+ ],
+ "matchRun": {
+  "runId": "43d9d32d",
+  "createdAt": "2026-12-08T01:09:03.871810246Z",
+  "trade": "Plumbing",
+  "zip": "16001",
+  "description": "drain leak",
+  "radiusMiles": null,
+  "sort": "score",
+  "requestedWeights": {
+   "distance": 60.0,
+   "skills": 40.0,
+   "experience": 40.0,
+   "rating": 40.0,
+   "trackRecord": 20.0,
+   "availability": 40.0,
+   "workmanship": 40.0
+  },
+  "appliedWeights": {
+   "distance": 21.4,
+   "skills": 14.3,
+   "experience": 14.3,
+   "rating": 14.3,
+   "trackRecord": 7.1,
+   "availability": 14.3,
+   "workmanship": 14.3
+  },
+  "importance": {
+   "distance": 3,
+   "skills": 2,
+   "experience": 2,
+   "rating": 2,
+   "trackRecord": 1,
+   "availability": 2,
+   "workmanship": 2
+  },
+  "startDate": "2026-12-07",
+  "removedUnavailable": 1,
+  "skillsUsed": true,
+  "candidates": 2,
+  "withinRadius": 2,
+  "estimatedDistances": 0,
+  "saved": true,
+  "steps": [
+   "Found 2 Plumbing contractors on TRADE-MON.",
+   "Measured the distance from ZIP 16001 to 1 contractor.",
+   "No search radius set, so no one was removed for distance.",
+   "Checked availability for the 14 days from 2026-12-07 (working days, days off and scheduled jobs): removed 1 contractor with no free day.",
+   "Compared the project description with each contractor's skills and bio.",
+   "Your importance ratings (1 to 5): distance 3, skills 2, experience 2, reviews 2, track record 1, availability 2, workmanship 2.",
+   "Scored each contractor and applied the weights: distance 21.4%, skills 14.3%, experience 14.3%, reviews 14.3%, track record 7.1%, availability 14.3%, workmanship 14.3%.",
+   "Ranked 1 contractor by overall match score."
+  ],
+  "results": [
+   {
+    "acceptedJobs": 1,
+    "availabilitySet": true,
+    "averageRating": 5.0,
+    "contractorId": 5,
+    "criterionScores": {
+     "distance": 67.8,
+     "skills": 100.0,
+     "experience": 72.0,
+     "rating": 70.0,
+     "trackRecord": 10.0,
+     "availability": 80.0,
+     "workmanship": 58.0
+    },
+    "distanceEstimated": false,
+    "distanceMiles": 16.1,
+    "experienceYears": 12,
+    "explanation": "Ranked #1 with 69.5 out of 100: 16.1 miles away; matches Leak repair, Drains; 12 years of experience; 5.0 stars from 1 review; 1 accepted job; 8 free days in the next two weeks, first on 2026-12-07; workmanship 58/100. Strongest on skills, weakest on track record.",
+    "freeDays": 8,
+    "insuranceProvided": true,
+    "licenseProvided": true,
+    "matchScore": 69.5,
+    "matchedSkills": [
+     "Leak repair",
+     "Drains"
+    ],
+    "nextAvailableDate": "2026-12-07",
+    "rank": 1,
+    "registrationProvided": true,
+    "reviewCount": 1,
+    "scoreContributions": {
+     "distance": 14.5,
+     "skills": 14.3,
+     "experience": 10.3,
+     "rating": 10.0,
+     "trackRecord": 0.7,
+     "availability": 11.4,
+     "workmanship": 8.3
+    },
+    "serviceArea": "16057",
+    "skills": [
+     "Water heaters",
+     "Leak repair",
+     "Drains"
+    ],
+    "trade": "Plumbing",
+    "username": "dave_plumbing",
+    "workPhotoIds": [],
+    "workmanshipNotes": "From reviews: 1 mention of quality work, 0 of problems; 0 work photos posted.",
+    "workmanshipScore": 58
+   }
+  ]
+ },
+ "scheduled": [
+  {
+   "id": 2,
+   "contractorId": 5,
+   "customerId": 1,
+   "title": "Clear drain and replace P-trap",
+   "contractorUsername": "dave_plumbing",
+   "customerUsername": "testuser",
+   "trade": "Plumbing",
+   "scheduledDate": "2026-11-07",
+   "endDate": "2026-11-07",
+   "startTime": "08:00:00",
+   "endTime": "11:00:00",
+   "durationDays": 1,
+   "durationMinutes": 180,
+   "version": 1,
+   "status": "completed"
+  },
+  {
+   "id": 4,
+   "contractorId": 7,
+   "customerId": 1,
+   "title": "EV charger circuit",
+   "contractorUsername": "kellerelectric",
+   "customerUsername": "testuser",
+   "trade": "Electrical",
+   "scheduledDate": "2026-11-12",
+   "endDate": "2026-11-13",
+   "startTime": "08:00:00",
+   "endTime": "15:00:00",
+   "durationDays": 2,
+   "durationMinutes": 840,
+   "version": 1,
+   "status": "completed"
+  }
+ ],
+ "quote": {
+  "contractorId": 13,
+  "contractorRating": null,
+  "contractorTrade": "Tiling/Flooring",
+  "contractorUsername": "tile_masters",
+  "createdAt": "2026-12-04T01:08:53.745338Z",
+  "customerId": 1,
+  "customerUsername": "testuser",
+  "description": "Remove old tile, waterproof, retile floor and shower walls.",
+  "estimatedDays": 5,
+  "hours": 36,
+  "id": 9,
+  "jobTitle": "Bathroom floor and shower tile",
+  "materialEstimate": {
+   "id": 1,
+   "projectRequestId": 5,
+   "contractorId": 13,
+   "materials": [
+    {
+     "name": "Porcelain floor tile (sq ft)",
+     "quantity": 45.0,
+     "unitCost": 4.25,
+     "description": "12x24 matte grey",
+     "lineTotal": 191.25
+    },
+    {
+     "name": "Wall tile (sq ft)",
+     "quantity": 80.0,
+     "unitCost": 3.1,
+     "description": "3x6 white subway",
+     "lineTotal": 248.0
+    },
+    {
+     "name": "Waterproofing membrane",
+     "quantity": 1.0,
+     "unitCost": 189.0,
+     "description": "Shower wall kit",
+     "lineTotal": 189.0
+    },
+    {
+     "name": "Thinset and grout",
+     "quantity": 6.0,
+     "unitCost": 22.5,
+     "description": null,
+     "lineTotal": 135.0
+    }
+   ],
+   "totalCost": 763.25
+  },
+  "price": 3400.0,
+  "projectRequestId": 5,
+  "projectTitle": "Tiling/Flooring in 16001",
+  "startDate": "2026-12-14",
+  "status": "sent"
+ },
+ "contractor": {
+  "bio": null,
+  "businessRegistration": null,
+  "email": "keller@example.com",
+  "experienceYears": 8,
+  "fullName": "Keller Electric",
+  "id": 7,
+  "insuranceCompany": "Allegheny Casualty",
+  "insurancePolicy": "AC-90412",
+  "licenseNumber": "PA-EL-220931",
+  "phone": "724-555-0202",
+  "role": "contractor",
+  "serviceArea": "16057",
+  "skills": [
+   "Panel upgrades",
+   "Lighting",
+   "EV chargers"
+  ],
+  "trade": "Electrical",
+  "username": "kellerelectric",
+  "workPhotoIds": []
+ },
+ "quotesSent": [
+  {
+   "contractorId": 7,
+   "contractorRating": 5.0,
+   "contractorTrade": "Electrical",
+   "contractorUsername": "kellerelectric",
+   "createdAt": "2026-12-07T01:08:53.745338Z",
+   "customerId": 2,
+   "customerUsername": "maria_g",
+   "description": "Find the open neutral, replace failed outlets.",
+   "estimatedDays": 1,
+   "hours": 3,
+   "id": 10,
+   "jobTitle": "Outlet troubleshooting",
+   "materialEstimate": null,
+   "price": 280.0,
+   "projectRequestId": 7,
+   "projectTitle": "Electrical in 16057",
+   "startDate": "2026-12-11",
+   "status": "sent"
+  },
+  {
+   "contractorId": 7,
+   "contractorRating": 5.0,
+   "contractorTrade": "Electrical",
+   "contractorUsername": "kellerelectric",
+   "createdAt": "2026-11-05T01:08:53.745338Z",
+   "customerId": 1,
+   "customerUsername": "testuser",
+   "description": "New 50A breaker, 240V circuit and charger mount.",
+   "estimatedDays": 2,
+   "hours": 12,
+   "id": 4,
+   "jobTitle": "EV charger circuit",
+   "materialEstimate": null,
+   "price": 1450.0,
+   "projectRequestId": 2,
+   "projectTitle": "Electrical in 16001",
+   "startDate": "2026-11-12",
+   "status": "accepted"
+  }
+ ],
+ "openProjects": [
+  {
+   "createdAt": "2026-12-05T01:08:53.742866Z",
+   "customerId": 2,
+   "customerUsername": "maria_g",
+   "description": "Several outlets in the living room stopped working.",
+   "id": 7,
+   "inspirationPhotos": [],
+   "location": "16057",
+   "photos": [],
+   "quoteCount": 1,
+   "roughMaterials": null,
+   "status": "open",
+   "trade": "Electrical"
+  }
+ ],
+ "assigned": [
+  {
+   "id": 4,
+   "title": "EV charger circuit",
+   "customerUsername": "testuser",
+   "scheduledDate": "2026-11-12",
+   "status": "completed"
+  }
+ ],
+ "contractorJobsView": {
+  "user": {
+   "bio": null,
+   "businessRegistration": null,
+   "email": "keller@example.com",
+   "experienceYears": 8,
+   "fullName": "Keller Electric",
+   "id": 7,
+   "insuranceCompany": "Allegheny Casualty",
+   "insurancePolicy": "AC-90412",
+   "licenseNumber": "PA-EL-220931",
+   "phone": "724-555-0202",
+   "role": "contractor",
+   "serviceArea": "16057",
+   "skills": [
+    "Panel upgrades",
+    "Lighting",
+    "EV chargers"
+   ],
+   "trade": "Electrical",
+   "username": "kellerelectric",
+   "workPhotoIds": []
+  },
+  "jobs": [
+   {
+    "id": 4,
+    "title": "EV charger circuit",
+    "customerUsername": "testuser",
+    "contractorUsername": "kellerelectric",
+    "trade": "Electrical",
+    "scheduledDate": "2026-11-12",
+    "durationDays": 2,
+    "history": [
+     {
+      "id": 6,
+      "status": "completed",
+      "note": "Passed inspection. Charger working.",
+      "at": "2026-11-15T01:08:53.749848Z"
+     },
+     {
+      "id": 5,
+      "status": "in_progress",
+      "note": "Circuit run, charger mounted.",
+      "at": "2026-11-13T01:08:53.749848Z"
+     },
+     {
+      "id": 4,
+      "status": "scheduled",
+      "note": "Permit pulled.",
+      "at": "2026-11-12T01:08:53.749848Z"
+     }
+    ],
+    "status": "completed"
+   }
+  ]
+ },
+ "availability": [
+  {
+   "contractorId": 7,
+   "dayOfWeek": "mon",
+   "isAvailable": true,
+   "startTime": "08:00:00",
+   "endTime": "16:30:00"
+  },
+  {
+   "contractorId": 7,
+   "dayOfWeek": "tue",
+   "isAvailable": true,
+   "startTime": "08:00:00",
+   "endTime": "16:30:00"
+  },
+  {
+   "contractorId": 7,
+   "dayOfWeek": "wed",
+   "isAvailable": true,
+   "startTime": "08:00:00",
+   "endTime": "16:30:00"
+  },
+  {
+   "contractorId": 7,
+   "dayOfWeek": "thu",
+   "isAvailable": true,
+   "startTime": "08:00:00",
+   "endTime": "16:30:00"
+  }
+ ],
+ "timeOff": [
+  {
+   "contractorId": 7,
+   "offDate": "2026-12-08"
+  }
+ ],
+ "contractorContracts": [
+  {
+   "contractorId": 7,
+   "contractorName": "Keller Electric",
+   "contractorSignature": "Keller Electric",
+   "contractorSignedAt": "2026-11-08T01:08:53.752134Z",
+   "contractorUsername": "kellerelectric",
+   "cost": 1450.0,
+   "createdAt": "2026-12-08T01:08:53.752134Z",
+   "customerId": 1,
+   "customerName": "Test Customer",
+   "customerSignature": "Test Customer",
+   "customerSignedAt": "2026-11-09T01:08:53.752134Z",
+   "customerUsername": "testuser",
+   "description": "New 50A breaker, 240V circuit and charger mount.",
+   "endDate": "2026-11-13",
+   "id": 1,
+   "projectName": "EV charger circuit",
+   "quoteId": 4,
+   "signingMethod": "typed",
+   "startDate": "2026-11-12",
+   "status": "signed",
+   "terms": [
+    "Payment due on completion.",
+    "Work guaranteed for one year.",
+    "Changes need written approval from both parties."
+   ],
+   "yourTurn": false
+  }
+ ]
+}

@@ -43,7 +43,8 @@ public class QuoteController {
         // The sender is whoever is logged in, never an id from the request body.
         request.setContractorId(contractorId);
         try {
-            return ResponseEntity.ok(quoteService.submit(request));
+            QuoteResponse created = quoteService.submit(request);
+            return Created.at("/api/quotes/{id}", created.getId(), created);
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
         }

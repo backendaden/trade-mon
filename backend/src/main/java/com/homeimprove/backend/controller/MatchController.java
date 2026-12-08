@@ -115,7 +115,7 @@ public class MatchController {
         meaning.put("trackRecord", "Quotes accepted on TRADE-MON; " + MatchScorer.TRACK_RECORD_CAP_JOBS + " or more is full marks.");
         meaning.put("availability", "Free working days in the two weeks from your start date; "
                 + MatchScorer.AVAILABILITY_CAP_DAYS + " or more is full marks. Fully scheduled contractors are left out.");
-        meaning.put("workmanship", "How good the finished work is: an AI review of their work photos when AI is on, otherwise what "
+        meaning.put("workmanship", "How good the finished work is: what "
                 + "customers' reviews say about the work (neat, level, clean vs. sloppy, crooked) plus credit for "
                 + "posting work photos; unrated contractors count as " + (int) MatchScorer.UNRATED_WORKMANSHIP + ".");
         body.put("meaning", meaning);

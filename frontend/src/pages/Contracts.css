@@ -124,3 +124,19 @@
   flex-direction: column;
   gap: var(--space-2);
 }
+
+/* Printing a contract (Print / Save as PDF): only the agreement, terms and signatures, in black on white. */
+@media print {
+  .shell-side,
+  .no-print,
+  .signature-form,
+  .signing-form,
+  .shell-main .actions,
+  .shell-main [role="status"],
+  .shell-main [role="alert"] { display: none !important; }
+  .shell { display: block; }
+  .shell-main { padding: 0; }
+  body, .card { background: #fff !important; color: #000 !important; box-shadow: none !important; }
+  .card { border: 1px solid #999; break-inside: avoid; margin-bottom: 12pt; }
+  a[href]::after { content: " (" attr(href) ")"; font-size: 9pt; }
+}

@@ -156,44 +156,27 @@ export DOCUSEAL_API_KEY=your-test-key
 (Get a free test key from https://console.docuseal.com/api — test documents are
 watermarked and not legally binding.)
 
-### 5. (Optional) AI features: photo suggestions, materials estimates and workmanship scores
+### 5. Project suggestions, rough materials lists and workmanship
 
-**All three work with no key and no cost.** Without `ANTHROPIC_API_KEY` the server uses free
-rules in the style of the matching algorithm (`RuleEstimator`): the trade and kind of job are
-picked from keywords in the description, the materials list comes from a fixed table of typical
-jobs and store prices per trade, and workmanship comes from quality and problem words in
-customers' reviews plus credit for posting work photos. The rules do not read the photos;
-setting a key swaps in Claude, which does.
+These three helpers use fixed keyword rules and tables (`RuleEstimator`), in the same style as
+the matching algorithm, so the same input always gives the same answer and every number can be
+explained. They need no setup.
 
-With a key, on **New project** a customer who adds photos can click **Suggest trade and
-details**. Claude (`claude-opus-5-5`) reads the photos and pre-fills the trade
-dropdown and the description; the customer checks and corrects them before saving.
-It needs a Claude API key from https://platform.claude.com, set before starting the
-backend (each suggestion is a paid API call; limited to 10 a minute per customer):
+- **Suggest trade and details** (New project): after the customer describes the job, the trade
+  and kind of job are picked from keywords in the description, and the size from its wording.
+  The customer checks and corrects the suggestion before saving.
+  Code: `ProjectSuggestionService.suggest`, `POST /api/project-requests/suggest`.
+- **Rough materials list** (My projects → Estimate materials): a typical materials list with a
+  low-to-high cost per line for the kinds of job the description mentions, from a fixed table
+  per trade (materials only, not labor, not a quote). The server totals it and saves it on the
+  project; contractors see it under the project in **Open projects**.
+  Code: `ProjectSuggestionService.estimateMaterials`, `POST /api/project-requests/{id}/rough-materials`.
+- **Workmanship** (the seventh matching criterion): quality and problem words in customers'
+  reviews plus credit for posting work photos; contractors with neither count as a neutral 50.
+  Details in `docs/MATCHING.md`.
 
-```bash
-# PowerShell
-$env:ANTHROPIC_API_KEY = "your-key"
-# bash
-export ANTHROPIC_API_KEY=your-key
-```
-
-With no key, the same button uses the free rules on the description instead. Code: `ProjectSuggestionService`, `POST /api/project-requests/suggest`.
-
-The same key turns on **workmanship scores**: whenever a contractor's work photos change,
-Claude reviews them in the background (paint edges, tile alignment, gaps and seams, finish)
-and the 0 to 100 score becomes the seventh matching criterion. Contractors without rated
-photos count as a neutral 50. Code: `WorkmanshipService`; details in `docs/MATCHING.md`.
-
-It also powers **AI materials estimates**: on **My projects**, the owner clicks **Estimate
-materials with AI** and Claude lists the materials with a low-to-high cost for each, from both
-photo sets and the description (materials only, not labor, not a quote). The server totals the
-range itself and saves it; contractors see it under the project in **Open projects**.
-Code: `ProjectSuggestionService.estimateMaterials`, `POST /api/project-requests/{id}/ai-materials`.
-
-Existing databases need `database/add_photos_and_workmanship.sql` (workmanship columns and
-the "how I want it to look" project photo table) and then `database/add_ai_materials.sql`;
-a fresh `schema.sql` already has them.
+Existing databases need `database/add_inspiration_photos.sql` (the "how I want it to look"
+project photo table) and `database/add_rough_materials.sql`; a fresh `schema.sql` already has them.
 
 ---
 
@@ -252,7 +235,11 @@ and days off (these feed matching), schedule jobs, cancel scheduled jobs, update
 contracts.
 
 See `docs/VERSION_4_README.md` for what changed in Version 4 and how each
-original requirement is covered, and `docs/MATCHING.md` for how matching works.
+original requirement is covered, `docs/MATCHING.md` for how matching works, and
+`docs/API.md` for every REST endpoint with its method, headers and status codes.
+
+Either party can keep a copy of a contract: **Print / Save as PDF** on the contract
+page prints just the agreement, terms and signatures (choose "Save as PDF" as the printer).
 
 ---
 
@@ -268,6 +255,41 @@ tests as well; the complete suite should have no skipped tests.
 
 From `backend/`: `./mvnw test` (PowerShell: `.\mvnw.cmd test`).
 From `frontend/`: `npm ci`, `npm test`, `npm run lint`, and `npm run build`.
+
+### Test coverage
+
+Both sides produce a coverage report:
+
+| | Command | Report | Coverage |
+|---|---|---|---|
+| Backend (JaCoCo) | `.\mvnw.cmd test` (runs it automatically) | `backend/target/site/jacoco/index.html` | 84% of lines, 87% of methods (227 tests) |
+| Frontend (Vitest, V8) | `npm run coverage` | `frontend/coverage/index.html` | 65% of lines (83 tests) |
+
+Open the `index.html` files in a browser to see every class and file, with the lines the tests
+run shown in green and the ones they miss in red. Highlights: `ApiFlowTest` drives a whole job
+(post, quote, withdraw, estimate, accept, complete, rate, match history) over HTTP against the
+real database; `RestConventionsTest` checks `201 Created` + `Location` and the login lockout;
+`tests/pages.test.jsx` renders every main page against answers recorded from the real backend
+(`tests/fixtures/sample-api.json`). The report folders are not committed.
+
+### Working with branches
+
+`main` always holds working code. Each change is made on its own branch and merged back once its
+tests pass, so GitHub shows what each change was and who reviewed it:
+
+```bash
+git checkout main
+git pull origin main                      # start from the latest code
+git checkout -b feature/short-name        # e.g. feature/contract-pdf
+# ...edit, then run the tests...
+git add -A
+git commit -m "Describe the change"
+git push -u origin feature/short-name
+```
+
+Then on GitHub, open a **pull request** from the branch into `main`, ask a teammate to look it
+over, and press **Merge**. Afterwards: `git checkout main`, `git pull origin main`, and delete the
+branch with `git branch -d feature/short-name`.
 
 Estimate edits reuse server-side validation and cent rounding, keep the estimate
 identity, and are allowed only for its contractor while the project is open.

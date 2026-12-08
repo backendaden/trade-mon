@@ -40,6 +40,17 @@ public class MaterialEstimateController {
                 .body(service.visibleEstimates(SessionAuthentication.userId(request)));
     }
 
+    /** One estimate, if the logged-in user may see it (its contractor, or the project's customer). */
+    @GetMapping("/{id}")
+    public ResponseEntity<?> one(@PathVariable Long id, HttpServletRequest request) {
+        return service.visibleEstimates(SessionAuthentication.userId(request)).stream()
+                .filter(estimate -> estimate.id().equals(id))
+                .findFirst()
+                .<ResponseEntity<?>>map(estimate -> ResponseEntity.ok()
+                        .cacheControl(org.springframework.http.CacheControl.noStore()).body(estimate))
+                .orElseGet(() -> ResponseEntity.status(404).body(Map.of("message", "That estimate was not found.")));
+    }
+
     @GetMapping("/projects")
     public ResponseEntity<?> projects(HttpServletRequest request) {
         return ResponseEntity.ok(service.availableProjects(SessionAuthentication.userId(request)));
@@ -54,7 +65,7 @@ public class MaterialEstimateController {
             return ResponseEntity.status(403).body(Map.of("message", "Submit estimates using the Trade-mon form."));
         }
         var saved = service.submit(SessionAuthentication.userId(request), body);
-        return ResponseEntity.status(201).body(Map.of("id", saved.getId(), "totalCost", saved.getTotalCost(),
+        return Created.at("/api/material-estimates/{id}", saved.getId(), Map.of("id", saved.getId(), "totalCost", saved.getTotalCost(),
                 "projectRequestId", saved.getProjectRequestId(), "message", "Material estimate submitted successfully."));
     }
 

@@ -72,6 +72,8 @@ Tests are in `src/test/java`: `AccountServiceTest`, `ContractServiceTest`, `Cont
 | 24 | `accept(...)` ownership check | `QuoteService` | A customer can only accept a quote that was sent to them |
 | 25 | `submit(...)` role and range checks | `RatingService` | Only customers rate, only contractors are rated, only after a completed job, stars 1 to 5, comment cleaned and limited |
 | 25a | `canSeeQuotes(projectId, userId)` | `ProjectRequestService` | Only a project's owner can list all of its quotes (contractors cannot see each other's prices) |
+| 25b | `secondsLocked` / `recordFailure` / `recordSuccess` | `LoginAttemptGuard` | Login lockout: 5 wrong passwords for an account (or 20 from one address) in 15 minutes give 429 Too Many Requests with Retry-After |
+| 25c | `Created.at(path, id, body)` | `Created` (controller) | Every create answers 201 Created with a Location header pointing at the new resource (see `../docs/API.md`) |
 
 ## 4. Error handling functions
 
@@ -79,7 +81,7 @@ Tests are in `src/test/java`: `AccountServiceTest`, `ContractServiceTest`, `Cont
 |---|---|---|---|
 | 26 | `denied`, `invalid`, `malformed`, `databaseError` | `JobStatusController` | Turn failures into a JSON message with the right status (401, 403, 400, 500); database details are logged, not shown |
 | 27 | `denied`, `invalid`, `databaseError` | `RatingController` | Same for ratings |
-| 28 | `signup` / `login` error paths | `UserController` | 400 with a plain message for bad input, 401 for a wrong password |
+| 28 | `signup` / `login` error paths | `UserController` | 400 with a plain message for bad input, 401 for a wrong password, 429 while locked out |
 
 ## 5. Collections instead of vectors and pointers
 

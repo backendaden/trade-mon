@@ -37,7 +37,12 @@ public class ContractController {
 
     @PostMapping(consumes = "application/json", headers = "X-Requested-With=TradeMon")
     public ResponseEntity<?> create(@RequestBody ContractRequest body, HttpServletRequest request) {
-        return respond(request, userId -> contractService.create(userId, body));
+        ResponseEntity<?> response = respond(request, userId -> contractService.create(userId, body));
+        // A new contract answers 201 Created with its address; errors pass through unchanged.
+        if (response.getStatusCode().value() == 200 && response.getBody() instanceof com.homeimprove.backend.model.ContractResponse created) {
+            return Created.at("/api/contracts/{id}", created.getId(), created);
+        }
+        return response;
     }
 
     @GetMapping

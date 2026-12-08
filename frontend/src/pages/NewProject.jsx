@@ -177,8 +177,8 @@ function NewProject() {
     if (errors[name]) setErrors((previous) => ({ ...previous, [name]: '' }));
   };
 
-  // Suggests the trade (Claude reads the photos when AI is on, otherwise rules read the description); the customer confirms or corrects it.
-  const suggestFromPhotos = async () => {
+  // Suggests the trade, kind of job and size from the words in the description; the customer confirms or corrects it.
+  const suggestFromDescription = async () => {
     setSuggestError('');
     setSuggesting(true);
     try {
@@ -186,11 +186,7 @@ function NewProject() {
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'TradeMon' },
-        body: JSON.stringify({
-          photos: photos.map(photo => photo.src),
-          inspirationPhotos: goalPhotos.map(photo => photo.src),
-          description: description.trim(),
-        }),
+        body: JSON.stringify({ description: description.trim() }),
       });
       const body = await response.json();
       if (!response.ok) {
@@ -424,11 +420,11 @@ function NewProject() {
           />
 
           <div className="field">
-            {(photos.length + goalPhotos.length > 0 || description.trim() !== '') && (
+            {description.trim() !== '' && (
               <button
                 type="button"
                 className="btn btn-secondary btn-small"
-                onClick={suggestFromPhotos}
+                onClick={suggestFromDescription}
                 disabled={suggesting || processing}
               >
                 {suggesting ? 'Working it out...' : 'Suggest trade and details'}
