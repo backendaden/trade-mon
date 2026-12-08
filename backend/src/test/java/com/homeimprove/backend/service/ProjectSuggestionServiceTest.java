@@ -4,35 +4,14 @@ import com.homeimprove.backend.model.User;
 import com.homeimprove.backend.repository.UserRepository;
 import org.junit.jupiter.api.Test;
 
-import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-/** Input checks and answer clean-up; no call reaches the Claude API. */
+/** Who may ask, input checks, and how suggestions and materials lists are cleaned up. */
 class ProjectSuggestionServiceTest {
-
-    private static final String JPEG = "data:image/jpeg;base64,/9j/4AAQSkZJRg==";
-
-    @Test
-    void acceptsDataUrlPhotos() {
-        assertEquals(2, ProjectSuggestionService.toImageBlocks(List.of(JPEG, "data:image/png;base64,iVBORw0KGgo=")).size());
-    }
-
-    @Test
-    void rejectsMissingTooManyOrForeignPhotos() {
-        assertThrows(IllegalArgumentException.class, () -> ProjectSuggestionService.toImageBlocks(List.of()));
-        assertThrows(IllegalArgumentException.class,
-                () -> ProjectSuggestionService.toImageBlocks(List.of(JPEG, JPEG, JPEG, JPEG, JPEG)));
-        assertThrows(IllegalArgumentException.class,
-                () -> ProjectSuggestionService.toImageBlocks(List.of("data:image/gif;base64,R0lGOD==")));
-        assertThrows(IllegalArgumentException.class,
-                () -> ProjectSuggestionService.toImageBlocks(List.of("https://example.com/a.jpg")));
-        assertThrows(IllegalArgumentException.class,
-                () -> ProjectSuggestionService.toImageBlocks(List.of("data:image/jpeg;base64,not base64!")));
-    }
 
     @Test
     void keepsOnlySupportedTrades() {
@@ -45,7 +24,7 @@ class ProjectSuggestionServiceTest {
     }
 
     @Test
-    void onlyCustomersAndRulesWithoutAKey() {
+    void onlyCustomersGetSuggestionsFromTheirDescription() {
         UserRepository users = mock(UserRepository.class);
         User contractor = new User();
         contractor.setRole("contractor");
@@ -54,13 +33,12 @@ class ProjectSuggestionServiceTest {
         when(users.findById(1L)).thenReturn(Optional.of(contractor));
         when(users.findById(2L)).thenReturn(Optional.of(customer));
 
-        var service = new ProjectSuggestionService("", users, mock(com.homeimprove.backend.repository.ProjectRequestRepository.class));
-        assertFalse(service.isConfigured());
-        assertThrows(SecurityException.class, () -> service.suggest(1L, List.of(JPEG), null, ""));
-        assertThrows(SecurityException.class, () -> service.suggest(null, List.of(JPEG), null, ""));
-        // No key: the free rules read the description (photos alone are not enough).
-        assertThrows(IllegalArgumentException.class, () -> service.suggest(2L, List.of(JPEG), null, ""));
-        assertEquals("Plumbing", service.suggest(2L, List.of(), null, "Kitchen faucet is leaking").trade());
+        var service = new ProjectSuggestionService(users, mock(com.homeimprove.backend.repository.ProjectRequestRepository.class));
+        assertThrows(SecurityException.class, () -> service.suggest(1L, "Kitchen faucet is leaking"));
+        assertThrows(SecurityException.class, () -> service.suggest(null, "Kitchen faucet is leaking"));
+        // The rules read the description, so an empty one cannot be suggested from.
+        assertThrows(IllegalArgumentException.class, () -> service.suggest(2L, ""));
+        assertEquals("Plumbing", service.suggest(2L, "Kitchen faucet is leaking").trade());
     }
 
     @Test
@@ -86,15 +64,15 @@ class ProjectSuggestionServiceTest {
         var project = new com.homeimprove.backend.model.ProjectRequest();
         project.setCustomerId(2L);
         when(projects.findById(5L)).thenReturn(Optional.of(project));
-        var service = new ProjectSuggestionService("", mock(UserRepository.class), projects);
+        var service = new ProjectSuggestionService(mock(UserRepository.class), projects);
         assertThrows(SecurityException.class, () -> service.estimateMaterials(5L, 3L));
         assertThrows(SecurityException.class, () -> service.estimateMaterials(5L, null));
         assertThrows(IllegalArgumentException.class, () -> service.estimateMaterials(6L, 2L));
         project.setTrade("Plumbing");
         project.setDescription("Leaking faucet");
-        var estimate = service.estimateMaterials(5L, 2L); // owner, no API key: rule-based list, saved
+        var estimate = service.estimateMaterials(5L, 2L); // owner: rule-based list, saved on the project
         assertFalse(estimate.items().isEmpty());
         assertTrue(estimate.lowTotal() > 0 && estimate.highTotal() >= estimate.lowTotal());
-        org.mockito.Mockito.verify(projects).saveAiMaterials(org.mockito.ArgumentMatchers.eq(5L), org.mockito.ArgumentMatchers.anyString());
+        org.mockito.Mockito.verify(projects).saveRoughMaterials(org.mockito.ArgumentMatchers.eq(5L), org.mockito.ArgumentMatchers.anyString());
     }
 }

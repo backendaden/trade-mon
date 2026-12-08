@@ -2,7 +2,7 @@ import { API_BASE } from '../js/api';
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate, Link } from 'react-router-dom';
 import AppShell from '../components/AppShell';
-import { AiMaterials, ProjectPhotoSets } from '../components/ProjectExtras';
+import { RoughMaterials, ProjectPhotoSets } from '../components/ProjectExtras';
 
 /** Open project requests in the contractor's own trade, ready to quote on. */
 function OpenProjects() {
@@ -87,7 +87,7 @@ function OpenProjects() {
 
               <p>{project.description}</p>
               <ProjectPhotoSets project={project} />
-              <AiMaterials project={project} />
+              <RoughMaterials project={project} />
 
               <div className="stat-row">
                 <div className="stat">

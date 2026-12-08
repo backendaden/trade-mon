@@ -72,9 +72,9 @@ export default function MatchControls({
       {onDays && (
         <fieldset className="field">
           <legend>Days that suit you (leave all unticked for any day)</legend>
-          <div className="importance-buttons">
+          <div className="day-picks">
             {WEEKDAYS.map(([key, label]) => (
-              <label key={key}>
+              <label key={key} className={`day-pick${days.includes(key) ? ' is-active' : ''}`}>
                 <input
                   type="checkbox"
                   checked={days.includes(key)}

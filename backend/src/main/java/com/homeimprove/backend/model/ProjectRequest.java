@@ -48,11 +48,11 @@ public class ProjectRequest {
     public java.util.List<String> getInspirationPhotos() { return inspirationPhotos; }
     public void setInspirationPhotos(java.util.List<String> inspirationPhotos) { this.inspirationPhotos = inspirationPhotos; }
 
-    /** Claude's rough materials list and cost range, as JSON; written only by ProjectRequestRepository.saveAiMaterials. */
-    @Column(name = "ai_materials", columnDefinition = "text", insertable = false, updatable = false)
-    private String aiMaterials;
-    public String getAiMaterials() { return aiMaterials; }
-    public void setAiMaterials(String aiMaterials) { this.aiMaterials = aiMaterials; }
+    /** The rough materials list and cost range, as JSON; written only by ProjectRequestRepository.saveRoughMaterials. */
+    @Column(name = "rough_materials", columnDefinition = "text", insertable = false, updatable = false)
+    private String roughMaterials;
+    public String getRoughMaterials() { return roughMaterials; }
+    public void setRoughMaterials(String roughMaterials) { this.roughMaterials = roughMaterials; }
 
 
     @JdbcTypeCode(SqlTypes.INTEGER)

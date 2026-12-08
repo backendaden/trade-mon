@@ -127,7 +127,7 @@ public class MatchResult {
     public boolean isAvailabilitySet() { return availabilitySet; }
     public void setAvailabilitySet(boolean availabilitySet) { this.availabilitySet = availabilitySet; }
 
-    /** Claude's 0-100 review of the work photos; null when not rated (scored as a neutral 50). */
+    /** 0-100 from what reviews say about the work and the work photos posted; null when not rated (scored as a neutral 50). */
     private Integer workmanshipScore;
     private String workmanshipNotes;
 

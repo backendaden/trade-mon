@@ -60,7 +60,8 @@ public class ContractorScheduleController {
 
     @PostMapping(value = "/availability", consumes = "application/json")
     public ResponseEntity<?> createAvailability(@RequestBody ContractorAvailabilityRequest body, HttpServletRequest request) {
-        return ResponseEntity.status(201).body(service.createAvailability(writer(request), body));
+        ContractorAvailability created = service.createAvailability(writer(request), body);
+        return Created.at("/api/contractor-schedule/availability/{day}", created.dayOfWeek(), created);
     }
 
     @PutMapping(value = "/availability/{day}", consumes = "application/json")
@@ -88,7 +89,8 @@ public class ContractorScheduleController {
 
     @PostMapping(value = "/time-off", consumes = "application/json")
     public ResponseEntity<?> createTimeOff(@RequestBody ContractorTimeOffRequest body, HttpServletRequest request) {
-        return ResponseEntity.status(201).body(service.createTimeOff(writer(request), body));
+        ContractorTimeOff created = service.createTimeOff(writer(request), body);
+        return Created.at("/api/contractor-schedule/time-off/{date}", created.offDate(), created);
     }
 
     @PutMapping(value = "/time-off/{date}", consumes = "application/json")

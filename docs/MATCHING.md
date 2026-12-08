@@ -69,13 +69,7 @@ simple and errs on the side of not promising time the contractor may not have.
 | Reviews | smoothed average stars (below) as a share of 5 | 2 |
 | Track record | quotes accepted on Trade-Mon, with 10 or more = 100 | 1 |
 | Availability | free working days in the two weeks from the start date, with 10 or more = 100 | 2 |
-| Workmanship | With `ANTHROPIC_API_KEY`: Claude's review of the contractor's work photos against a fixed rubric (paint and caulk edges, alignment of tiles and trim, gaps and seams, finish, neatness; 20 points each). Without a key (free): starts at 50, +8 for each quality word in a review (neat, level, clean, straight...), −12 for each problem word (sloppy, crooked, cracked...), +2.5 per work photo up to 4; kept between 0 and 100 (`RuleEstimator`). Contractors with neither count as a neutral 50 | 2 |
-
-**Workmanship scoring.** `WorkmanshipService` re-scores a contractor in the background whenever
-their work photos change (sign-up, add, delete), after the change is committed, and stores the
-score and a one-line note in `users.workmanship_score` / `workmanship_notes`. Photos are scaled
-down to 1,568 px before sending. If the photos do not show finished work, the score stays empty
-(neutral 50). A failed call keeps the previous score.
+| Workmanship | starts at 50, +8 for each quality word in a review (neat, level, clean, straight...), −12 for each problem word (sloppy, crooked, cracked...), +2.5 per work photo up to 4; kept between 0 and 100 (`RuleEstimator.workmanship`). Contractors with neither count as a neutral 50 | 2 |
 
 **Smoothed rating.** A contractor starts at 3.0 stars with the weight of 3 reviews, and real
 reviews move it from there: `(3.0 × 3 + sum of stars) / (3 + number of reviews)`. One 5-star
@@ -141,7 +135,7 @@ experience, reviews, availability and workmanship, and 7.1% for track record.
 | Reviews | one 5-star review → smoothed 3.5 stars | 70 | 14.3% | 10.0 |
 | Track record | 1 accepted job | 10 | 7.1% | 0.7 |
 | Availability | 8 free days | 80 | 14.3% | 11.4 |
-| Workmanship | no AI key; review says "tidy", no work photos: 50 + 8 | 58 | 14.3% | 8.3 |
+| Workmanship | review says "tidy", no work photos: 50 + 8 | 58 | 14.3% | 8.3 |
 | **Total** | | | | **66.7** |
 
 The Matches page explains it in words: "Ranked #1 with 66.7 out of 100: 16.1 miles away;

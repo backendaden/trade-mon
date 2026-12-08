@@ -3,7 +3,7 @@ import { API_BASE } from '../js/api';
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate, Link } from 'react-router-dom';
 import AppShell from '../components/AppShell';
-import { AiMaterials, ProjectPhotoSets } from '../components/ProjectExtras';
+import { RoughMaterials, ProjectPhotoSets } from '../components/ProjectExtras';
 
 const TRADES = ['General Carpentry', 'Electrical', 'Plumbing', 'HVAC', 'Tiling/Flooring'];
 const HEADERS = { 'Content-Type': 'application/json', 'X-Requested-With': 'TradeMon' };
@@ -166,7 +166,7 @@ function Projects() {
                 {importing === project.id ? 'Importing photos...' : 'Import photos saved in this browser'}
               </button>}
               <ProjectPhotoSets project={project} goalHeading="How you want it to look" />
-              <AiMaterials project={project} canRequest
+              <RoughMaterials project={project} canRequest
                 onUpdated={(updated) => setProjects((all) => all.map((item) => (item.id === updated.id ? updated : item)))} />
 
               <div className="stat-row">

@@ -15,7 +15,7 @@ export const CRITERIA = [
   { key: 'rating', label: 'Reviews', help: 'Average stars, pulled toward 3.0 until there are several reviews.' },
   { key: 'trackRecord', label: 'Track record', help: 'Quotes accepted on TRADE-MON; 10 or more is full marks.' },
   { key: 'availability', label: 'Availability', help: 'Free working days in the two weeks from your start date; 10 or more is full marks.' },
-  { key: 'workmanship', label: 'Workmanship', help: 'How good their finished work is: an AI review of their work photos when AI is on, otherwise what reviews say about the work (neat, level vs. sloppy, crooked) plus credit for posting work photos. Unrated contractors count as 50.' },
+  { key: 'workmanship', label: 'Workmanship', help: 'How good their finished work is: what reviews say about the work (neat, level vs. sloppy, crooked) plus credit for posting work photos. Unrated contractors count as 50.' },
 ];
 
 /** Importance 3, 2, 2, 2, 1, 2, 2 (each step is 20). Same as MatchWeights.defaults() on the server. */

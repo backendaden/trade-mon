@@ -24,13 +24,4 @@ public interface UserRepository extends JpaRepository<User, Long> {
     boolean existsByUsernameIgnoreCase(String username);
     boolean existsByEmailIgnoreCase(String email);
     List<User> findByRoleAndTrade(String role, String trade);
-
-    /** Sets only the workmanship columns, leaving the rest of the profile untouched. */
-    @org.springframework.transaction.annotation.Transactional
-    @org.springframework.data.jpa.repository.Modifying
-    @org.springframework.data.jpa.repository.Query(value =
-            "UPDATE users SET workmanship_score = :score, workmanship_notes = :notes WHERE id = :id", nativeQuery = true)
-    int saveWorkmanship(@org.springframework.data.repository.query.Param("id") Long id,
-                        @org.springframework.data.repository.query.Param("score") Integer score,
-                        @org.springframework.data.repository.query.Param("notes") String notes);
 }

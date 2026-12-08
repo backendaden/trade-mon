@@ -319,7 +319,16 @@ function ContractReview() {
         </section>
       </div>
 
-      <div className="actions actions-inline">{back}</div>
+      {/* Both parties can keep a copy: the browser's print dialog can also save the page as a PDF. */}
+      <div className="actions actions-inline no-print">
+        <button type="button" className="btn btn-primary" onClick={() => window.print()}>
+          Print / Save as PDF
+        </button>
+        {back}
+      </div>
+      <p className="field-hint no-print">
+        To save a copy, choose <strong>Save as PDF</strong> as the printer in the print window.
+      </p>
     </AppShell>
   );
 }

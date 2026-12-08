@@ -23,43 +23,51 @@ function serve(status, body) {
 
 const suggestCall = () => globalThis.fetch.mock.calls.find(([url]) => String(url).endsWith('/suggest'));
 
-async function renderWithPhoto() {
+function renderPage() {
   render(
     <MemoryRouter initialEntries={[{ pathname: '/projects/new', state: { user: customer } }]}>
       <NewProject />
     </MemoryRouter>,
   );
-  const file = new File(['x'], 'sink.jpg', { type: 'image/jpeg' });
-  fireEvent.change(document.getElementById('project-photos'), { target: { files: [file] } });
-  return screen.findByRole('button', { name: /Suggest trade and details/ });
 }
 
-it('pre-fills the trade and description from the photo suggestion, and both stay editable', async () => {
-  serve(200, {
-    trade: 'Plumbing', projectType: 'Leaky sink repair', scope: 'Small', summary: 'Water drips from the trap under the kitchen sink.',
-  });
+async function renderWithPhoto() {
+  renderPage();
+  const file = new File(['x'], 'sink.jpg', { type: 'image/jpeg' });
+  fireEvent.change(document.getElementById('project-photos'), { target: { files: [file] } });
+  await screen.findByAltText(/sink.jpg/);
+}
 
-  fireEvent.click(await renderWithPhoto());
+function describeAndAsk(text) {
+  fireEvent.change(screen.getByLabelText(/What work do you want done/), { target: { value: text } });
+  fireEvent.click(screen.getByRole('button', { name: /Suggest trade and details/ }));
+}
+
+it('suggests the trade from the description, and the trade stays editable', async () => {
+  serve(200, { trade: 'Plumbing', projectType: 'Leaky sink repair', scope: 'Small', summary: '' });
+
+  renderPage();
+  expect(screen.queryByRole('button', { name: /Suggest trade and details/ })).toBeNull();
+  describeAndAsk('Water drips from the trap under the kitchen sink.');
 
   await waitFor(() => expect(screen.getByLabelText('Trade category').value).toBe('Plumbing'));
-  expect(screen.getByLabelText(/What work do you want done/).value).toMatch(/drips from the trap/);
   expect(screen.getByText(/Leaky sink repair/)).toBeTruthy();
   const [, options] = suggestCall();
   expect(options.headers['X-Requested-With']).toBe('TradeMon');
-  expect(JSON.parse(options.body).photos).toEqual(['data:image/jpeg;base64,AAAA']);
+  expect(JSON.parse(options.body)).toEqual({ description: 'Water drips from the trap under the kitchen sink.' });
 
   fireEvent.change(screen.getByLabelText('Trade category'), { target: { value: 'HVAC' } });
   expect(screen.getByLabelText('Trade category').value).toBe('HVAC');
 });
 
-it('leaves the form alone and explains when suggestions are off', async () => {
-  serve(503, { message: 'Photo suggestions are turned off on this server. Pick the trade yourself.' });
+it('leaves the trade alone and explains when no suggestion can be made', async () => {
+  serve(400, { message: 'Describe the job in a few words first, for example "leaking kitchen faucet".' });
 
-  fireEvent.click(await renderWithPhoto());
+  renderPage();
+  describeAndAsk('?');
 
-  await waitFor(() => expect(screen.getByRole('alert').textContent).toMatch(/turned off/));
+  await waitFor(() => expect(screen.getByRole('alert').textContent).toMatch(/Describe the job/));
   expect(screen.getByLabelText('Trade category').value).toBe('General Carpentry');
-  expect(screen.getByLabelText(/What work do you want done/).value).toBe('');
 });
 
 it('keeps "space now" and "how I want it to look" photos apart when saving', async () => {

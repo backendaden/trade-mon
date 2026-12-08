@@ -53,6 +53,26 @@ public class UserController {
     }
 
     /**
+     * The logged-in user's own full profile (the same safe UserResponse login returns). Anyone
+     * else's id gets 403: the public list above is the only view of other accounts.
+     */
+    @GetMapping("/{id}")
+    public ResponseEntity<?> getOwnProfile(@PathVariable Long id, HttpServletRequest httpRequest) {
+        Long userId = SessionAuthentication.userId(httpRequest);
+        if (userId == null) {
+            return ResponseEntity.status(401).body(Map.of("message", "Log in to see your profile."));
+        }
+        if (!userId.equals(id)) {
+            return ResponseEntity.status(403).body(Map.of("message", "You can only view your own full profile."));
+        }
+        return userRepository.findById(id)
+                .<ResponseEntity<?>>map(user -> ResponseEntity.ok()
+                        .cacheControl(org.springframework.http.CacheControl.noStore())
+                        .body(UserResponse.from(user, workPhotoService.idsFor(user.getId()))))
+                .orElseGet(() -> ResponseEntity.status(404).body(Map.of("message", "That account no longer exists.")));
+    }
+
+    /**
      * Multipart so contractors can send photos of past work with the form:
      * part "account" is the JSON SignupRequest, part "photos" is zero or more images.
      */
@@ -63,7 +83,7 @@ public class UserController {
         try {
             UserResponse user = accountService.signup(request, photos);
             SessionAuthentication.start(httpRequest, user.getId());
-            return ResponseEntity.ok(user);
+            return Created.at("/api/users/{id}", user.getId(), user);
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
         } catch (IllegalStateException e) {
@@ -71,15 +91,34 @@ public class UserController {
         }
     }
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.homeimprove.backend.service.LoginAttemptGuard loginGuard;
+
+    /**
+     * Logs in with a username or email and password, and starts the session. Repeated wrong
+     * passwords lock that account (and a guessing address) for a while: 429 Too Many Requests
+     * with a Retry-After header (see LoginAttemptGuard).
+     */
     @PostMapping("/login")
     public ResponseEntity<?> login(@RequestBody LoginRequest request, HttpServletRequest httpRequest) {
         if (SessionAuthentication.isAppRequest(httpRequest)) SessionAuthentication.end(httpRequest);
+        String login = request == null ? null : request.getLogin();
+        String address = httpRequest.getRemoteAddr();
+        long wait = loginGuard.secondsLocked(login, address);
+        if (wait > 0) {
+            long minutes = Math.max(1, (wait + 59) / 60);
+            return ResponseEntity.status(429).header("Retry-After", String.valueOf(wait))
+                    .body(Map.of("message", "Too many failed login attempts. Try again in " + minutes
+                            + " minute" + (minutes == 1 ? "" : "s") + "."));
+        }
         try {
             Optional<UserResponse> user = accountService.login(request);
             if (user.isPresent()) {
+                loginGuard.recordSuccess(login);
                 SessionAuthentication.start(httpRequest, user.get().getId());
                 return ResponseEntity.ok(user.get());
             }
+            loginGuard.recordFailure(login, address);
             return ResponseEntity.status(401).body(Map.of("message",
                     "That username or email and password don't match. Check them and try again."));
         } catch (IllegalArgumentException e) {

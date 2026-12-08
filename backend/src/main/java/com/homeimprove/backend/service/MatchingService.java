@@ -164,16 +164,14 @@ public class MatchingService {
         List<Rating> reviews = ratingRepository.findByContractorId(contractor.getId());
         RatingSummary ratings = RatingSummary.from(reviews);
         List<Long> photoIds = workPhotoService.idsFor(contractor.getId());
-        // The AI score when one exists, otherwise the free rule-based one (RuleEstimator).
-        Integer workmanship = contractor.getWorkmanshipScore();
-        String workmanshipNotes = contractor.getWorkmanshipNotes();
-        if (workmanship == null) {
-            RuleEstimator.Workmanship rule = RuleEstimator.workmanship(reviews.stream()
-                    .map(Rating::getComment).filter(c -> c != null).toList(), photoIds.size());
-            if (rule != null) {
-                workmanship = rule.score();
-                workmanshipNotes = rule.notes();
-            }
+        // Workmanship from what reviews say about the work, plus credit for work photos (RuleEstimator).
+        Integer workmanship = null;
+        String workmanshipNotes = null;
+        RuleEstimator.Workmanship rule = RuleEstimator.workmanship(reviews.stream()
+                .map(Rating::getComment).filter(c -> c != null).toList(), photoIds.size());
+        if (rule != null) {
+            workmanship = rule.score();
+            workmanshipNotes = rule.notes();
         }
         int acceptedJobs = (int) quoteRepository.findByContractorIdOrderByIdDesc(contractor.getId()).stream()
                 .filter(quote -> Quote.ACCEPTED.equals(quote.getStatus()))
