@@ -1,11 +1,46 @@
-# TRADE-MON — Home Improvement Marketplace
+# Trade-Mon
 
-TRADE-MON connects homeowners (customers) with local tradespeople (contractors).
-Customers post projects, search and rate contractors, compare quotes, and sign
-contracts; contractors browse open projects, send quotes, schedule jobs, and
-e-sign contracts.
+**A full-stack home improvement marketplace that matches homeowners with local contractors.**
 
-The project is three independent pieces:
+Customers post projects, find and compare contractors, accept quotes, e-sign contracts, and rate the work when it is done. Contractors browse open projects in their trade, send quotes, manage their schedule, and track each job from start to finish.
+
+Built with **Java 21 + Spring Boot**, **React 19**, and **PostgreSQL**.
+
+---
+
+## Highlights
+
+- **Contractor matching algorithm.** Filters contractors by trade, distance, and real availability, then ranks them on seven weighted criteria (distance, skills, experience, reviews, track record, availability, workmanship). Customers set how much each one matters, and every ranking comes with a plain-English explanation. Full write-up in [`docs/MATCHING.md`](docs/MATCHING.md).
+- **Security built in.** BCrypt password hashing, server-side sessions, per-user authorization taken from the session (not from ids in the request), parameterized SQL, server-side input validation, login lockout, rate limiting on matching, security event logging, and file uploads checked by their actual bytes and stored under random names.
+- **Tested.** 300+ automated tests: 227 backend tests (JUnit 5, Mockito, MockMvc) with 84% line coverage, and 83 frontend tests (Vitest, Testing Library).
+- **Complete job flow.** Project posts with photos, quotes, contracts with e-signing (typed signature or DocuSeal), scheduling around contractor hours and days off, job status history, and ratings that are only allowed after a finished job.
+- **Documented.** REST API reference in [`docs/API.md`](docs/API.md), and a comment on every Java class.
+
+---
+
+## Features
+
+**Customers:** post and edit projects with photos, get trade and materials suggestions from the job description, find and save contractors, compare and accept or decline quotes, sign contracts, follow job status, and rate finished jobs.
+
+**Contractors:** build a profile with trade, experience, credentials, and work photos, browse open projects in their trade, send and withdraw quotes, create material estimates, set weekly hours and days off, schedule jobs, update job status, and sign contracts.
+
+---
+
+## Tech stack
+
+| Part | Tech |
+|---|---|
+| Backend | Java 21, Spring Boot 4.1, Spring Data JPA, REST API (Maven) |
+| Frontend | React 19, React Router, Vite |
+| Database | PostgreSQL |
+| Testing | JUnit 5, Mockito, MockMvc, JaCoCo, Vitest, Testing Library |
+| Other | BCrypt (spring-security-crypto), DocuSeal e-signing (optional) |
+
+---
+
+# Running it locally
+
+The project is three pieces:
 
 | Piece | Tech | Runs on |
 |---|---|---|
